@@ -63,3 +63,7 @@ d.png("plan.png")
 
 `uv run pytest --update-golden` rewrites the golden SVG files in
 `tests/golden/`. Review the diff before you commit it.
+
+## License
+
+Apache License 2.0, see `LICENSE`.
