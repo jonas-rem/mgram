@@ -1,0 +1,32 @@
+hydraulic legend
+# Soll: FBH direkt an der WP, Kombispeicher im ganzen Volumen für TWW, ein Umschaltventil
+# Anordnung wie Bestand (vorher.hyd); der FBH-Vorlauf läuft unter dem Speicher durch
+heatpump wp at 3,9 h=10 : WP1 | Luft/Wasser-Wärmepumpe
+valve3 usv1 at 8.5,5 label=se : USV1 | A: TWW, B: FBH
+hygiene ks at 17,9 h=10 zirk label=w : KS1 | 600 l, nur TWW
+sensor t2 at 18.5,6.5 side=e label=se : T2 | Speicher
+ufh fbh at 31,12 h=4 label=s : FBH | 12 HK, direkt
+conn kw at 20.5,13 rot=180 label=s : KW
+conn ww at 14.5,3 label=s : WW
+pump p2 at 12,2.3 label=s : P2 | Zirk.-Pumpe
+conn zr at 9.5,2.3 label=w : ZIRK
+tee j1 at 14,16.5
+separator sa at 10,13 mirror label=n : SA
+tee j2 at 6.5,13
+expansion mag at 6.5,12 label=n : MAG
+
+vl wp.vl -> usv1.ab flow
+vl usv1.a -> ks.vl flow
+vl usv1.b -> fbh.vl via 8.5,18 27,18 27,11 flow
+rl fbh.rl -> j1 via 28,13 28,16.5 flow
+rl ks.rl -> j1 via 14,13
+rl j1 -> sa.in via 12,16.5 12,13
+rl sa.out -> j2
+rl j2 -> wp.rl flow
+rl j2 -> mag.p
+kw kw.p -> ks.kw
+ww ks.ww -> ww.p via 17,3
+zirk zr.p -> p2.in
+zirk p2.out -> ks.zirk via 18,2.3
+el usv1.el -> wp via 8.5,3 4.5,3
+el t2 -> wp via 21,6.5 21,1 4,1

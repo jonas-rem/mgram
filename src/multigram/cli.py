@@ -1,0 +1,152 @@
+"""Command line: render, types, help, catalog.
+
+Exit codes: 0 no finding, 1 findings, 2 syntax, usage or output error."""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+from . import catalog, check, diagram_types, get_type, grid, render
+from .dsl import MultigramError
+from .registry import SIDES
+from .theme import DEFAULT
+
+
+def write_outputs(d, a):
+    """SVG to -o (stdout by default or with -o -); stdout stays free for --json."""
+    if a.out == "-" or not (a.out or a.png or a.pdf or getattr(a, "json", False)):
+        sys.stdout.write(d.svg)
+    elif a.out:
+        Path(a.out).write_text(d.svg, encoding="utf-8")
+    try:
+        if a.png:
+            d.png(a.png)
+        if a.pdf:
+            d.pdf(a.pdf)
+    except (RuntimeError, OSError) as e:
+        print(f"multigram: {e}", file=sys.stderr)
+        return 2
+    return 0
+
+
+def cmd_render(a):
+    name = "<stdin>" if a.file == "-" else a.file
+    try:
+        text = sys.stdin.read() if a.file == "-" else Path(a.file).read_text(encoding="utf-8")
+        d = render(text, title="diagram" if a.file == "-" else Path(a.file).stem)
+    except MultigramError as e:
+        if a.json:
+            print(json.dumps({"file": name, "error": {"line": e.line, "message": e.message}, "findings": []}))
+        else:
+            print(f"{name}:{e.line or 1}: error: {e.message}", file=sys.stderr)
+        return 2
+    except OSError as e:
+        print(f"multigram: {e}", file=sys.stderr)
+        return 2
+    if write_outputs(d, a):
+        return 2
+    if a.json:
+        print(json.dumps({"file": name, "error": None, "findings": [f.to_dict() for f in d.findings]},
+                         ensure_ascii=False, indent=1))
+    else:
+        for f in d.findings:
+            fix = f"; fix: {f.fix}" if f.fix else ""
+            print(f"{name}:{f.line}: {f.check}: {f.message}{fix}", file=sys.stderr)
+    return 1 if d.findings else 0
+
+
+def cmd_types(a):
+    for name, t in diagram_types().items():
+        print(f"{name:12} {t.doc.split(chr(10))[0]}")
+    return 0
+
+
+def describe(dtype):
+    """Reference of a diagram type, generated from the registry."""
+    out = [dtype.name, "", dtype.doc, "", "Syntax"]
+    flags = " ".join(f"[{f}]" for f in dtype.flags)
+    sizes = ", ".join(f"{k} {w}x{h}" for k, (w, h) in DEFAULT.sizes.items())
+    out += [f"  {dtype.name} {flags}".rstrip() + "    first line; # starts a comment line",
+            "  <kind> <id> at X,Y [options] [: label]",
+            "  <kind> <a>[.port] -> <b>[.port] [via X,Y X,Y ...] [options] [: label]",
+            "  <group> <id> [options] [: label] {     ... elements ...     }",
+            "  text at X,Y : label",
+            f"  size small|medium|large    maximum px: {sizes}; default medium",
+            "  allow <check> : <reason>   accept the findings of one check",
+            f"  Grid units: 1 unit = {DEFAULT.grid:g} px, x to the right, y down. Labels: line 1 | line 2.",
+            "  Options are key=value or bare flags. Source files end in .mgram."]
+    for f, doc in dtype.flags.items():
+        out.append(f"  flag {f}: {doc}")
+    out += ["", "Options of all elements"] + [f"  {k:8} {v}" for k, v in dtype.element_options.items()]
+    out += ["", "Elements (ports at rot=0)"]
+    for k in dtype.elements.values():
+        out.append(f"  {k.name}: {k.doc}")
+        for o, doc in k.options.items():
+            out.append(f"      {o}: {doc}")
+        sym = grid.make_symbol(k, {}, 0)
+        ports = []
+        for n, p in sym.ports.items():
+            bits = [SIDES[(p.nx, p.ny)]] + [x for x in (p.role, p.kind and f"expects {p.kind}",
+                                                         p.family and f"{p.family} only",
+                                                         "required" if p.need else "") if x]
+            ports.append(f"{n} ({', '.join(bits)})")
+        out.append(f"      ports: {'; '.join(ports) or 'none'}")
+        if k.default_port:
+            out.append(f"      bare id means port {k.default_port}")
+    out += ["", "Connections"]
+    for c in dtype.connections.values():
+        fams = ", ".join(dtype.families.get(f, f) for f in sorted(c.families))
+        out.append(f"  {c.name}: {c.doc}; attaches to {fams} ports")
+        for o, doc in c.options.items():
+            out.append(f"      {o}: {doc}")
+    out += ["  options of all connections: " + "; ".join(f"{k}: {v}" for k, v in dtype.connection_options.items())]
+    if dtype.groups:
+        out += ["", "Groups"] + [f"  {g.name}: {g.doc}" for g in dtype.groups.values()]
+    out += ["", "Checks (each finding gives exit code 1; 'allow <check> : reason' accepts one)"]
+    out += [f"  {k:14} {v}" for k, v in check.check_names(dtype).items()]
+    if dtype.example:
+        out += ["", "Example", ""] + ["  " + line for line in dtype.example.splitlines()]
+    return "\n".join(out)
+
+
+def cmd_help(a):
+    try:
+        print(describe(get_type(a.type)))
+    except MultigramError as e:
+        print(f"multigram: {e.message}", file=sys.stderr)
+        return 2
+    return 0
+
+
+def cmd_catalog(a):
+    try:
+        d = catalog(a.type)
+    except MultigramError as e:
+        print(f"multigram: {e.message}", file=sys.stderr)
+        return 2
+    return write_outputs(d, a)
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog="multigram", description=__doc__.splitlines()[0])
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    r = sub.add_parser("render", help="render a diagram and run its checks")
+    r.add_argument("file", help="source file (.mgram), - for stdin")
+    r.add_argument("--json", action="store_true", help="findings as JSON on stdout")
+    sub.add_parser("types", help="list the diagram types")
+    h = sub.add_parser("help", help="kinds, options, ports, checks and an example of a type")
+    h.add_argument("type")
+    c = sub.add_parser("catalog", help="image of all symbols of a type with port names")
+    c.add_argument("type")
+    for p in (r, c):
+        p.add_argument("-o", "--out", help="SVG file, - for stdout (default: stdout)")
+        p.add_argument("--png", help="PNG file (needs cairosvg)")
+        p.add_argument("--pdf", help="PDF file (needs cairosvg)")
+    a = ap.parse_args(argv)
+    sys.exit({"render": cmd_render, "types": cmd_types, "help": cmd_help, "catalog": cmd_catalog}[a.cmd](a))
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,237 @@
+"""Shared line-based DSL: source text -> Model, independent of the diagram type."""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+
+SIZES = ("small", "medium", "large")
+NUM = r"-?\d+(?:\.\d+)?"
+POINT_RE = re.compile(rf"^({NUM}),({NUM})$")
+ID_RE = re.compile(r"^\w+$")
+REF_RE = re.compile(r"^(\w+)(?:\.(\w+))?$")
+
+
+class MultigramError(ValueError):
+    def __init__(self, message, line=None):
+        super().__init__(f"line {line}: {message}" if line else message)
+        self.message, self.line = message, line
+
+
+@dataclass
+class Element:
+    kind: str
+    id: str
+    at: tuple | None
+    opts: dict
+    label: list
+    line: int
+    group: str | None = None
+
+
+@dataclass
+class Ref:
+    id: str
+    port: str | None
+
+    def __str__(self):
+        return self.id + (f".{self.port}" if self.port else "")
+
+
+@dataclass
+class Connection:
+    kind: str
+    a: Ref
+    b: Ref
+    vias: list
+    opts: dict
+    label: list
+    line: int
+
+    @property
+    def name(self):
+        return f"{self.kind} {self.a} -> {self.b}"
+
+
+@dataclass
+class Group:
+    kind: str
+    id: str
+    opts: dict
+    label: list
+    line: int
+    parent: str | None = None
+    members: list = field(default_factory=list)  # element and group ids
+
+
+@dataclass
+class Text:
+    at: tuple
+    label: list
+    line: int
+
+
+@dataclass
+class Model:
+    type: str
+    flags: set = field(default_factory=set)
+    elements: dict = field(default_factory=dict)
+    connections: list = field(default_factory=list)
+    groups: dict = field(default_factory=dict)
+    texts: list = field(default_factory=list)
+    size: str = "medium"
+    size_line: int = 1
+    allows: dict = field(default_factory=dict)  # check -> (reason, line)
+
+
+def split_label(s):
+    return [t.strip() for t in (s or "").split("|") if t.strip()]
+
+
+def point(tok, n):
+    m = POINT_RE.match(tok)
+    if not m:
+        raise MultigramError(f"expected a point X,Y, got '{tok}'", n)
+    return float(m.group(1)), float(m.group(2))
+
+
+def options(tokens, n):
+    """Tokens -> (at, opts); `at X,Y` may stand anywhere among the options."""
+    at, opts, it = None, {}, iter(tokens)
+    for tok in it:
+        if tok == "at":
+            at = point(next(it, ""), n)
+            continue
+        k, eq, v = tok.partition("=")
+        if not ID_RE.match(k) or (eq and not v):
+            raise MultigramError(f"unexpected '{tok}' (options are key=value or a bare flag)", n)
+        opts[k] = v if eq else True
+    return at, opts
+
+
+def ref(tok, n):
+    m = REF_RE.match(tok)
+    if not m:
+        raise MultigramError(f"expected <id> or <id>.<port>, got '{tok}'", n)
+    return Ref(m.group(1), m.group(2))
+
+
+def parse(text):
+    """Parse the shared syntax. Kinds and options are checked later by `validate`."""
+    rows = [(n, r.strip()) for n, r in enumerate(text.splitlines(), 1)
+            if r.strip() and not r.strip().startswith("#")]
+    if not rows:
+        raise MultigramError("empty diagram; the first line names the diagram type", 1)
+    n0, first = rows[0]
+    words = first.split()
+    model = Model(words[0], set(words[1:]))
+    stack, ids = [], {}
+
+    def claim(i, n):
+        if i in ids:
+            raise MultigramError(f"id '{i}' already used in line {ids[i]}", n)
+        ids[i] = n
+
+    for n, row in rows[1:]:
+        if row == "}":
+            if not stack:
+                raise MultigramError("'}' without an open group", n)
+            stack.pop()
+            continue
+        head, colon, lab = row.partition(":")
+        opens = (lab if colon else head).rstrip().endswith("{")
+        if opens:
+            if colon:
+                lab = lab.rstrip()[:-1]
+            else:
+                head = head.rstrip()[:-1]
+        head = re.sub(r"\s*->\s*", " -> ", re.sub(r"\s*,\s*", ",", head.strip()))
+        label, toks = split_label(lab), head.split()
+        word = toks[0] if toks else ""
+        if not word:
+            raise MultigramError("statement without a kind", n)
+        parent = stack[-1] if stack else None
+        if opens:
+            if len(toks) < 2 or not ID_RE.match(toks[1]):
+                raise MultigramError(f"expected '{word} <id> [options] [: label] {{'", n)
+            at, opts = options(toks[2:], n)
+            if at:
+                raise MultigramError("a group takes no 'at'; its frame encloses its members", n)
+            claim(toks[1], n)
+            model.groups[toks[1]] = Group(word, toks[1], opts, label, n, parent)
+            if parent:
+                model.groups[parent].members.append(toks[1])
+            stack.append(toks[1])
+        elif word == "size":
+            if len(toks) != 2 or toks[1] not in SIZES:
+                raise MultigramError(f"expected 'size {'|'.join(SIZES)}'", n)
+            model.size, model.size_line = toks[1], n
+        elif word == "allow":
+            if len(toks) != 2 or not label:
+                raise MultigramError("expected 'allow <check> : reason'", n)
+            model.allows[toks[1]] = (" ".join(label), n)
+        elif word == "text":
+            if len(toks) != 3 or toks[1] != "at" or not label:
+                raise MultigramError("expected 'text at X,Y : label'", n)
+            model.texts.append(Text(point(toks[2], n), label, n))
+        elif len(toks) >= 4 and toks[2] == "->":
+            vias, rest = [], toks[4:]
+            if rest and rest[0] == "via":
+                rest = rest[1:]
+                while rest and POINT_RE.match(rest[0]):
+                    vias.append(point(rest.pop(0), n))
+                if not vias:
+                    raise MultigramError("'via' needs points X,Y X,Y (no spaces inside a point)", n)
+            at, opts = options(rest, n)
+            if at or "via" in opts:
+                raise MultigramError("unexpected 'at' or 'via' (write: a -> b via X,Y X,Y [options])", n)
+            model.connections.append(Connection(word, ref(toks[1], n), ref(toks[3], n), vias, opts, label, n))
+        else:
+            if len(toks) < 2 or not ID_RE.match(toks[1]):
+                raise MultigramError(f"expected '{word} <id> [at X,Y] [options] [: label]' "
+                                    f"or '{word} <a> -> <b>'", n)
+            at, opts = options(toks[2:], n)
+            claim(toks[1], n)
+            model.elements[toks[1]] = Element(word, toks[1], at, opts, label, n, parent)
+            if parent:
+                model.groups[parent].members.append(toks[1])
+    if stack:
+        raise MultigramError(f"group '{stack[-1]}' is not closed with '}}'", model.groups[stack[-1]].line)
+    return model
+
+
+def validate(model, dtype, checks):
+    """Reject kinds, options, flags and allows that the diagram type does not register."""
+    bad = model.flags - set(dtype.flags)
+    if bad:
+        raise MultigramError(f"{dtype.name} has no flag {', '.join(sorted(bad))} "
+                            f"(flags: {', '.join(dtype.flags) or 'none'})", 1)
+    for e in model.elements.values():
+        k = dtype.elements.get(e.kind)
+        if not k:
+            raise MultigramError(f"unknown statement '{e.kind}' ({dtype.vocabulary()})", e.line)
+        unknown = set(e.opts) - set(k.all_options(dtype))
+        if unknown:
+            raise MultigramError(f"{e.kind} has no option {', '.join(sorted(unknown))} "
+                                f"(options: {', '.join(k.all_options(dtype))})", e.line)
+    for c in model.connections:
+        k = dtype.connections.get(c.kind)
+        if not k:
+            raise MultigramError(f"unknown connection kind '{c.kind}' ({dtype.vocabulary()})", c.line)
+        unknown = set(c.opts) - set(k.all_options(dtype))
+        if unknown:
+            raise MultigramError(f"{c.kind} has no option {', '.join(sorted(unknown))} "
+                                f"(options: {', '.join(k.all_options(dtype)) or 'none'})", c.line)
+        for r in (c.a, c.b):
+            if r.id not in model.elements:
+                raise MultigramError(f"unknown element '{r.id}'", c.line)
+    for g in model.groups.values():
+        k = dtype.groups.get(g.kind)
+        if not k:
+            raise MultigramError(f"unknown group kind '{g.kind}' (groups: {', '.join(dtype.groups) or 'none'})",
+                                g.line)
+        unknown = set(g.opts) - set(k.options)
+        if unknown:
+            raise MultigramError(f"{g.kind} has no option {', '.join(sorted(unknown))}", g.line)
+    for name, (_, n) in model.allows.items():
+        if name not in checks:
+            raise MultigramError(f"allow: unknown check '{name}' (checks: {', '.join(checks)})", n)

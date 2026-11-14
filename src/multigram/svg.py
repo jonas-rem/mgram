@@ -1,0 +1,77 @@
+"""Deterministic SVG from a scene; PNG and PDF from the SVG with cairosvg."""
+from __future__ import annotations
+
+import html as _html
+
+from . import scene as sc
+
+
+def f(v):
+    return f"{v:.1f}".rstrip("0").rstrip(".")
+
+
+def esc(s):
+    return _html.escape(s, quote=True)
+
+
+def pts(p):
+    return " ".join(f"{f(x)},{f(y)}" for x, y in p)
+
+
+def prim(p):
+    if isinstance(p, sc.Rect):
+        ry = p.rx if p.ry is None else p.ry
+        return (f'<rect x="{f(p.x0)}" y="{f(p.y0)}" width="{f(p.x1 - p.x0)}" height="{f(p.y1 - p.y0)}" '
+                f'rx="{f(p.rx)}" ry="{f(ry)}" class="{p.cls}"/>')
+    if isinstance(p, sc.Circle):
+        return f'<circle cx="{f(p.x)}" cy="{f(p.y)}" r="{f(p.r)}" class="{p.cls}"/>'
+    if isinstance(p, sc.Polyline):
+        return f'<polyline points="{pts(p.pts)}" class="{p.cls}"/>'
+    if isinstance(p, sc.Polygon):
+        return f'<polygon points="{pts(p.pts)}" class="{p.cls}"/>'
+    if isinstance(p, sc.Path):
+        return f'<path d="{p.d}" class="{p.cls}"/>'
+    if isinstance(p, sc.Text):
+        return (f'<text x="{f(p.x)}" y="{f(p.y)}" text-anchor="{p.anchor}" class="{p.cls}">'
+                f'{esc(p.text)}</text>')
+    if isinstance(p, sc.Group):
+        tr = f"translate({f(p.x)} {f(p.y)})" + (f" rotate({p.rot})" if p.rot else "") \
+            + (" scale(-1 1)" if p.mirror else "")
+        return f'<g transform="{tr}">{"".join(prim(q) for q in p.items)}</g>'
+    raise TypeError(f"unknown primitive {type(p).__name__}")
+
+
+def viewbox(scene, theme):
+    x0, y0, x1, y1 = scene.bounds()
+    return x0 - theme.pad, y0 - theme.pad, x1 - x0 + 2 * theme.pad, y1 - y0 + 2 * theme.pad
+
+
+def render(scene, theme, html=False):
+    """html: scales to the page width and leaves the background to the page."""
+    x0, y0, w, h = viewbox(scene, theme)
+    size = (f'style="width:100%;max-width:{w:.0f}px;height:auto;display:block;margin:0 auto"'
+            if html else f'width="{w:.0f}" height="{h:.0f}"')
+    bg = "" if html else (f'<rect x="{x0:.0f}" y="{y0:.0f}" width="{w:.0f}" height="{h:.0f}" '
+                          f'fill="{theme.palette["bg"]}"/>')
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" class="mg" viewBox="{x0:.0f} {y0:.0f} {w:.0f} {h:.0f}" '
+            f'{size} role="img" aria-label="{esc(scene.title)}"><style>\n{theme.css(html)}</style>'
+            f'{bg}{"".join(prim(p) for p in scene.items)}</svg>\n')
+
+
+def _cairosvg():
+    try:
+        import cairosvg
+    except ImportError as e:
+        raise RuntimeError("PNG and PDF output need cairosvg and libcairo: "
+                           "pip install 'multigram[png]'") from e
+    except OSError as e:
+        raise RuntimeError(f"cairosvg cannot load libcairo: {e}") from e
+    return cairosvg
+
+
+def png(svg, path=None, scale=1.5):
+    return _cairosvg().svg2png(bytestring=svg.encode(), write_to=path, scale=scale, background_color="white")
+
+
+def pdf(svg, path=None):
+    return _cairosvg().svg2pdf(bytestring=svg.encode(), write_to=path)

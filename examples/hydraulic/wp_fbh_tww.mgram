@@ -1,0 +1,26 @@
+hydraulic legend
+# Luft/Wasser-WP mit eingebauter Ladepumpe und Regler; das Umschaltventil versorgt
+# über A die Fußbodenheizung, über B den Hygienespeicher
+heatpump wp at 3,8 h=6 : WP1 | Luft/Wasser-Wärmepumpe | mit Regler und Ladepumpe
+sensor t1 at 8,6 : T1 | Vorlauf
+valve3 usv at 13,6 closed=b label=ne : USV | A: FBH, B: TWW
+ufh fbh at 22,8 h=6 : FBH | Fußbodenheizung
+hygiene sp at 17,16 : SP1 | Hygienespeicher
+sensor t3 at 18.5,15 side=e label=se : T3 | Speicher
+sensor t2 at 8,10 side=s : T2 | Rücklauf
+sensor ta at 2,1 stem=0 side=s text=TA label=w : TA | Außenfühler
+tee j1 at 10,10
+conn kw at 22,18 rot=180 : KW
+conn ww at 17,11.5 rot=90 : WW
+vl wp.vl -> usv.ab flow : VL
+vl usv.a -> fbh.vl flow
+vl usv.b -> sp.vl
+rl fbh.rl -> j1 flow : RL
+rl sp.rl -> j1
+rl j1 -> wp.rl
+kw kw.p -> sp.kw
+ww sp.ww -> ww.p
+el ta -> wp
+el t1 -> wp via 8,3.5 4,3.5
+el usv.el -> wp via 13,3 3,3
+el t3 -> wp via 25,15 25,2.5 4.5,2.5
