@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+build/
+dist/
+_build/
+*.png
+*.pdf
+examples/**/*.svg
