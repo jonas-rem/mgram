@@ -81,10 +81,13 @@ Behaviour in the build:
 - Each finding and each syntax error is a Sphinx warning with the file and
   line of the source, so ``sphinx-build -W`` fails on a finding.
 - HTML output is inline SVG. An element with ``detail=<file>`` links to the
-  figure that includes that file in any document of the project. A detail
-  file that no document includes gives a warning.
+  figure that includes that file in any document of the project. Of several
+  such figures, the target is the first one without ``:size:`` and
+  ``:theme:``, by document name, then by line. A detail file that no
+  document includes gives a warning.
 - A diagram wider than the text column shrinks with the column down to 90 %
-  of its size; below that, the figure scrolls horizontally.
+  of its size; below that, the figure scrolls horizontally, and a shadow at
+  the left or right edge shows that content is hidden there.
 - LaTeX output is PDF, made with cairosvg. Other builders show the title of
   the diagram in brackets.
 - ``multigram_theme`` in ``conf.py`` takes a theme name, a theme file

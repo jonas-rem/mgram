@@ -90,7 +90,6 @@ class ConnectionKind:
     name: str
     doc: str
     legend: str | None = None  # legend text; None keeps the kind out of the legend
-    style: str | None = None  # default line-<name>, arrow heads arrow-<name>
     head: str = ""  # shape at the end of each line, one of HEADS
     tail: str = ""  # shape at the start
     families: frozenset = frozenset({""})
@@ -101,14 +100,17 @@ class ConnectionKind:
     to_groups: bool = False  # a or b may name a group: the line ends on its frame
 
     def __post_init__(self):
-        self.style = self.style or f"line-{self.name}"
         for h in (self.head, self.tail):
             if h and h not in HEADS:
                 raise ValueError(f"{self.name}: unknown head '{h}' (heads: {', '.join(HEADS)})")
 
     @property
+    def style(self):
+        return f"line-{self.name}"
+
+    @property
     def arrow_style(self):
-        return self.style.replace("line-", "arrow-", 1) if self.style.startswith("line-") else "arrow"
+        return f"arrow-{self.name}"
 
     def all_options(self, dtype):
         return {**dtype.connection_options, **self.options}
@@ -193,10 +195,9 @@ def _load():
     if _loaded:
         return
     _loaded = True
-    specs = [(s, lambda s=s: getattr(importlib.import_module(s.split(":")[0]), s.split(":")[1]))
-             for s in BUILTIN]
-    specs += [(ep.value, ep.load) for ep in entry_points(group="multigram.types") if ep.value not in BUILTIN]
-    for _, load in specs:
+    loaders = [lambda s=s: getattr(importlib.import_module(s.split(":")[0]), s.split(":")[1]) for s in BUILTIN]
+    loaders += [ep.load for ep in entry_points(group="multigram.types") if ep.value not in BUILTIN]
+    for load in loaders:
         obj = load()
         register(obj if isinstance(obj, DiagramType) else obj())
 

@@ -11,6 +11,12 @@ def lbox(x, y, w, h):
     return x, y, x + w, y + h
 
 
+def edges(box):
+    """The four sides of a box as segments."""
+    x0, y0, x1, y1 = box
+    return [((x0, y0), (x1, y0)), ((x1, y0), (x1, y1)), ((x0, y1), (x1, y1)), ((x0, y0), (x0, y1))]
+
+
 def seg_box(a, b):
     return min(a[0], b[0]), min(a[1], b[1]), max(a[0], b[0]), max(a[1], b[1])
 

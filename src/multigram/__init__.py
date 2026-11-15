@@ -2,10 +2,10 @@
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from . import check, grid, svg as _svg
-from .dsl import MultigramError, Model, parse, validate
+from .dsl import SIZES, MultigramError, Model, parse, validate
 from .registry import DiagramType, get as get_type, register, types as diagram_types
 from .scene import Scene
 from .theme import DEFAULT as DEFAULT_THEME, Theme, load as load_theme
@@ -39,10 +39,15 @@ class Diagram:
         return _svg.pdf(self.svg, path)
 
 
-def build(model, theme=None, title="diagram", base=None):
+def build(model, theme=None, title="diagram", base=None, size=None):
     """Model -> Diagram: build the scene with the type's build (default: grid pipeline) and run all checks.
 
-    theme: a Theme, a built-in name (default, dark) or the path of a .toml theme file."""
+    theme: a Theme, a built-in name (default, dark) or the path of a .toml theme file.
+    size: small, medium, large or tall; replaces the size setting of the source."""
+    if size is not None:
+        if size not in SIZES:
+            raise MultigramError(f"unknown size '{size}' (sizes: {', '.join(SIZES)})")
+        model = replace(model, size=size)
     dtype = get_type(model.type)
     validate(model, dtype, check.check_names(dtype))
     theme = load_theme(theme).for_type(dtype)
@@ -51,12 +56,12 @@ def build(model, theme=None, title="diagram", base=None):
     return Diagram(scene, theme, findings, model, layout)
 
 
-def render(text, theme=None, title="diagram", base=None):
-    """Source text -> Diagram with .svg, .svg_inline, .findings, .png(), .pdf(); theme as for build().
+def render(text, theme=None, title="diagram", base=None, size=None):
+    """Source text -> Diagram with .svg, .svg_inline, .findings, .png(), .pdf(); theme and size as for build().
 
     base: directory of the source file, for detail= (default: the current directory).
     Raises MultigramError (with .line) on a syntax error."""
-    return build(parse(text), theme, title, base)
+    return build(parse(text), theme, title, base, size)
 
 
 def freeze(text):

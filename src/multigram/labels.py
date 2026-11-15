@@ -4,7 +4,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, replace
 
-from .geometry import ellipse_ov, head_boxes, inset, lbox, rect_ov, seg_hits, trim
+from .geometry import edges, ellipse_ov, head_boxes, inset, lbox, rect_ov, seg_hits, trim
 from .registry import HEADS
 from .text import width
 
@@ -56,9 +56,7 @@ class Obstacles:
         self.segs = [(a, b) for r in layout.connections for a, b in zip(r.pts, r.pts[1:])]
         self.heads = [b for r in layout.connections for b in head_boxes(r.pts, r.heads)]
         self.groups = set(layout.model.groups) if frames else set()
-        self.borders = []
-        for (x0, y0, x1, y1), *_ in layout.frames if frames else ():
-            self.borders += [((x0, y0), (x1, y0)), ((x1, y0), (x1, y1)), ((x0, y1), (x1, y1)), ((x0, y0), (x0, y1))]
+        self.borders = [s for box, *_ in (layout.frames if frames else ()) for s in edges(box)]
 
     def hits(self, box, margin=0, own=(), on=False, shapes=None):
         """Obstacles within margin of box. own: segments of the label's line, which a label on it (on)

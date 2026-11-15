@@ -9,6 +9,7 @@ from multigram import scene as sc
 from multigram.check import frames
 from multigram.cli import main
 from multigram.geometry import on_seg
+from multigram.svg import render as svg_render
 from multigram.theme import DEFAULT
 
 EXAMPLES = Path(__file__).parent.parent / "examples" / "dfd"
@@ -218,3 +219,11 @@ def test_help_explains_the_placer(capsys):
     out = capsys.readouterr().out
     assert "Layout (placer)" in out and "col=N" in out and "Elements of kind store" in out
     assert "--png scales by 1.5" in out
+
+
+def test_svg_draws_detail_links_from_a_mapping():
+    d = multigram.render("dfd\nexternal a : A\nmultiprocess p detail=sub.mgram : P\nflow a -> p : data\n"
+                         "flow p -> a : reply\n")
+    out = svg_render(d.scene, d.theme, links={"sub.mgram": "sub.html#x"})
+    assert '<a href="sub.html#x"><title>detail: sub.mgram</title><rect' in out and ".mg-link{" in out
+    assert svg_render(d.scene, d.theme, links={}) == d.svg

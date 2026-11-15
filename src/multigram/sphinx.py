@@ -13,9 +13,11 @@
 conf.py: multigram_theme, a multigram.Theme, a built-in name or a .toml file relative to the conf
 directory (default: the default theme).
 
-HTML gets inline SVG; an element with detail=<file> links to the figure that includes that file.
-LaTeX gets a PDF made with cairosvg. Other builders get the caption only. Each finding and each
-syntax error is a warning at the line of the source, so sphinx-build -W fails on it.
+HTML gets inline SVG; an element with detail=<file> links to the figure that includes that file: of
+several, the first one without :size: and :theme:, then the first by docname and line. A figure
+wider than the column scrolls, with a shadow at the edge that hides content. LaTeX gets a PDF made
+with cairosvg. Other builders get the title in brackets. Each finding and each syntax error is a
+warning at the line of the source, so sphinx-build -W fails on it.
 """
 from __future__ import annotations
 
@@ -31,13 +33,19 @@ from sphinx.util.nodes import make_id
 
 import multigram
 from multigram.dsl import SIZES
-from multigram.svg import esc, pdf, viewbox
+from multigram.svg import pdf, render, viewbox
 from multigram.theme import THEMES
 
 logger = logging.getLogger(__name__)
 
 # A diagram wider than the column shrinks with it down to this scale, then the column scrolls.
 MIN_SCALE = 0.9
+# Shadows at the edges that hide content; the covers move with the content and hide them at its ends.
+SCROLL = ("overflow-x:auto;background:"
+          "linear-gradient(to right,Canvas 30%,transparent) left center/2em 100% no-repeat local,"
+          "linear-gradient(to left,Canvas 30%,transparent) right center/2em 100% no-repeat local,"
+          "radial-gradient(farthest-side at 0 50%,rgba(0,0,0,.25),transparent) left center/1em 100% no-repeat,"
+          "radial-gradient(farthest-side at 100% 50%,rgba(0,0,0,.25),transparent) right center/1em 100% no-repeat")
 
 
 class multigram_node(nodes.General, nodes.Element):
@@ -104,16 +112,14 @@ class MultigramDirective(SphinxDirective):
         return multigram.load_theme(value)
 
     def diagram(self, text):
-        model = multigram.parse(text)
-        model.size = self.options.get("size", model.size)
-        return multigram.build(model, self.theme(), self.title(), self.base())
+        return multigram.render(text, self.theme(), self.title(), self.base(), self.options.get("size"))
 
     def figure(self, d):
         _, _, w, _ = viewbox(d.scene, d.theme)
-        node = multigram_node(svg=d.svg_inline, standalone=d.svg, width=w, alt=self.title(), links=[])
+        node = multigram_node(scene=d.scene, theme=d.theme, width=w, alt=self.title(), links=[])
         for s in d.scene.elements:
             if s.link:
-                node["links"].append((s.box, str((self.base() / s.link).resolve()), s.link, self.where(s.line)))
+                node["links"].append((s.link, str((self.base() / s.link).resolve()), self.where(s.line)))
         if node["links"]:
             linkers(self.env).add(self.env.docname)
         fig = nodes.figure("", node, classes=["multigram"])
@@ -129,7 +135,9 @@ class MultigramDirective(SphinxDirective):
             stem = self.path.stem if self.path else "-".join(self.arguments) or "diagram"
             fig["ids"].append(make_id(self.env, self.state.document, "multigram", stem))
         if self.path:
-            figures(self.env).setdefault(str(self.path), (self.env.docname, fig["ids"][0]))
+            override = bool({"size", "theme"} & set(self.options))
+            figures(self.env).setdefault(str(self.path), []).append(
+                (override, self.env.docname, self.lineno, fig["ids"][0]))
         return fig
 
 
@@ -155,7 +163,8 @@ class CatalogDirective(MultigramDirective):
 # Detail links: each figure of a file is a target; resolved after all documents are read.
 
 def figures(env):
-    """Source file (absolute) -> (docname, figure id) of the first figure that includes it."""
+    """Source file (absolute) -> [(with :size: or :theme:, docname, line, figure id)] of the figures that
+    include it; the smallest is the link target."""
     if not hasattr(env, "multigram_figures"):
         env.multigram_figures = {}
     return env.multigram_figures
@@ -169,14 +178,14 @@ def linkers(env):
 
 
 def purge(app, env, docname):
-    env.multigram_figures = {k: v for k, v in figures(env).items() if v[0] != docname}
+    for v in figures(env).values():
+        v[:] = [f for f in v if f[1] != docname]
     linkers(env).discard(docname)
 
 
 def merge(app, env, docnames, other):
     for k, v in figures(other).items():
-        if k not in figures(env) or v[0] < figures(env)[k][0]:
-            figures(env)[k] = v
+        figures(env).setdefault(k, []).extend(f for f in v if f[1] in docnames)
     linkers(env).update(linkers(other))
 
 
@@ -193,45 +202,30 @@ def resolve(app, doctree, docname):
         if fmt != "html":
             node.replace_self(nodes.paragraph(text=f"[diagram: {node['alt']}]"))
             continue
-        node["hrefs"] = []
-        for box, target, rel, where in node["links"]:
-            hit = figures(app.env).get(target)
-            if hit is None:
+        hrefs = {}
+        for rel, target, where in node["links"]:
+            if not figures(app.env).get(target):
                 logger.warning(f"detail: '{rel}' is not included by any multigram directive, so it cannot "
                                f"be linked; fix: include it in a document", location=where,
                                type="multigram", subtype="detail")
                 continue
-            uri = app.builder.get_relative_uri(docname, hit[0])
-            node["hrefs"].append((box, f"{uri}#{hit[1]}", rel))
-
-
-LINK_CSS = "<style>.mg .mg-link{fill:currentColor;fill-opacity:0}.mg a:hover .mg-link{fill-opacity:.1}</style>"
-
-
-def overlay(hrefs):
-    """A transparent link area over each element with a detail diagram."""
-    links = "".join(f'<a href="{esc(href)}"><title>detail: {esc(rel)}</title><rect x="{b[0]:g}" y="{b[1]:g}" '
-                    f'width="{b[2] - b[0]:g}" height="{b[3] - b[1]:g}" class="mg-link"/></a>'
-                    for b, href, rel in hrefs)
-    return LINK_CSS + links
+            _, doc, _, fid = min(figures(app.env)[target])
+            hrefs[rel] = f"{app.builder.get_relative_uri(docname, doc)}#{fid}"
+        node["svg"] = render(node["scene"], node["theme"], html=True, links=hrefs)
 
 
 def html_visit(self, node):
-    svg = node["svg"]
-    if node.get("hrefs"):
-        head, tail = svg.rsplit("</svg>", 1)
-        svg = head + overlay(node["hrefs"]) + "</svg>" + tail
-    self.body.append(f'<div class="multigram" style="overflow-x:auto">'
-                     f'<div style="min-width:{node["width"] * MIN_SCALE:.0f}px">{svg}</div></div>')
+    self.body.append(f'<div class="multigram" style="{SCROLL}">'
+                     f'<div style="min-width:{node["width"] * MIN_SCALE:.0f}px">{node["svg"]}</div></div>')
     raise nodes.SkipNode
 
 
 def latex_visit(self, node):
-    svg = node["standalone"].encode()
-    name = f"multigram-{hashlib.sha1(svg).hexdigest()[:12]}.pdf"
+    standalone = render(node["scene"], node["theme"])
+    name = f"multigram-{hashlib.sha1(standalone.encode()).hexdigest()[:12]}.pdf"
     out = Path(self.builder.outdir) / name
     if not out.exists():
-        pdf(node["standalone"], str(out))
+        pdf(standalone, str(out))
     self.body.append(f"\n\\sphinxincludegraphics{{{name}}}\n")
     raise nodes.SkipNode
 
@@ -253,4 +247,4 @@ def setup(app):
     app.connect("env-merge-info", merge)
     app.connect("env-get-outdated", outdated)
     app.connect("doctree-resolved", resolve)
-    return {"version": "0.1", "env_version": 1, "parallel_read_safe": True, "parallel_write_safe": True}
+    return {"version": "0.1", "env_version": 2, "parallel_read_safe": True, "parallel_write_safe": True}

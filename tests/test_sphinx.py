@@ -91,6 +91,22 @@ def test_detail_links_across_documents(tmp_path):
     assert '<a href="sub.html#fig-sub"><title>detail: sub.mgram</title>' in html
 
 
+def test_detail_links_to_the_figure_without_overrides(tmp_path):
+    src = project(tmp_path, {"top.mgram": DETAIL, "sub.mgram": OK,
+                             "index.rst": "T\n=\n\n.. toctree::\n\n   sub\n\n.. multigram:: top.mgram\n\n"
+                                          ".. multigram:: sub.mgram\n   :name: fig-dark\n   :theme: dark\n",
+                             "sub.rst": "S\n=\n\n.. multigram:: sub.mgram\n   :name: fig-sub\n"})
+    assert build(src, tmp_path / "out") == ""
+    assert '<a href="sub.html#fig-sub">' in (tmp_path / "out/html/index.html").read_text()
+
+
+def test_wide_figure_scrolls_with_a_shadow(tmp_path):
+    src = project(tmp_path, {"d.mgram": OK, "index.rst": "T\n=\n\n.. multigram:: d.mgram\n"})
+    build(src, tmp_path / "out")
+    html = (tmp_path / "out/html/index.html").read_text()
+    assert 'style="overflow-x:auto;background:linear-gradient' in html
+
+
 def test_detail_not_included_warns(tmp_path):
     src = project(tmp_path, {"top.mgram": DETAIL, "sub.mgram": OK,
                              "index.rst": "T\n=\n\n.. multigram:: top.mgram\n"})

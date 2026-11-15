@@ -5,8 +5,8 @@ import math
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-from .geometry import (crossing, ellipse_ov, gap, head_boxes, horizontal, inset, num, overlap, parallel_gap, rect_ov,
-                       seg_hits, seg_hits_ellipse, shared)
+from .geometry import (crossing, edges, ellipse_ov, gap, head_boxes, horizontal, inset, num, overlap, parallel_gap,
+                       rect_ov, seg_hits, seg_hits_ellipse, shared)
 from .place import downward
 
 CHECKS = {
@@ -257,11 +257,6 @@ def size(scene, theme, turn=None):
     fixes.append("split it into an overview and detail diagrams")
     return [Finding("size", scene.size_line, f"diagram is {w:.0f} x {h:.0f} px, larger than size {scene.size} "
                     f"({mw} x {mh} px)", ", or ".join(fixes))]
-
-
-def edges(box):
-    x0, y0, x1, y1 = box
-    return [((x0, y0), (x1, y0)), ((x1, y0), (x1, y1)), ((x0, y1), (x1, y1)), ((x0, y0), (x0, y1))]
 
 
 def frames(scene, theme):

@@ -52,16 +52,28 @@ def classes(items):
     return out
 
 
-def render(scene, theme, html=False):
-    """html: scales to the page width and leaves the background to the page when it is the default."""
+LINK_CSS = ".mg .mg-link{fill:currentColor;fill-opacity:0}\n.mg a:hover .mg-link{fill-opacity:.1}\n"
+
+
+def link(s, href):
+    """A transparent link area over element s, which has a detail diagram."""
+    x0, y0, x1, y1 = s.box
+    return (f'<a href="{esc(href)}"><title>detail: {esc(s.link)}</title><rect x="{f(x0)}" y="{f(y0)}" '
+            f'width="{f(x1 - x0)}" height="{f(y1 - y0)}" class="mg-link"/></a>')
+
+
+def render(scene, theme, html=False, links=None):
+    """html: scales to the page width and leaves the background to the page when it is the default.
+    links: {detail= file as written in the source: href} of the elements that link to it."""
     x0, y0, w, h = viewbox(scene, theme)
+    areas = "".join(link(s, links[s.link]) for s in scene.elements if s.link in (links or {}))
     size = (f'style="width:100%;max-width:{w:.0f}px;height:auto;display:block;margin:0 auto"'
             if html else f'width="{w:.0f}" height="{h:.0f}"')
     bg = "" if html and theme.palette["bg"] == PALETTE["bg"] else (
         f'<rect x="{x0:.0f}" y="{y0:.0f}" width="{w:.0f}" height="{h:.0f}" fill="{theme.palette["bg"]}"/>')
     return (f'<svg xmlns="http://www.w3.org/2000/svg" class="mg" viewBox="{x0:.0f} {y0:.0f} {w:.0f} {h:.0f}" '
             f'{size} role="img" aria-label="{esc(scene.title)}"><style>\n{theme.css(html, classes(scene.items))}'
-            f'</style>{bg}{"".join(prim(p) for p in scene.items)}</svg>\n')
+            f'{LINK_CSS if areas else ""}</style>{bg}{"".join(prim(p) for p in scene.items)}{areas}</svg>\n')
 
 
 def _cairosvg():
