@@ -1,0 +1,11 @@
+packet msb
+ruler offsets=none
+# nRF52 GPIO register PIN_CNF[n], bit 31 at the left
+reserved bits=14
+field sense bits=2 : SENSE | 17:16
+reserved bits=5
+field drive bits=3 : DRIVE | 10:8
+reserved bits=4
+field pull bits=2 : PULL | 3:2
+field input bits=1 : INPUT
+field dir bits=1 : DIR

@@ -1,0 +1,18 @@
+packet
+# IPv4 header after RFC 791; DSCP and ECN after RFC 2474 and RFC 3168
+field ver bits=4 : Version
+field ihl bits=4 : IHL
+field dscp bits=6 : DSCP
+field ecn bits=2 : ECN
+field len bits=16 : Total Length
+field id bits=16 : Identification
+reserved bits=1
+field df bits=1 : DF
+field mf bits=1 : MF
+field frag bits=13 : Fragment Offset
+field ttl bits=8 : Time to Live
+field proto bits=8 : Protocol
+field sum bits=16 : Header Checksum
+field src bits=32 : Source Address
+field dst bits=32 : Destination Address
+field opts var : Options | IHL > 5, padded to 32 bits

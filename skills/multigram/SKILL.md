@@ -21,8 +21,9 @@ directory; generated images do not go into the repository.
    figure answers: structure of parts (`component`), data and trust (`dfd`),
    order of messages (`sequence`), types in code (`class`), states of one
    object (`state`), durations and timing on a time axis, or a schedule
-   (`gantt`), pipes of a heating system (`hydraulic`). The page
-   "Choose a diagram type" of the showcase (`docs/choose.rst`) compares them.
+   (`gantt`), fields of a packet header, record or register (`packet`),
+   pipes of a heating system (`hydraulic`). The page "Choose a diagram
+   type" of the showcase (`docs/choose.rst`) compares them.
 3. **Syntax.** `multigram help <type>` prints the statements, kinds,
    options, ports, checks and an example. Read it before the first diagram
    of a type. `multigram catalog <type> --png /tmp/cat.png` draws each

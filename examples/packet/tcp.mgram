@@ -1,0 +1,25 @@
+packet
+# TCP header after RFC 9293, section 3.1
+section : TCP header {
+  field sport bits=16 : Source Port
+  field dport bits=16 : Destination Port
+  field seq bits=32 : Sequence Number
+  field ack bits=32 : Acknowledgment Number
+  field doff bits=4 : DOffset
+  reserved bits=4 : Rsrvd
+  field cwr bits=1 : CWR
+  field ece bits=1 : ECE
+  field urg bits=1 : URG
+  field ackf bits=1 : ACK
+  field psh bits=1 : PSH
+  field rst bits=1 : RST
+  field syn bits=1 : SYN
+  field fin bits=1 : FIN
+  field win bits=16 : Window
+  field sum bits=16 : Checksum
+  field urp bits=16 : Urgent Pointer
+  field opts var : Options | 0 to 40 bytes, padded to 32 bits
+}
+section : Payload {
+  field data var : Data
+}

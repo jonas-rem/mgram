@@ -1,0 +1,16 @@
+packet
+# BLE advertising PDU of type ADV_IND, least significant bit first
+# (Core 5.4, Vol 6, Part B, 2.3)
+ruler width=16
+section : Header {
+  field type bits=4 : PDU Type | 0000
+  reserved bits=1 : RFU
+  field chsel bits=1 : ChSel
+  field tx bits=1 : TxAdd
+  field rx bits=1 : RxAdd
+  field len bytes=1 : Length | 6 to 37
+}
+section : Payload {
+  field adva bytes=6 : AdvA | advertiser address
+  field advdata var : AdvData | 0 to 31 bytes
+}

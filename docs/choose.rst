@@ -36,6 +36,12 @@ type has its own page with examples and limits.
      - ``medium``: about 16 rows; ``tall``: about 33
      - the order of messages matters more than their duration (sequence),
        or events decide what happens next (state)
+   * - Which fields does a header, record or register hold, at which bit
+       and with which width?
+     - :doc:`types/packet`
+     - ``medium``: about 13 rows of 32 bits
+     - the order of the messages (sequence) or their timing (gantt)
+       matters more than their layout
    * - Which states does one object or subsystem have, and which event
        moves it from one to the next?
      - :doc:`types/state`
@@ -53,8 +59,9 @@ type has its own page with examples and limits.
      - the diagram shows software or data, not water and electric wiring
 
 Beyond the typical size, split the diagram (see the rules below). Only the
-hydraulic type needs ``at X,Y`` on each element; sequence diagrams and
-Gantt charts follow the source order, and the other types have a placer.
+hydraulic type needs ``at X,Y`` on each element; sequence diagrams, Gantt
+charts and packet diagrams follow the source order, and the other types have
+a placer.
 
 The abbreviation DFD means data flow diagram.
 
@@ -66,6 +73,8 @@ For the documentation of a software system, the types work together:
 - a state diagram shows the behaviour of one block;
 - a Gantt chart shows the timing of a procedure or a duty cycle, or the
   schedule of a project;
+- a packet diagram shows the layout of a protocol header, a record or a
+  register that the blocks exchange;
 - a class diagram shows the types inside one block.
 
 Three types show behaviour in time:
