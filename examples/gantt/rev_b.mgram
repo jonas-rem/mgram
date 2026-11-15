@@ -1,0 +1,21 @@
+gantt
+# Climate sensor: hardware revision B, from the schematic to the field test
+section : Hardware {
+  task sch start=2026-11-16 dur=2w : Schematic
+  task layout dur=3w : Layout
+  task fab dur=2w : PCB fabrication
+}
+section : Firmware {
+  task drv start=2026-11-23 dur=3w : Drivers for rev B
+  task ota dur=2w : OTA in the field
+}
+section : Validation {
+  task bringup dur=1w : Bring-up
+  task emc dur=1w : EMC pre-scan
+  task field dur=3w : Field test
+  milestone go : Release
+}
+dep fab -> bringup
+dep drv -> bringup
+marker start=2026-11-15 : today
+marker start=2026-12-21 end=2027-01-04 : holidays

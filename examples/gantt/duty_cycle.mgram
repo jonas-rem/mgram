@@ -1,0 +1,18 @@
+gantt
+# Sensor node duty cycle over one minute: measure every 10 s, advertise every 20 s
+axis unit=s
+section : Sensor node {
+  lane meas : SHT40 {
+    bar m start=0 dur=0.15 every=10 count=6 : measure
+  }
+  lane flash : Flash {
+    bar w start=0.2 dur=0.03 every=10 count=6 : append
+  }
+  lane radio : BLE radio {
+    bar adv start=0.3 dur=3 every=20 count=3 : advertise
+  }
+}
+section : Gateway {
+  task poll start=20.5 dur=2 every=20 count=2 : Read backlog
+}
+marker start=45 end=60 : gateway offline

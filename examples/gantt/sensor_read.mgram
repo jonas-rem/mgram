@@ -1,0 +1,28 @@
+gantt
+# Sensor node: from the RTC alarm to the upload of one reading
+axis unit=ms
+milestone irq start=0 : RTC alarm
+section : Sensor node {
+  lane mcu : MCU {
+    bar wake dur=8 : wake
+    bar read after=conv dur=12 : read
+    bar sleep after=up dur=110 : sleep
+  }
+  task conv after=wake dur=120 : SHT40 measurement
+  task log after=read dur=30 : Flash write
+}
+section : BLE link {
+  lane radio : Radio {
+    bar adv after=read dur=4 every=100 count=3 : advertise
+    bar conn start=345 dur=70 : connect
+    bar up dur=60 : upload
+  }
+  lane gw : Gateway {
+    bar scan start=300 end=345 : scan
+    bar recv after=conn dur=60 : receive
+  }
+}
+dep wake -> conv
+dep conv -> read
+dep up -> sleep
+marker start=600 : energy budget

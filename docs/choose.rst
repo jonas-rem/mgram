@@ -30,6 +30,12 @@ type has its own page with examples and limits.
      - ``medium``: 5 participants, 16 messages; ``large``: 7 and 23
      - the reaction depends on the state of one participant (state), or
        the order does not matter (component, DFD)
+   * - How long does each activity take, when does it start, and which
+       activity waits for which?
+     - :doc:`types/gantt`
+     - ``medium``: about 16 rows; ``tall``: about 33
+     - the order of messages matters more than their duration (sequence),
+       or events decide what happens next (state)
    * - Which states does one object or subsystem have, and which event
        moves it from one to the next?
      - :doc:`types/state`
@@ -47,8 +53,8 @@ type has its own page with examples and limits.
      - the diagram shows software or data, not water and electric wiring
 
 Beyond the typical size, split the diagram (see the rules below). Only the
-hydraulic type needs ``at X,Y`` on each element; sequence diagrams follow
-the source order, and the other types have a placer.
+hydraulic type needs ``at X,Y`` on each element; sequence diagrams and
+Gantt charts follow the source order, and the other types have a placer.
 
 The abbreviation DFD means data flow diagram.
 
@@ -58,7 +64,20 @@ For the documentation of a software system, the types work together:
 - a DFD of the same system shows the data paths for a threat model;
 - a sequence diagram shows one protocol or procedure between the blocks;
 - a state diagram shows the behaviour of one block;
+- a Gantt chart shows the timing of a procedure or a duty cycle, or the
+  schedule of a project;
 - a class diagram shows the types inside one block.
+
+Three types show behaviour in time:
+
+- ``sequence`` shows who sends which message to whom, in order. The
+  vertical axis is the order of the messages, not a time scale.
+- ``state`` shows which event moves one object from one state to the next.
+  It has no time axis; a timeout is an event.
+- ``gantt`` shows durations and start times on a time scale, for several
+  components side by side. Use it when the numbers matter: 120 ms
+  measurement, an advertisement every 20 s, a rollback timeout after
+  30 min.
 
 Rules for all types:
 

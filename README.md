@@ -9,7 +9,9 @@ diagram types are:
 - `sequence`: UML sequence diagrams, laid out in source order without a grid;
 - `class`: UML class diagrams with attributes and operations;
 - `component`: UML component diagrams and block diagrams of an architecture;
-- `state`: UML state machine diagrams with composite states.
+- `state`: UML state machine diagrams with composite states;
+- `gantt`: Gantt charts and timing diagrams on a time axis of dates or of
+  a unit such as ms, laid out in source order without a grid.
 
 ## Quick start
 

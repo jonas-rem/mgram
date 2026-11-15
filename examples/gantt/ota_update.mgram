@@ -1,0 +1,22 @@
+gantt
+# Firmware update over BLE: from the signed release to the confirmed image
+axis unit=min
+section : Cloud {
+  milestone rel start=0 : Release signed
+  task push dur=2 : Push to gateways
+}
+section : Gateway {
+  task wait dur=8 : Wait for the node
+  task xfer dur=12 : Transfer 240 KiB
+}
+section : Sensor node {
+  task verify dur=0.5 : Verify signature
+  task swap dur=1 : Swap slots
+  task boot dur=0.5 : Reboot
+  task test dur=5 : Self-test
+  milestone ok : Image confirmed
+}
+dep rel -> push
+dep xfer -> verify
+dep test -> ok
+marker start=30 : rollback timeout

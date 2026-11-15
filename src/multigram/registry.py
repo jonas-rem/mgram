@@ -184,7 +184,7 @@ class DiagramType:
 
 
 BUILTIN = tuple(f"multigram.types.{m}:TYPE"
-                for m in ("hydraulic", "dfd", "sequence", "classes", "component", "state"))
+                for m in ("hydraulic", "dfd", "sequence", "classes", "component", "state", "gantt"))
 _types: dict = {}
 _loaded = False
 
