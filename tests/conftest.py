@@ -3,6 +3,8 @@ import pytest
 
 def pytest_addoption(parser):
     parser.addoption("--update-golden", action="store_true", help="rewrite tests/golden/*.svg")
+    parser.addoption("--fuzz", type=int, default=None, metavar="N",
+                     help="random diagrams per type in tests/test_properties.py (default: a few)")
 
 
 @pytest.fixture
