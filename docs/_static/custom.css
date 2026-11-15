@@ -1,0 +1,2 @@
+/* Wrap text in table cells; the theme keeps each cell on one line. */
+.wy-table-responsive table td { white-space: normal; }
