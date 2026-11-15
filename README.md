@@ -2,9 +2,14 @@
 
 multigram renders diagrams from text files. Elements sit on a grid, lines run
 orthogonally from port to port, and each render runs readability checks. The
-diagram types are `hydraulic` (hydraulic plans of heat pump systems), `dfd`
-(data flow diagrams for threat modelling) and `sequence` (UML sequence
-diagrams, laid out in source order without a grid).
+diagram types are:
+
+- `hydraulic`: hydraulic plans of heat pump systems;
+- `dfd`: data flow diagrams for threat modelling;
+- `sequence`: UML sequence diagrams, laid out in source order without a grid;
+- `class`: UML class diagrams with attributes and operations;
+- `component`: UML component diagrams and block diagrams of an architecture;
+- `state`: UML state machine diagrams with composite states.
 
 ## Quick start
 
@@ -39,19 +44,22 @@ The first line names the diagram type and its flags. The statements are:
 - `<kind> <a>[.port] -> <b>[.port] [via X,Y ...] [options] [: label]`: a
   connection;
 - `<kind> <id> [options] [: label] {` ... `}`: a group with a frame;
-- `text at X,Y : label`, `size small|medium|large`,
+- `text at X,Y : label`, `size small|medium|large|tall`,
   `allow <check> : reason`.
 
-Coordinates are grid units (1 unit = 20 px). Labels use `line 1 | line 2`.
+Coordinates are grid units (1 unit = 20 px). Labels use `line 1 | line 2`; a
+line that starts with `|` continues the label of the line above, for example
+one class member per line.
 Each element takes `detail=<file>`: the file of a detail diagram, relative to
 the source file. The element gets a marker, and a check reports a missing file.
 
 ## Placer, hints and freeze
 
-A diagram type with a placer (`dfd`) accepts a source without any `at`. The
-placer puts the elements in columns along the flow, left to right or top to
-bottom with the flag `vertical`, keeps the members of a group together and
-leaves room for the labels; the router then finds a path for each line. A
+A diagram type with a placer (`dfd`, `class`, `component`, `state`) accepts
+a source without any `at`. The placer puts the elements in columns along the
+flow, left to right (`dfd`) or top to bottom (the UML types); the flag
+`vertical` or `horizontal` changes the direction. It keeps the members of a
+group together and leaves room for the labels; the router then finds a path for each line. A
 connection that names a bare id attaches to the side of the element that
 faces the other end; several connections on one side spread along it.
 

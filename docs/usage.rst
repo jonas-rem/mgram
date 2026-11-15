@@ -68,8 +68,8 @@ Options:
 
 - ``:caption:`` is the caption of the figure;
 - ``:name:`` is a label for ``:ref:``;
-- ``:size:`` (``small``, ``medium`` or ``large``) replaces the size setting
-  of the source;
+- ``:size:`` (``small``, ``medium``, ``large`` or ``tall``) replaces the
+  size setting of the source;
 - ``:align:`` (``left``, ``center`` or ``right``) aligns the figure.
 
 Behaviour in the build:

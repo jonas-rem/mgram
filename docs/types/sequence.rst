@@ -21,7 +21,7 @@ Use another type when:
 - the diagram shows where data goes and which trust boundaries it crosses,
   not when: use a :doc:`dfd`;
 - the behaviour of one participant depends on its state more than on the
-  messages, for example the modes of a power manager: use a state diagram;
+  messages, for example the modes of a power manager: use a :doc:`state`;
 - one participant does most of the work alone: a sequence diagram with one
   busy lifeline and many self-messages reads worse than a flow chart or a
   list.
