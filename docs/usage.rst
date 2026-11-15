@@ -23,6 +23,7 @@ stderr, one per line, as ``FILE:LINE: check: message; fix: proposal``.
    multigram render plan.mgram > plan.svg
    multigram render - < plan.mgram --png plan.png
    multigram render plan.mgram --json | jq '.findings[].line'
+   multigram render plan.mgram --theme dark --png plan.png
    multigram help dfd              # syntax, kinds, ports and checks of a type
    multigram types                 # list the diagram types
 
@@ -61,6 +62,7 @@ Include a diagram from a file. The path is relative to the document, as for
       :name: fig-overview
       :size: large
       :align: center
+      :theme: dark
 
    .. multigram-catalog:: dfd
 
@@ -70,7 +72,9 @@ Options:
 - ``:name:`` is a label for ``:ref:``;
 - ``:size:`` (``small``, ``medium``, ``large`` or ``tall``) replaces the
   size setting of the source;
-- ``:align:`` (``left``, ``center`` or ``right``) aligns the figure.
+- ``:align:`` (``left``, ``center`` or ``right``) aligns the figure;
+- ``:theme:`` is a built-in theme or a theme file relative to the document;
+  it replaces ``multigram_theme``.
 
 Behaviour in the build:
 
@@ -83,5 +87,57 @@ Behaviour in the build:
   of its size; below that, the figure scrolls horizontally.
 - LaTeX output is PDF, made with cairosvg. Other builders show the title of
   the diagram in brackets.
-- ``multigram_theme`` in ``conf.py`` takes a ``multigram.Theme``. The default
-  is the built-in theme.
+- ``multigram_theme`` in ``conf.py`` takes a theme name, a theme file
+  relative to the configuration directory or a ``multigram.Theme``. The
+  default is ``default``.
+
+Themes
+------
+
+A theme sets colours, fonts, font sizes and the CSS of each style class. It
+is presentation, so the diagram source does not name it. The built-in themes
+are ``default`` (dark lines on white) and ``dark`` (light lines on a dark
+background). Each diagram type brings colours for both, for example the pipe
+colours of a hydraulic plan.
+
+Set the theme in one of these places:
+
+- command line: ``--theme NAME|FILE`` on ``render`` and ``catalog``;
+- Python: ``multigram.render(text, theme=...)`` takes a name, a path or a
+  ``multigram.Theme``;
+- Sphinx: ``multigram_theme`` in ``conf.py``, or ``:theme:`` on one
+  directive.
+
+A theme file is TOML and extends a built-in theme:
+
+.. code-block:: toml
+
+   extends = "dark"        # default or dark; default: default
+   font_size = 13          # also small_size, big_size, line_height
+
+   [palette]               # colours of the core and of the diagram types
+   fg = "#E8E8E8"
+   boundary = "#FF8A80"    # trust boundary of a DFD
+
+   [fonts]                 # html: inline SVG; file: SVG, PNG and PDF files
+   html = "Inter, sans-serif"
+
+   [styles]                # style class to CSS; {key} is a palette colour
+   frame = "fill:none;stroke:{line};stroke-width:1.5"
+
+An unknown key is an error that lists the valid keys. The SVG embeds the CSS
+of the style classes that the diagram uses.
+
+SVG files, PNG and PDF paint the background of the theme. Inline SVG in HTML
+is transparent with the default white background, so the page shows
+through; with another background it paints it, so a dark diagram stays
+readable on a light page.
+
+.. multigram:: ../examples/component/system.mgram
+   :caption: The default theme.
+   :name: theme-default
+
+.. multigram:: ../examples/component/system.mgram
+   :caption: The same diagram in the dark theme.
+   :name: theme-dark
+   :theme: dark
