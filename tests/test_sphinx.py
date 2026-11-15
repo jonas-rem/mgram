@@ -1,0 +1,127 @@
+import io
+from pathlib import Path
+
+import pytest
+
+pytest.importorskip("sphinx")
+from sphinx.testing.util import SphinxTestApp  # noqa: E402
+from sphinx.util.console import strip_colors  # noqa: E402
+
+ROOT = Path(__file__).parent.parent
+
+OK = "dfd\nexternal a : A\nprocess p : P\nflow a -> p : data\nflow p -> a : reply\n"
+
+
+def build(src, out, builder="html", strict=False):
+    """Build the project in src into out/<builder>; return the warnings as text."""
+    warnings = io.StringIO()
+    app = SphinxTestApp(builder, srcdir=src, builddir=out, freshenv=True, warning=warnings,
+                        exception_on_warning=strict)
+    try:
+        app.build()
+    finally:
+        app.cleanup()
+    return strip_colors(warnings.getvalue())
+
+
+def project(tmp_path, files):
+    src = tmp_path / "src"
+    src.mkdir()
+    (src / "conf.py").write_text('extensions = ["multigram.sphinx"]\n')
+    for name, text in files.items():
+        (src / name).write_text(text)
+    return src
+
+
+def test_showcase(tmp_path):
+    build(ROOT / "docs", tmp_path, strict=True)
+    pages = [p.relative_to(ROOT / "docs").with_suffix(".html") for p in (ROOT / "docs").rglob("*.rst")]
+    for page in pages:
+        html = (tmp_path / "html" / page).read_text()
+        if "types" in page.parts:
+            assert '<svg xmlns="http://www.w3.org/2000/svg" class="mg"' in html, page
+    assert 'href="#multigram-sensor_node"' in (tmp_path / "html/types/dfd.html").read_text()
+
+
+def test_file_and_inline(tmp_path):
+    src = project(tmp_path, {"d.mgram": OK, "index.rst": (
+        "T\n=\n\n.. multigram:: d.mgram\n   :caption: A file.\n   :name: fig-d\n   :size: small\n\n"
+        ".. multigram::\n\n" + "".join(f"   {line}\n" for line in OK.splitlines()))})
+    assert build(src, tmp_path / "out") == ""
+    html = (tmp_path / "out/html/index.html").read_text()
+    assert html.count('class="mg"') == 2
+    assert 'id="fig-d"' in html and "A file." in html
+
+
+def test_finding_is_warning_at_source_line(tmp_path):
+    src = project(tmp_path, {"d.mgram": "dfd\nexternal a : A\nprocess p : P\nflow a -> p\n",
+                             "index.rst": "T\n=\n\n.. multigram:: d.mgram\n"})
+    w = build(src, tmp_path / "out")
+    assert f"{src / 'd.mgram'}:4:" in w and "flow-label" in w
+
+
+def test_inline_finding_has_document_line(tmp_path):
+    src = project(tmp_path, {"index.rst": "T\n=\n\n.. multigram::\n\n   dfd\n   external a : A\n"})
+    w = build(src, tmp_path / "out")
+    assert f"{src / 'index.rst'}:7:" in w and "unconnected" in w
+
+
+def test_syntax_error_is_warning(tmp_path):
+    src = project(tmp_path, {"d.mgram": "dfd\nexternal a : A\nbogus x\n",
+                             "index.rst": "T\n=\n\n.. multigram:: d.mgram\n"})
+    w = build(src, tmp_path / "out")
+    assert f"{src / 'd.mgram'}:3: WARNING: error:" in w
+
+
+def test_strict_build_fails_on_finding(tmp_path):
+    src = project(tmp_path, {"index.rst": "T\n=\n\n.. multigram::\n\n   dfd\n   external a : A\n"})
+    with pytest.raises(Exception):
+        build(src, tmp_path / "out", strict=True)
+
+
+DETAIL = "dfd\nexternal a : A\nmultiprocess p detail=sub.mgram : P\nflow a -> p : data\nflow p -> a : reply\n"
+
+
+def test_detail_links_across_documents(tmp_path):
+    src = project(tmp_path, {"top.mgram": DETAIL, "sub.mgram": OK,
+                             "index.rst": "T\n=\n\n.. toctree::\n\n   sub\n\n.. multigram:: top.mgram\n",
+                             "sub.rst": "S\n=\n\n.. multigram:: sub.mgram\n   :name: fig-sub\n"})
+    assert build(src, tmp_path / "out") == ""
+    html = (tmp_path / "out/html/index.html").read_text()
+    assert '<a href="sub.html#fig-sub"><title>detail: sub.mgram</title>' in html
+
+
+def test_detail_not_included_warns(tmp_path):
+    src = project(tmp_path, {"top.mgram": DETAIL, "sub.mgram": OK,
+                             "index.rst": "T\n=\n\n.. multigram:: top.mgram\n"})
+    w = build(src, tmp_path / "out")
+    assert f"{src / 'top.mgram'}:3:" in w and "'sub.mgram' is not included" in w
+    assert "<title>detail:" not in (tmp_path / "out/html/index.html").read_text()
+
+
+def test_catalog(tmp_path):
+    src = project(tmp_path, {"index.rst": "T\n=\n\n.. multigram-catalog:: dfd\n   :caption: Kinds.\n"})
+    assert build(src, tmp_path / "out") == ""
+    html = (tmp_path / "out/html/index.html").read_text()
+    assert 'class="mg"' in html and "multiprocess" in html
+
+
+def test_unknown_catalog_type_warns(tmp_path):
+    src = project(tmp_path, {"index.rst": "T\n=\n\n.. multigram-catalog:: nope\n"})
+    assert "unknown diagram type 'nope'" in build(src, tmp_path / "out")
+
+
+def test_latex_writes_pdf(tmp_path):
+    pytest.importorskip("cairosvg")
+    src = project(tmp_path, {"d.mgram": OK, "index.rst": "T\n=\n\n.. multigram:: d.mgram\n"})
+    (src / "conf.py").write_text('extensions = ["multigram.sphinx"]\nlatex_documents = '
+                                 '[("index", "t.tex", "T", "A", "howto")]\n')
+    assert build(src, tmp_path / "out", "latex") == ""
+    pdfs = list((tmp_path / "out/latex").glob("multigram-*.pdf"))
+    assert len(pdfs) == 1 and pdfs[0].name in (tmp_path / "out/latex/t.tex").read_text()
+
+
+def test_text_builder_fallback(tmp_path):
+    src = project(tmp_path, {"d.mgram": OK, "index.rst": "T\n=\n\n.. multigram:: d.mgram\n"})
+    assert build(src, tmp_path / "out", "text") == ""
+    assert "[diagram: d]" in (tmp_path / "out/text/index.txt").read_text()
