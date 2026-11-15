@@ -1,50 +1,54 @@
 Choose a diagram type
 =====================
 
-Select the type from the question that the diagram must answer. Each type
-has its own page with examples and limits.
+Find the question that the figure must answer in the first column. Each
+type has its own page with examples and limits.
 
 .. list-table::
    :header-rows: 1
-   :widths: 14 30 18 38
+   :widths: 28 18 22 32
 
-   * - Type
-     - Answers the question
-     - Layout
+   * - Question the figure answers
+     - Type
+     - Typical size
      - Use another type when
-   * - :doc:`types/component`
-     - Which parts make up the system, on which device or layer, and which
+   * - Which parts make up the system, on which device or layer, and which
        part uses which?
-     - placer, top to bottom
+     - :doc:`types/component`
+     - ``medium``: about 10 components; ``tall``: a whole system by device
      - the diagram shows data and trust (DFD) or the types inside a part
        (class)
-   * - :doc:`types/dfd`
-     - Which data flows between processes, stores and external entities, and
+   * - Which data flows between processes, stores and external entities, and
        which flows cross a trust boundary?
-     - placer, left to right
+     - :doc:`types/dfd`
+     - ``medium``: 8 to 12 elements; ``large``: several trust boundaries
      - the order of messages in time matters (sequence), or the diagram
        shows the structure of code (component, class)
-   * - :doc:`types/sequence`
-     - In which order do the participants exchange messages, and who waits
+   * - In which order do the participants exchange messages, and who waits
        for whom?
-     - source order, no placer
+     - :doc:`types/sequence`
+     - ``medium``: 5 participants, 16 messages; ``large``: 7 and 23
      - the reaction depends on the state of one participant (state), or
        the order does not matter (component, DFD)
-   * - :doc:`types/state`
-     - Which states does one object or subsystem have, and which event
+   * - Which states does one object or subsystem have, and which event
        moves it from one to the next?
-     - placer, top to bottom
+     - :doc:`types/state`
+     - ``medium``: 5 rows of states; ``tall``: about 12 states
      - several participants and their messages matter (sequence)
-   * - :doc:`types/class`
-     - Which types does the code define, and which inherits from, owns or
+   * - Which types does the code define, and which inherits from, owns or
        uses which?
-     - placer, top to bottom
+     - :doc:`types/class`
+     - ``medium``: about 8 classes; ``large``: about 12
      - the parts are deployable units, not types (component)
-   * - :doc:`types/hydraulic`
-     - How do the pipes of a heating system connect heat pump, storage tanks,
+   * - How do the pipes of a heating system connect heat pump, storage tanks,
        valves and heating circuits?
-     - by hand, ``at X,Y`` on each element
+     - :doc:`types/hydraulic`
+     - ``medium``: 12 to 15 elements; ``large``: two valves or circuits
      - the diagram shows software or data, not water and electric wiring
+
+Beyond the typical size, split the diagram (see the rules below). Only the
+hydraulic type needs ``at X,Y`` on each element; sequence diagrams follow
+the source order, and the other types have a placer.
 
 The abbreviation DFD means data flow diagram.
 

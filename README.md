@@ -18,7 +18,7 @@ uv sync
 uv run multigram render examples/hydraulic/wp_fbh_tww.mgram > plan.svg
 uv run multigram render plan.mgram --png plan.png   # PNG, no SVG
 uv run multigram render plan.mgram --theme dark --png plan.png
-multigram render - < plan.mgram > plan.svg           # source from stdin
+uv run multigram render - < plan.mgram > plan.svg    # source from stdin
 uv run multigram help hydraulic      # syntax, kinds, ports, checks
 uv run multigram freeze - < examples/dfd/sensor_context.mgram  # placer cells as col/row
 uv run multigram catalog hydraulic --png catalog.png
@@ -33,8 +33,8 @@ success. PNG and PDF output need the extra `png` (cairosvg and libcairo).
 
 ```text
 hydraulic legend
-heatpump wp at 3,8 h=6 : WP1 | Luft/Wasser-Wärmepumpe
-ufh fbh at 14,8 h=6 : FBH | Fußbodenheizung
+heatpump wp at 3,8 h=6 : HP1 | Air-to-water heat pump
+ufh fbh at 14,8 h=6 : UFH | Underfloor heating
 vl wp.vl -> fbh.vl flow
 rl fbh.rl -> wp.rl
 ```
@@ -87,7 +87,7 @@ findings of one check for one diagram.
 ```python
 import multigram
 
-d = multigram.render(text, base=".")  # raises multigram.MultigramError
+d = multigram.render(text, base=".", size="large")  # size replaces the source; raises MultigramError
 d.svg, d.svg_inline, d.findings
 d.png("plan.png")
 multigram.freeze(text)              # source with the placer's cells
@@ -131,6 +131,51 @@ ln -s "$PWD/skills/multigram" ~/.claude/skills/multigram
 
 A copy works as well, but does not follow updates.
 
+## Moving from hplan
+
+multigram replaces `hplan` from `techdoc_hydraulic`. The source of a plan
+stays the same: the first line `hydraulic [legend]`, the element kinds,
+ports, options, pipe kinds and `via` are the same. Only the integration
+changes:
+
+| hplan | multigram |
+|---|---|
+| file `plan.hyd` | `plan.mgram`; other extensions work too |
+| `hplan plan.hyd` writes `plan.svg` | `multigram render plan.hyd -o plan.svg` |
+| `hplan plan.hyd --png p.png` | `multigram render plan.hyd --png p.png` |
+| `hplan --catalog` | `multigram catalog hydraulic` |
+| exit code 1 on an error | 2 on an error, 1 on findings |
+| `extensions = ["hplan.sphinx"]` | `extensions = ["multigram.sphinx"]` |
+| `hplan_palette = {"vl": "#D00000"}` | a theme file with `[palette]`, set as `multigram_theme` |
+| `.. hydraulic:: plan.hyd` | `.. multigram:: plan.mgram` |
+| `.. hydraulic-catalog::` | `.. multigram-catalog:: hydraulic` |
+| `:caption:`, `:name:` | the same |
+| `:height:`, `:columns:` | not supported; remove them |
+
+The conversion of a Sphinx project is mechanical:
+
+```sh
+for f in *.hyd; do git mv "$f" "${f%.hyd}.mgram"; done
+sed -i -e 's/^\.\. hydraulic::/.. multigram::/' \
+    -e 's/^\.\. hydraulic-catalog::/.. multigram-catalog:: hydraulic/' \
+    -e '/^   :height:/d' -e '/^   :columns:/d' -e 's/\.hyd$/.mgram/' *.rst
+sed -i 's/"hplan\.sphinx"/"multigram.sphinx"/' conf.py
+```
+
+multigram runs more checks than hplan, for example `size` and
+`label-overlap` against element outlines, so a plan that hplan accepts can
+give findings; fix them in the source. Differences in the output:
+
+- The legend texts and the letters `HP` in the heat pump are English; hplan
+  writes German (`Heizung Vorlauf`, `WP`). Leave out the flag `legend` on a
+  German page.
+- In a PDF, a figure has its natural size, scaled down to the text width;
+  hplan scales it to `:height:` (a fraction of the text height), which keeps
+  a plan and a parts list on one A4 page.
+- The frame and caption style of `hplan.css` is not part of the extension.
+- A title block and a parts list stay plain `list-table` directives, as in
+  hplan.
+
 ## Development
 
 `make` lists the targets:
@@ -140,6 +185,7 @@ A copy works as well, but does not follow updates.
 | `make test` | run the tests; they also build the showcase |
 | `make golden` | rewrite the golden SVG files in `tests/golden/` |
 | `make html` | build the showcase to `docs/_build/html` |
+| `make pdf` | build the showcase as PDF to `docs/_build/latex`; needs LaTeX (`latexmk`) |
 | `make docs` | serve the showcase on `http://localhost:8000` and rebuild it on a change in `docs/`, `examples/` or `src/` |
 | `make png` | render each example to `_build/examples/` as PNG |
 | `make clean` | remove the build output |
