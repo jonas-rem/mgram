@@ -74,6 +74,7 @@ class End:
     auto: bool = False  # auto port: `side` and `pt` are set by attach()
     side: str | None = None
     pt: tuple | None = None
+    free: bool = False  # attach chose the side
 
     def __str__(self):
         return self.el.id + (f".{self.port}" if self.port else "")

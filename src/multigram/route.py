@@ -95,7 +95,7 @@ def attach(conns, grid, prefer):
             continue
         for e, o, via in ((r.a, r.b, r.vias[:1]), (r.b, r.a, r.vias[-1:])):
             if e.auto:
-                free = e.side is None and not via
+                free = e.free = e.side is None and not via
                 e.side = e.side or facing(e.el.box, via[0] if via else centre(o.el.box), prefer)
                 e.pt = None
                 sides.setdefault((e.el.id, e.side), []).append((e, o, via[0] if via else None, free))
@@ -313,7 +313,7 @@ class Lattice:
 
 def search(lat, taken, start, sdir, goal, gdir, grid):
     """Cheapest orthogonal path on the lattice from start, leaving in direction sdir, to goal,
-    arriving in direction gdir. Cost: length, bends, crossings, running beside another line or along a
+    arriving in direction gdir, and its cost. Cost: length, bends, crossings, running beside another line or along a
     frame border, and a little for running close to an element, which keeps the middle of a passage
     free for the next line."""
     bend, cross, close = grid, 2 * grid, 10 * grid
@@ -328,7 +328,7 @@ def search(lat, taken, start, sdir, goal, gdir, grid):
             while s:
                 path.append((lat.xs[s[0]], lat.ys[s[1]]))
                 s = prev.get(s)
-            return path[::-1]
+            return path[::-1], c
         if c > best.get((i, j, d), math.inf):
             continue
         for nd, (dx, dy) in enumerate(DIRS):
@@ -355,10 +355,10 @@ def search(lat, taken, start, sdir, goal, gdir, grid):
     return None
 
 
-def stub(e, grid):
-    """Port point, the point where the line leaves the outline's neighbourhood, direction outwards."""
-    (x, y), (nx, ny) = e.pt, NORMAL[e.side]
-    return (x, y), (round(x + nx * grid / 2, 2), round(y + ny * grid / 2, 2)), (nx, ny)
+def stub(pt, side, grid):
+    """The point where a line from port pt leaves the outline's neighbourhood, direction outwards."""
+    (x, y), (nx, ny) = pt, NORMAL[side]
+    return (round(x + nx * grid / 2, 2), round(y + ny * grid / 2, 2)), (nx, ny)
 
 
 def loop(r):
@@ -381,7 +381,7 @@ def route_free(layout, routes):
                      max(x1, x1 + nx * reach), max(y1, y1 + ny * reach) + (h / 2 if nx else 0)))
     if not routes:
         return
-    ends = {id(r): (stub(r.a, g), stub(r.b, g)) for r in routes}
+    ends = {id(r): ((r.a.pt, *stub(r.a.pt, r.a.side, g)), (r.b.pt, *stub(r.b.pt, r.b.side, g))) for r in routes}
     extra = [p for a, b in ends.values() for p in (a[0], a[1], b[0], b[1])] + [v for r in routes for v in r.vias]
     lat = Lattice(layout, extra, keep)
     order = sorted(routes, key=lambda r: math.dist(r.a.pt, r.b.pt))
@@ -394,7 +394,7 @@ def route_free(layout, routes):
                 last = t is sb
                 seg = None
                 for nd in ([(-db[0], -db[1])] if last else DIRS):
-                    s = search(lat, taken, cur, d, t, nd, g)
+                    s = (search(lat, taken, cur, d, t, nd, g) or [None])[0]
                     if s and (seg is None or len(s) < len(seg)):
                         seg = s
                     if last:
@@ -406,6 +406,81 @@ def route_free(layout, routes):
                 d = (0, 0) if len(seg) < 2 else ((seg[-1][0] > seg[-2][0]) - (seg[-1][0] < seg[-2][0]),
                                                   (seg[-1][1] > seg[-2][1]) - (seg[-1][1] < seg[-2][1]))
             r.pts = simplify(pts + [q])
+    straighten(layout, order, extra, keep)
+
+
+# ---------------------------------------------------------------- fewer corners
+
+OPPOSITE = {"n": "s", "s": "n", "e": "w", "w": "e"}
+AXIS = {"n": 0, "s": 0, "e": 1, "w": 1}  # the coordinate that changes along a side
+
+
+def spots(e, grid):
+    """(side, point) an auto end may take: the middle and the half grid within reach of its side, and of
+    the neighbouring sides if attach chose the side."""
+    p, h, out = e.el, grid / 2, []
+    for s in [e.side] + ([k for k in SIDES if k not in (e.side, OPPOSITE[e.side])] if e.free else []):
+        half, c = reach(p, s, grid), centre(p.box)[AXIS[s]]
+        ks = range(math.ceil((c - half) / h - 1e-6), math.floor((c + half) / h + 1e-6) + 1)
+        out += [(s, side_point(p, s, o)) for o in sorted({0} | {k * h - c for k in ks})]
+    return out
+
+
+def room(e, side, pt, ends, grid):
+    """pt keeps a grid unit to the other ports on the side and, on the same side, their order."""
+    ax = AXIS[side]
+    lo, hi = sorted((e.pt[ax], pt[ax]))
+    return all(abs(q.pt[ax] - pt[ax]) > grid - 0.01 and not (side == e.side and lo < q.pt[ax] < hi)
+               for q in ends if q is not e and q.el is e.el and q.side == side and q.pt)
+
+
+def straighten(layout, routes, extra, keep):
+    """A line with corners tries other ports for one end, then the other, then the first again: the
+    middle of a side or across from a point of the line (see spots). It takes them if it gets fewer
+    corners at no higher cost and the ports keep their spacing (see room); among those it prefers
+    ports near the middle of a side."""
+    g = layout.theme.grid
+    routes = [r for r in routes if not r.vias and len(r.pts) > 2]
+    if not routes:
+        return
+    cands = {id(e): spots(e, g) for r in routes for e in (r.a, r.b)}
+    lat = Lattice(layout, extra + [q for c in cands.values() for s, p in c for q in (p, stub(p, s, g)[0])], keep)
+    ends = [e for r in layout.connections for e in (r.a, r.b) if e.auto]
+
+    def line(cfg, taken):
+        (sa, pa), (sb, pb) = cfg
+        (s0, d0), (s1, d1) = stub(pa, sa, g), stub(pb, sb, g)
+        if lat.idx(s0) in lat.blocked or lat.idx(s1) in lat.blocked:
+            return None
+        found = search(lat, taken, s0, d0, s1, (-d1[0], -d1[1]), g)
+        return found and (simplify([pa] + found[0] + [pb]), found[1])
+
+    def key(r, found, cfg):
+        off = sum(abs(p[AXIS[s]] - centre(e.el.box)[AXIS[s]]) for e, (s, p) in zip((r.a, r.b), cfg))
+        return len(found[0]), found[1] + 1.25 * off
+
+    for r in routes:
+        taken = lat.lines(q for q in layout.connections if q is not r and q.pts)
+        cfg = [(r.a.side, r.a.pt), (r.b.side, r.b.pt)]
+        old = line(cfg, taken)
+        if not old:
+            continue
+        best = key(r, old, cfg), cfg, old
+        for k in (0, 1, 0):
+            e, pts = (r.a, r.b)[k], best[2][0]
+            sides = dict.fromkeys(s for s, _ in cands[id(e)])
+            near = [min((c for c in cands[id(e)] if c[0] == s), key=lambda c: abs(c[1][AXIS[s]] - t))
+                    for s in sides for t in [centre(e.el.box)[AXIS[s]]] + [q[AXIS[s]] for q in pts]]
+            for c in dict.fromkeys(near):
+                if c == best[1][k] or not room(e, *c, ends, g):
+                    continue
+                new = best[1][:k] + [c] + best[1][k + 1:]
+                found = line(new, taken)
+                if found and found[1] <= old[1] + 0.01 and key(r, found, new) < best[0]:
+                    best = key(r, found, new), new, found
+        if len(best[2][0]) < len(r.pts):
+            (r.a.side, r.a.pt), (r.b.side, r.b.pt) = best[1]
+            r.pts = best[2][0]
 
 
 def route_all(layout):

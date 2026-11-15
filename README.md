@@ -62,7 +62,9 @@ flow, left to right (`dfd`) or top to bottom (the UML types); the flag
 `vertical` or `horizontal` changes the direction. It keeps the members of a
 group together and leaves room for the labels; the router then finds a path for each line. A
 connection that names a bare id attaches to the side of the element that
-faces the other end; several connections on one side spread along it.
+faces the other end; several connections on one side spread along it. An
+end moves along its side, or to a neighbouring side if the source names
+none, where that saves the line a corner.
 
 Each element and each group sits in a cell of its block (the diagram or the
 group around it). `col=N` and `row=N` replace the column and the order across

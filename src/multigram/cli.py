@@ -128,7 +128,8 @@ def describe(dtype):
                                                          "required" if p.need else "") if x]
             ports.append(f"{n} ({', '.join(bits)})")
         if k.auto_ports:
-            ports.append("bare id: the side facing the other end; .n .e .s .w: that side")
+            ports.append("bare id: the side facing the other end, or a neighbouring side that saves a corner; "
+                         ".n .e .s .w: that side")
         out.append(f"      ports: {'; '.join(ports) or 'none'}")
         if k.default_port:
             out.append(f"      bare id means port {k.default_port}")
