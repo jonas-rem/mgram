@@ -9,7 +9,7 @@ from .dsl import MultigramError
 from .geometry import lbox, num, rect_ov, trim, union
 from .labels import (SIDES as LABEL_SIDES, Label, block_size, label_size, place_element_labels, place_end_labels,
                      place_line_labels)
-from .place import Placement, downward, parent
+from .place import Placement, chain, downward, parent
 from .registry import BALL, HEADS, Symbol
 from .route import SIDES, attach, route_all
 from .text import width
@@ -99,6 +99,11 @@ class Routed:
     @property
     def name(self):
         return f"{self.kind} {self.a} -> {self.b} (line {self.line})"
+
+    @property
+    def heads(self):
+        """Lengths of the shapes at the start and the end, 0 for none."""
+        return tuple(HEADS[s][0] if s else 0 for s in (self.ck.tail, self.ck.head))
 
 
 @dataclass
@@ -275,7 +280,9 @@ def draw_label(scene, l, theme):
         cls = " ".join(filter(None, ["t", "b" if l.bold_first and i == 0 else "", l.cls,
                                      "small" if l.bold_first and i else ""]))
         y = l.box[1] + theme.font_size - 1 + i * theme.line_height
-        scene.add(sc.Text(x, y, s, cls + " halo", l.anchor, l.line), sc.Text(x, y, s, cls, l.anchor, l.line))
+        if not l.inside:
+            scene.add(sc.Text(x, y, s, cls + " halo", l.anchor, l.line))
+        scene.add(sc.Text(x, y, s, cls, l.anchor, l.line))
     scene.labels.append(sc.LabelBox(l.box, l.lines, l.owner, l.line, l.inside, l.on_line))
 
 
@@ -301,12 +308,17 @@ def detail_marker(box, round=False):
 def frames(layout):
     """Group frames, inner groups first: members' outlines and labels, the labels of lines between
     members, plus padding. The frame label sits above the members, as far left as the lines that enter
-    the members from above and their labels allow; when the flow runs downwards, half a grid unit
-    above them, so that a line from above can pass under the label to its port."""
+    the top members from above, the lines from outside to the members below them, and their labels
+    allow; when the flow runs downwards, half a grid unit above them, so that a line from above can
+    pass under the label to its port."""
     model, theme = layout.model, layout.theme
     pad, out = theme.grid / 2, {}
     stub = theme.grid / 2 if downward(model, layout.dtype) else 0  # lines enter from above, below the label
-    entries = [(e.pt, e.el.id) for r in layout.connections for e in (r.a, r.b) if e.pt and e.side == "n"]
+    entries = [(e.pt, e.el.id, o.el.id) for r in layout.connections for e, o in ((r.a, r.b), (r.b, r.a))
+               if e.pt and e.side == "n"]
+
+    def within(v, gid):
+        return gid in chain(model.groups, parent(model, v))
 
     def depth(g):
         return 0 if not g.parent else 1 + depth(model.groups[g.parent])
@@ -330,7 +342,8 @@ def frames(layout):
         if g.label:  # the leftmost place on the top border that leaves the lines from above free
             steps = range(int((box[2] - box[0] - 12 - w) / pad) + 1)
             x = next((x for x in (box[0] + 6 + k * pad for k in steps)
-                      if not any(x - 12 < px < x + w + 12 and py < y0 + pad for (px, py), i in entries if i != g.id)
+                      if not any(x - 12 < px < x + w + 12 and (i == g.id or within(i, g.id) and (
+                                 y0 - pad < py < y0 + pad or not within(o, g.id))) for (px, py), i, o in entries)
                       and not any(rect_ov(lbox(x, box[1] + 4, w, h), l.box, 0) for l in layout.labels if l.ends)),
                      box[0] + 6)
             lab = Label(lbox(x, box[1] + 4, w, h), g.label, "start", "muted", True, g.id, g.line)
@@ -370,9 +383,6 @@ def legend(scene, dtype, kinds, theme):
 def emit(layout, title, show_legend, marks=()):
     model, theme, dtype = layout.model, layout.theme, layout.dtype
     scene = sc.Scene(title, model.size, model.size_line)
-    for box, g, _ in layout.frames:
-        scene.add(sc.Rect(*box, dtype.groups[g.kind].style, rx=6, line=g.line))
-        scene.frames.append(sc.Frame(g.id, g.kind, box, g.line, list(g.members)))
     for r in sorted(layout.connections, key=lambda r: r.ck.layer):
         ck = r.ck
         line = trim(r.pts, HEADS[ck.tail][1] if ck.tail else 0, HEADS[ck.head][1] if ck.head else 0)
@@ -384,7 +394,11 @@ def emit(layout, title, show_legend, marks=()):
             scene.add(head(ck.head, r.pts[-2], r.pts[-1], ck.arrow_style))
         if ck.tail:
             scene.add(head(ck.tail, r.pts[1], r.pts[0], ck.arrow_style))
-        scene.lines.append(sc.Wire(f"{r.kind} {r.a} -> {r.b}", r.kind, r.pts, r.line, (r.a.el.id, r.b.el.id)))
+        scene.lines.append(sc.Wire(f"{r.kind} {r.a} -> {r.b}", r.kind, r.pts, r.line, (r.a.el.id, r.b.el.id),
+                                   r.heads))
+    for box, g, _ in layout.frames:
+        scene.add(sc.Rect(*box, dtype.groups[g.kind].style, rx=6, line=g.line))
+        scene.frames.append(sc.Frame(g.id, g.kind, box, g.line, list(g.members)))
     for p in layout.elements.values():
         draw_element(scene, p)
     for x, y, t, anchor in marks:

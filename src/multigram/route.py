@@ -67,12 +67,27 @@ def spread(ideal, pitch, half, sep):
     return [extent(b)[0] + k * pitch for b in blocks for k in range(b[1])]
 
 
+def straight(e, o, grid):
+    """Where along their facing sides auto ends e and o meet in a straight line: at the port of o once
+    it has one, else at the middle of the narrower outline, as near as both reaches allow; None if they
+    do not overlap."""
+    if not o.auto or {e.side, o.side} not in ({"n", "s"}, {"e", "w"}):
+        return None
+    ax = 0 if e.side in "ns" else 1
+    spans = [(centre(p.box)[ax] - reach(p, s, grid), centre(p.box)[ax] + reach(p, s, grid))
+             for p, s in ((e.el, e.side), (o.el, o.side))]
+    lo, hi = max(a for a, _ in spans), min(b for _, b in spans)
+    want = o.pt[ax] if o.pt else centre(min((e.el, o.el), key=lambda p: p.box[ax + 2] - p.box[ax]).box)[ax]
+    return max(lo, min(hi, want)) if lo <= hi else None
+
+
 def attach(conns, grid, prefer):
     """Auto ports: each end takes the side that faces its first via or the other end. A side with less
     than 3/4 grid unit per end hands those whose other end lies beyond a corner to the neighbouring
-    side. The ends on a side keep the order of the other ends, so that they do not cross, keep a pitch
-    that leaves room for a label between two lines, and move as close to the other end as that
-    allows, so that lines run straight. A second pass uses the ports of the first."""
+    side. The ends on a side keep the order of the directions to their other ends, so that a line that
+    turns early does not cross one that runs far first, keep a pitch that leaves room for a label
+    between two lines, and move as close to the other end as that allows, two facing ends to one
+    coordinate (see straight). A second pass uses the ports of the first."""
     sides = {}  # (element id, side) -> [(end, other end, via or None, free)]
     loops = [r for r in conns if loop(r)]
     for r in conns:
@@ -106,11 +121,15 @@ def attach(conns, grid, prefer):
                 continue
             p, ax = ends[0][0].el, 1 if side in "ew" else 0
             other = [endpoint(o)[0] if o.pt or o.port else centre(o.el.box) for _, o, _, _ in ends]
-            target = [(via or o)[ax] for (_, _, via, _), o in zip(ends, other)]
-            order = sorted(range(len(ends)), key=lambda k: (target[k], other[k][ax], k))
+            towards = [via or o for (_, _, via, _), o in zip(ends, other)]
+            target = [t[ax] if via or (s := straight(e, o, grid)) is None else s
+                      for (e, o, via, _), t in zip(ends, towards)]
+            mid, out = centre(p.box), NORMAL[side][1 - ax]
+            angle = [math.atan2(t - mid[ax], out * (w[1 - ax] - mid[1 - ax])) for t, w in zip(target, towards)]
+            order = sorted(range(len(ends)), key=lambda k: (angle[k], other[k][ax], k))
             half = reach(p, side, grid)
             pitch = min(1.5 * grid, 2 * half / max(1, len(ends) - 1))
-            c = centre(p.box)[ax]
+            c = mid[ax]
             offs = spread([target[k] - c for k in order], pitch, half, min(pitch, grid))
             h = grid / 2  # on the half grid if the middle is, rounded towards the middle
             snapped = [math.copysign(math.floor(abs(o) / h + 0.5 - 1e-6) * h, o) for o in offs]

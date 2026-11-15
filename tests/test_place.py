@@ -45,10 +45,21 @@ def test_pack_keeps_order_and_aligns_with_a_neighbour():
     units = [place.Unit(0, 0, 2), place.Unit(0, 0, 2), place.Unit(1, 1, 2)]
 
     def targets(k, at):  # the third unit wants to line up with the second
-        return [(at[1], 1, False, 1)] if k == 2 else []
+        return [(at[1], 1, 0)] if k == 2 else []
 
     at = place.pack(units, targets, lambda k, m: place.SPACE)
     assert at[0] == 0 and at[1] == 2 + place.SPACE and at[2] == at[1]
+
+
+def test_pack_puts_a_parent_where_the_lines_to_both_children_run_straight():
+    units = [place.Unit(1, 1, 2), place.Unit(1, 1, 2), place.Unit(0, 0, 6)]
+
+    def targets(k, at):  # the parent (wide) reaches 2 units to each side of a child's start
+        return [(at[0] - 2, 0, 2), (at[1] - 2, 1, 2)] if k == 2 else [(at[2] + 2, 2, 2)]
+
+    at = place.pack(units, targets, lambda k, m: place.SPACE)
+    assert abs(at[2] - (at[0] - 2)) <= 2 and abs(at[2] - (at[1] - 2)) <= 2
+    assert at[2] + 3 == (at[0] + at[1] + 2) / 2  # centred over the children
 
 
 def test_read_hints_rejects_a_bad_col():

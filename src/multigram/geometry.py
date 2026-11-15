@@ -148,3 +148,18 @@ def trim(pts, start, end):
     if end:
         pts[-1] = back(pts[-1], pts[-2], end)
     return pts
+
+
+def end_box(p, q, n):
+    """The last n px of segment p-q before q, 5 px to each side: where a head sits."""
+    d = math.dist(p, q) or 1
+    ux, uy = (q[0] - p[0]) / d, (q[1] - p[1]) / d
+    return (min(q[0], q[0] - ux * n) - 5 * abs(uy), min(q[1], q[1] - uy * n) - 5 * abs(ux),
+            max(q[0], q[0] - ux * n) + 5 * abs(uy), max(q[1], q[1] - uy * n) + 5 * abs(ux))
+
+
+def head_boxes(pts, heads):
+    """Boxes of the shapes at the start and end of a line; heads: their lengths, 0 for none."""
+    if len(pts) < 2:
+        return []
+    return [end_box(p, q, n) for p, q, n in ((pts[1], pts[0], heads[0]), (pts[-2], pts[-1], heads[1])) if n]

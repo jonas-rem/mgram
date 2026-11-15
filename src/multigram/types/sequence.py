@@ -397,7 +397,7 @@ def message(scene, lay, r, labels):
     scene.add(sc.Polyline(pts, ck.style, r.src.line),
               arrow(pts[-2], pts[-1], ck.arrow_style, True) if r.kind == "call" else open_arrow(pts[-2], pts[-1],
                                                                                                 "head-open"))
-    wire = sc.Wire(f"{r.kind} {r.src.a} -> {r.src.b}", r.kind, pts, r.src.line, (r.src.a.id, r.src.b.id))
+    wire = sc.Wire(f"{r.kind} {r.src.a} -> {r.src.b}", r.kind, pts, r.src.line, (r.src.a.id, r.src.b.id), (0, 10))
     scene.lines.append(wire)
     if r.label:
         labels.append(Label(box, r.label, anchor, "", False, wire.name, r.src.line, ends=wire.ends))

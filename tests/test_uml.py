@@ -1,12 +1,18 @@
 """The UML types class, component and state, and the core features they brought: compartments, heads, end
 labels, loops, reversed layering, the default direction, lines to frames and the size tall."""
+from pathlib import Path
+
 import pytest
 
 import multigram
-from multigram import MultigramError, parse, registry
+from multigram import MultigramError, labels, parse, registry
+from multigram.geometry import crossing, rect_ov, seg_hits, union
 from multigram.check import size
 from multigram import scene as sc
 from multigram.theme import DEFAULT
+
+
+EXAMPLES = Path(__file__).parent.parent / "examples"
 
 
 def render(text):
@@ -158,3 +164,57 @@ def test_guards_tell_transitions_apart():
 ])
 def test_component_checks(body, check):
     assert check in checks("component\n" + body)
+
+
+def test_label_without_room_wraps_at_the_middle_space():
+    assert labels.wrap(["backlog not empty"]) == ["backlog", "not empty"]
+    assert labels.wrap(["tick"]) is None and labels.wrap(["a b", "c"]) is None
+
+
+def test_frames_are_drawn_after_the_lines():
+    svg = render("state\ninitial s\nstate a : A\nstate c : C {\n initial c0\n state x : X\n transition c0 -> x\n}\n"
+                 "transition s -> a\ntransition a -> x : go\n").svg
+    assert svg.rindex('class="gap"') < svg.index('class="composite"')
+
+
+def test_ports_on_a_side_follow_the_direction_of_their_lines():
+    d = render((EXAMPLES / "state" / "duty_cycle.mgram").read_text())
+    segs = [(w, s) for w in d.scene.lines for s in w.segments()]
+    assert not [1 for i, (w, (a, b)) in enumerate(segs) for v, (c, e) in segs[i + 1:]
+                if v is not w and crossing(a, b, c, e)]
+
+
+@pytest.mark.parametrize("path", sorted(EXAMPLES.glob("*/*.mgram")), ids=lambda p: p.stem)
+def test_frame_label_sits_left_unless_a_line_enters_there(path):
+    d = multigram.render(path.read_text())
+    if not d.layout or not hasattr(d.layout, "frames"):
+        return
+    for box, g, lab in d.layout.frames:
+        if not lab:
+            continue
+        segs = [s for w in d.scene.lines for s in w.segments()]
+        assert not any(seg_hits(a, b, lab.box) for a, b in segs), g.id
+        if lab.box[0] > box[0] + 6:  # the leftmost place is taken by a line from above or a line label
+            left = (box[0], lab.box[1], box[0] + 18 + lab.box[2] - lab.box[0], lab.box[3])
+            enters = [a[0] for a, b in segs if a[0] == b[0] and min(a[1], b[1]) < box[1] + 1 < max(a[1], b[1]) + 2]
+            assert any(left[0] < x < left[2] for x in enters) or any(
+                l.ends and rect_ov(l.box, left, 0) for l in d.layout.labels), g.id
+
+
+def test_lines_keep_out_of_a_loop_and_its_label():
+    d = render("state\ninitial s\nstate a : A\nstate b : B\nstate c : C\ntransition s -> a\n"
+               "transition a -> a : a long tick label\ntransition a -> b\ntransition b -> c\ntransition c -> a\n")
+    loop = next(r for r in d.layout.connections if r.a.el is r.b.el)
+    lab = next(l for l in d.layout.labels if l.owner == loop.name)
+    keep = union([lab.box, (min(x for x, _ in loop.pts), min(y for _, y in loop.pts),
+                            max(x for x, _ in loop.pts), max(y for _, y in loop.pts))])
+    others = [s for r in d.layout.connections if r is not loop for s in zip(r.pts, r.pts[1:])]
+    assert not any(seg_hits(a, b, keep) for a, b in others) and d.findings == []
+
+
+def test_lines_from_a_parent_to_two_children_run_straight():
+    d = render("class\ninterface p : Sensor\n  | + init(): int\n  | + read(m: Measurement*): int\n"
+               "class a : Sht40\n  | - addr: uint8_t\nclass b : Bme280\n  | - calib: Bme280Calib\n"
+               "class bus : I2cBus\n  | + transfer(addr, tx, rx): int\n"
+               "realizes a -> p\nrealizes b -> p\ndirected a -> bus\ndirected b -> bus\n")
+    assert [len(r.pts) for r in d.layout.connections] == [2, 2, 2, 2] and d.findings == []

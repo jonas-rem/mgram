@@ -316,10 +316,10 @@ def flat_room(labels, label_ext, down):
 def pack(units, targets, sep):
     """Start of each unit across the flow. Units that share a layer keep their order with sep(k, m)
     between them: first stacked, then each moved in turn to the median of its targets as far as the
-    others allow; last, for straight lines, the units with most lines first align with the nearest
-    target that the others allow, preferring units already aligned, slots and neighbours with many
-    lines. targets(k, at) -> [(wanted start, index of the neighbour's unit, the neighbour is a slot,
-    number of the neighbour's lines)]."""
+    others allow; last, for straight lines, the units with most lines first take the place that the
+    others allow where most lines can run straight, those to units already placed counting double,
+    then as centred on them as possible. targets(k, at) -> [(start for aligned centres, index of the
+    neighbour's unit, slack: how far the start may differ for a straight line)]."""
     n = len(units)
     meets = [[m for m in range(n) if units[m].lo <= units[k].hi and units[k].lo <= units[m].hi] for k in range(n)]
     at = []
@@ -339,18 +339,24 @@ def pack(units, targets, sep):
     fixed = set()
     for k in sorted(range(n), key=lambda k: (-len(targets(k, at)), k)):
         lo, hi = bounds(k)
-        fits = [(m not in fixed, not slot, -deg, abs(t - at[k]), t) for t, m, slot, deg in targets(k, at)
-                if lo - 0.01 <= t <= hi + 0.01]
-        if fits:
-            at[k] = min(fits)[-1]
+        ts = targets(k, at)
+
+        def score(c):
+            ok = [(t, m) for t, m, s in ts if abs(c - t) <= s + 0.01]
+            return (-sum(1 + (m in fixed) for _, m in ok), sum(abs(c - t) for t, _ in ok), abs(c - at[k]))
+
+        cands = {max(lo, min(hi, c)) for t, _, s in ts for c in (t - s, t, t + s)}
+        if cands:
+            at[k] = min(sorted(cands | {at[k]}), key=score)
         fixed.add(k)
     return at
 
 
 def across(b, seq, kids, nodes, nbrs, room, gspan, glabel):
     """Pack block b and its subgroups: (extent, {node id: centre relative to the block's start}).
-    room: {(node, node): gap} for nodes in one layer joined by a labelled line; glabel(group): room
-    for the frame label across the flow (extent at the start, minimum extent)."""
+    nbrs: {node: {neighbour: slack}}, see pack; room: {(node, node): gap} for nodes in one layer joined
+    by a labelled line; glabel(group): room for the frame label across the flow (extent at the start,
+    minimum extent)."""
     units = []
     for u in seq[b]:
         if u in kids:  # a group
@@ -365,8 +371,8 @@ def across(b, seq, kids, nodes, nbrs, room, gspan, glabel):
     owner = {v: m for m, w in enumerate(units) for v in w.rel}
 
     def targets(k, at):
-        return [(at[owner[x]] + units[owner[x]].rel[x] - c, owner[x], x.startswith("~"), len(set(nbrs[x])))
-                for v, c in units[k].rel.items() for x in nbrs[v] if x in owner and owner[x] != k]
+        return [(at[owner[x]] + units[owner[x]].rel[x] - c, owner[x], s)
+                for v, c in units[k].rel.items() for x, s in nbrs[v].items() if x in owner and owner[x] != k]
 
     def sep(k, m):
         return max([SPACE] + [room.get((v, w), 0) for v in units[k].rel for w in units[m].rel])
@@ -531,7 +537,13 @@ def layered(model, dtype, boxes, theme):
         rank.update(r)
 
     # 4. coordinates
-    nbrs = {v: [a for a, b in links if b == v] + [b for a, b in links if a == v] for v in nodes}
+    def reach(v):  # how far a port may move from the middle, as route.reach for a round outline
+        return 0 if v.startswith("~") else 0.3 * nodes[v].across
+
+    nbrs = {v: {} for v in nodes}  # the more lines a pair has, the less its ends may move apart
+    for pair, path in paths.items():
+        for v, w in zip(path, path[1:]):
+            nbrs[v][w] = nbrs[w][v] = max(0, reach(v) + reach(w) - (len(pairs[pair]) - 1))
     room = {}  # a line within a layer needs room for its label on it
     for (a, b), idx in pairs.items():
         if nodes[a].layer == nodes[b].layer and labels(idx):

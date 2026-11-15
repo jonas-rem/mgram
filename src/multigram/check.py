@@ -5,8 +5,8 @@ import math
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-from .geometry import (crossing, ellipse_ov, gap, horizontal, inset, num, overlap, parallel_gap, rect_ov, seg_hits,
-                       seg_hits_ellipse, shared)
+from .geometry import (crossing, ellipse_ov, gap, head_boxes, horizontal, inset, num, overlap, parallel_gap, rect_ov,
+                       seg_hits, seg_hits_ellipse, shared)
 from .place import downward
 
 CHECKS = {
@@ -151,6 +151,10 @@ def labels(scene, theme, shapes, segs):
             if seg_hits(a, b, inset(l.box, 1)) and not (l.on_line and w.name == l.owner):
                 out.append(Finding("label-overlap", l.line, f"{name} is crossed by {w.name}",
                                    label_fix(scene, l, wires.get(w.name))))
+        for w in scene.lines:
+            if any(rect_ov(l.box, b, 1) for b in head_boxes(w.pts, w.heads)):
+                out.append(Finding("label-overlap", l.line, f"{name} covers an arrow head of {w.name}",
+                                   label_fix(scene, l, w)))
         if l.inside:
             s = next(s for s in scene.elements if s.id == l.inside)
             if not (in_ellipse if s.round else contains)(inset(s.box, 2), l.box):

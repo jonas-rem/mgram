@@ -123,3 +123,12 @@ def test_size_of_a_tall_diagram_does_not_propose_shorter_labels():
     s = sc.Scene(size="medium", elements=[shape("a", (0, 0, 300, 560))])
     (f,) = size(s, DEFAULT)
     assert "shorten" not in f.fix and "size tall" in f.fix
+
+
+def test_label_on_an_arrow_head():
+    head = sc.Wire("x", "l", [(0, 20), (100, 20)], 1, heads=(0, 10))
+    label = sc.LabelBox((80, 12, 130, 27), ["data"], "x (line 1)", 2, on_line=True)
+    (f,) = found(sc.Scene(lines=[head], labels=[label]), "label-overlap")
+    assert f.line == 2 and "covers an arrow head of x (line 1)" in f.message
+    label.box = (-30, 12, 20, 27)  # at the start, which has no head
+    assert found(sc.Scene(lines=[head], labels=[label]), "label-overlap") == []

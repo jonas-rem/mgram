@@ -89,12 +89,14 @@ class Shape:
 
 @dataclass
 class Wire:
-    """A routed connection; `ends` are the element ids at its start and end."""
+    """A routed connection; `ends` are the element ids at its start and end, `heads` the lengths of the
+    shapes there (0: none)."""
     id: str
     kind: str
     pts: list
     line: int
     ends: tuple = ()
+    heads: tuple = (0, 0)
 
     @property
     def name(self):

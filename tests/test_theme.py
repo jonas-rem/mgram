@@ -116,3 +116,8 @@ def test_sphinx_theme(tmp_path):
     assert build(src, tmp_path / "out") == ""
     first, second = (tmp_path / "out/html/index.html").read_text().split("dfd catalog")[0:2]
     assert "#000001" in first and th.DARK["bg"] not in first and th.DARK["bg"] in second
+
+
+def test_text_inside_an_outline_has_no_halo():
+    svg = multigram.render("component\ncomponent a : Alpha\ncomponent b : Beta\nuses a -> b : gamma\n").svg
+    assert svg.count(">Alpha</text>") == 1 and svg.count(">gamma</text>") == 2

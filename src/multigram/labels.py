@@ -4,7 +4,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, replace
 
-from .geometry import ellipse_ov, inset, lbox, rect_ov, seg_hits, trim
+from .geometry import ellipse_ov, head_boxes, inset, lbox, rect_ov, seg_hits, trim
 from .registry import HEADS
 from .text import width
 
@@ -46,20 +46,32 @@ def label_size(lines, theme, bold_first):
 
 
 class Obstacles:
-    """Element outlines, lines and labels placed so far; frame borders count as lines."""
+    """Element outlines, lines, their heads and the labels placed so far; with frames, also the frame
+    borders and frame labels, which keep a label min_space away."""
 
     def __init__(self, layout, frames=False):
-        self.labels = layout.labels
+        self.labels, self.space = layout.labels, layout.theme.min_space
         self.shapes = [(p.box, ellipse_ov if p.sym.round else rect_ov) for p in layout.elements.values()
                        if not p.kind.hub]
         self.segs = [(a, b) for r in layout.connections for a, b in zip(r.pts, r.pts[1:])]
+        self.heads = [b for r in layout.connections for b in head_boxes(r.pts, r.heads)]
+        self.groups = set(layout.model.groups) if frames else set()
+        self.borders = []
         for (x0, y0, x1, y1), *_ in layout.frames if frames else ():
-            self.segs += [((x0, y0), (x1, y0)), ((x1, y0), (x1, y1)), ((x0, y1), (x1, y1)), ((x0, y0), (x0, y1))]
+            self.borders += [((x0, y0), (x1, y0)), ((x1, y0), (x1, y1)), ((x0, y1), (x1, y1)), ((x0, y0), (x0, y1))]
 
-    def hits(self, box, margin=0, skip=(), shapes=None):
-        return (sum(ov(box, b, 1) for b, ov in (self.shapes if shapes is None else shapes))
-                + sum(rect_ov(box, l.box, 1) for l in self.labels)
-                + sum(seg_hits(a, b, inset(box, -margin)) for a, b in self.segs if (a, b) not in skip))
+    def hits(self, box, margin=0, own=(), on=False, shapes=None):
+        """Obstacles within margin of box. own: segments of the label's line, which a label on it (on)
+        ignores; a label beside it keeps min_space more from the other lines, so that it is not squeezed
+        between two."""
+        near, far = inset(box, -margin), inset(box, -self.space)
+        apart = inset(box, -margin - self.space) if own and not on else near
+        return (sum(ov(near, b, 1) for b, ov in (self.shapes if shapes is None else shapes))
+                + sum(rect_ov(far if l.owner in self.groups else near, l.box, 1) for l in self.labels)
+                + sum(seg_hits(a, b, near) for a, b in self.segs if (a, b) in own and not on)
+                + sum(seg_hits(a, b, apart) for a, b in self.segs if (a, b) not in own)
+                + sum(rect_ov(box, b, 1) for b in self.heads)
+                + sum(seg_hits(a, b, far) for a, b in self.borders))
 
 
 def place_element_labels(layout):
@@ -146,20 +158,37 @@ def inner(r):
     return r.a.el.el.group is not None and r.a.el.el.group == r.b.el.el.group
 
 
+def wrap(lines):
+    """A one-line label split into two at the space nearest its middle, else None."""
+    s = lines[0] if len(lines) == 1 else ""
+    spaces = [k for k, ch in enumerate(s) if ch == " "]
+    if not spaces:
+        return None
+    k = min(spaces, key=lambda k: abs(k - len(s) / 2))
+    return [s[:k], s[k + 1:]]
+
+
 def place_line_labels(layout, inside):
     """Labels of the lines inside a group (inside=True), which come before the frames, or of all
     others and text labels, which keep clear of the frames. A label beside a line keeps clear of other
-    lines, so that it is not squeezed between two."""
+    lines, so that it is not squeezed between two. A label without a free place is tried in two lines."""
     theme, obs = layout.theme, Obstacles(layout, frames=not inside)
     for r in layout.connections:
         if not r.conn.label or inner(r) != inside:
             continue
-        w, h = label_size(r.conn.label, theme, False)
-        own = set(zip(r.pts, r.pts[1:]))
-        x, y, _, at = min(candidates(r, w, h),
-                          key=lambda c: c[2] + obs.hits(lbox(c[0], c[1], w, h), 2 if c[3] else 3, own if c[3] else ()))
-        layout.labels.append(Label(lbox(x, y, w, h), r.conn.label, "middle" if at else "start", "muted", False,
-                                   r.name, r.line, on_line=at, ends=(r.a.el.id, r.b.el.id)))
+        own, best = set(zip(r.pts, r.pts[1:])), None
+        for lines, cost in ((r.conn.label, 0), (wrap(r.conn.label), 0.6)):
+            if lines is None or best and best[0] == 0:
+                continue
+            w, h = label_size(lines, theme, False)
+            for x, y, penalty, at in candidates(r, w, h):
+                box = lbox(x, y, w, h)
+                score = cost + penalty + 2 * obs.hits(box, 2 if at else 3, own, at)
+                if best is None or score < best[0]:
+                    best = (score, box, lines, at)
+        _, box, lines, at = best
+        layout.labels.append(Label(box, lines, "middle" if at else "start", "muted", False, r.name, r.line,
+                                   on_line=at, ends=(r.a.el.id, r.b.el.id)))
     if inside:
         return
     g = theme.grid
