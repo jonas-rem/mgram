@@ -2,8 +2,9 @@
 
 multigram renders diagrams from text files. Elements sit on a grid, lines run
 orthogonally from port to port, and each render runs readability checks. The
-diagram types are `hydraulic` (hydraulic plans of heat pump systems) and `dfd`
-(data flow diagrams for threat modelling).
+diagram types are `hydraulic` (hydraulic plans of heat pump systems), `dfd`
+(data flow diagrams for threat modelling) and `sequence` (UML sequence
+diagrams, laid out in source order without a grid).
 
 ## Quick start
 
