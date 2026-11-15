@@ -1,13 +1,2 @@
-font_size = 13            # also small_size, big_size, line_height
-corner_radius = 6         # px of the line corners; 0: sharp
-
-[palette]                 # colours of the core and of the diagram types
-fg = "#1A3A5C"
-surface = "#E8F0F8"
-line = "#1565C0"
-
-[fonts]                   # html: inline SVG; file: SVG, PNG and PDF files
-html = "Inter, sans-serif"
-
-[styles]                  # style class to CSS; {key} is a palette colour
-frame = "fill:none;stroke:{line};stroke-width:1.5"
+[palette]
+accent = "#3A6EA5"        # tints surface, line and muted

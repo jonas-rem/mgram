@@ -461,7 +461,8 @@ def rule(scene, lay, r, labels):
             scene.add(sc.Rect(cx - lw / 2 - 8, r.y, cx + lw / 2 + 8, r.y + r.h, "note"))
     if r.label:
         labels.append(Label(lbox(cx - lw / 2, mid - lh / 2, lw, lh), r.label, "middle",
-                            "" if r.kind == "divider" else "muted", False, r.src.id, r.src.line))
+                            "" if r.kind == "divider" else "muted", False, r.src.id, r.src.line,
+                            halo=r.kind != "divider"))
 
 
 def tab(x0, y0, w):
@@ -477,7 +478,7 @@ def frame(scene, lay, f, labels):
     tw = width(g.kind, theme.font_size, True) + 18
     scene.add(sc.Rect(*f.box, "fragment", line=g.line), tab(x0, f.top, tw))
     labels.append(Label(lbox(x0 + 8, f.top + 3, tw - 16, theme.line_height), [g.kind], "start", "", True, g.id,
-                        g.line))
+                        g.line, halo=False))
     for x, y, lines, line in [(x0 + tw + 8, f.top + 3, f.guards[0], g.line)] + [
             (xs[f.lo[0]] + lay.edges(f.lo[0], y)[1] + 6, y + 5, lines, e.line)
             for (y, e), lines in zip(f.seps, f.guards[1:])]:

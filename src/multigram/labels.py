@@ -23,6 +23,7 @@ class Label:
     inside: str | None = None
     on_line: bool = False
     ends: tuple = ()  # element ids at the ends of the labelled line
+    halo: bool = True  # False: the text sits on a filled shape
 
 
 @dataclass

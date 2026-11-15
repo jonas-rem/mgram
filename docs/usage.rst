@@ -102,8 +102,29 @@ colours, fonts, font sizes, the corner radius of lines and the CSS of style
 classes; each key it does not set keeps the value of the default theme. The theme is presentation, so
 the diagram source does not name it.
 
+Each key in ``[palette]`` sets one colour: ``fg`` (lines, text), ``muted``
+(secondary text, notes), ``bg``, ``surface`` (fill of the boxes) and
+``line`` (frames, lifelines), plus the keys of the diagram types. With
+``accent``, a hex colour, multigram mixes ``surface``, ``line`` and
+``muted`` from the accent and ``bg`` or ``fg``; a key that the file sets
+keeps its value. Text, main lines and the semantic colours of a diagram type
+(pipes, trust boundaries) do not change. This showcase uses this theme file:
+
 .. literalinclude:: theme.toml
    :language: toml
+
+The other keys of a theme file:
+
+.. code-block:: toml
+
+   font_size = 13            # also small_size, big_size, line_height
+   corner_radius = 6         # px of the line corners; 0: sharp
+
+   [fonts]                   # html: inline SVG; file: SVG, PNG and PDF files
+   html = "Inter, sans-serif"
+
+   [styles]                  # style class to CSS; {key} is a palette colour
+   frame = "fill:none;stroke:{line};stroke-width:1.5"
 
 ``corner_radius`` rounds each corner of a line, in px; at a short jog the
 radius shrinks to half the shorter segment, and the segment into a head
@@ -125,7 +146,3 @@ SVG files, PNG and PDF paint the background of the theme. Inline SVG in HTML
 is transparent with the default white background, so the page shows
 through; with another background it paints it.
 
-.. multigram:: ../examples/component/system.mgram
-   :caption: The component example with the theme file above.
-   :name: theme-file
-   :theme: theme.toml

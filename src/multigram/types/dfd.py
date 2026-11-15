@@ -13,7 +13,7 @@ def external(o, g):
 
 
 def ellipse(a, b):
-    return Path(f"M{-a:g},0 A{a:g},{b:g} 0 1 0 {a:g},0 A{a:g},{b:g} 0 1 0 {-a:g},0 Z")
+    return Path(f"M{-a:g},0 A{a:g},{b:g} 0 1 0 {a:g},0 A{a:g},{b:g} 0 1 0 {-a:g},0 Z", "sym-s")
 
 
 def process(o, g):
@@ -55,7 +55,7 @@ GROUPS = [GroupKind("boundary", "trust boundary: a dashed red frame around the e
 
 PALETTE = dict(boundary="#C62828")
 STYLES = {"boundary": "fill:none;stroke:{boundary};stroke-width:1.5;stroke-dasharray:7 4",
-          "fill": "fill:{bg};stroke:none", **line_styles("flow", "fg", 1.3)}
+          "fill": "fill:{surface};stroke:none", **line_styles("flow", "fg", 1.3)}
 
 
 # ---------------------------------------------------------------- semantic checks

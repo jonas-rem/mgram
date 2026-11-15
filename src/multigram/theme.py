@@ -5,6 +5,7 @@ The default theme is the only built-in. A theme file in TOML overrides parts of 
   font_size = 13            # also small_size, big_size, line_height
   corner_radius = 8         # px of the rounded corners of lines; 0: sharp; default: per diagram type
   [palette]                 # colour keys of the core and of the diagram types
+  accent = "#1565C0"        # tints surface, line and muted unless the file sets them
   boundary = "#FF8A80"
   [fonts]                   # html: inline SVG in HTML; file: SVG, PNG and PDF files
   html = "Inter, sans-serif"
@@ -13,6 +14,7 @@ The default theme is the only built-in. A theme file in TOML overrides parts of 
 """
 from __future__ import annotations
 
+import re
 import string
 import tomllib
 from dataclasses import dataclass, field, replace
@@ -47,6 +49,7 @@ STYLES = {
     "head-filled": "fill:{fg};stroke:{fg};stroke-width:1.3;stroke-linejoin:miter",
 }
 
+MIX = dict(surface=("bg", 0.12), line=("bg", 0.5), muted=("fg", 0.5))  # key: (mixed with, share of accent)
 ROUND = 8  # corner radius of the lines in the types that round them
 SIZES = {"small": (360, 300), "medium": (720, 540), "large": (1100, 720), "tall": (720, 1000)}
 CONSTANTS = ("font_size", "small_size", "big_size", "line_height")
@@ -112,10 +115,24 @@ def load(theme=None):
         raise MultigramError(f"theme {theme}: {e}") from e
 
 
+def rgb(name, value):
+    if not re.fullmatch(r"#[0-9a-fA-F]{6}", value):
+        raise ValueError(f"palette {name} must be a hex colour like #1565C0"
+                         + ("" if name == "accent" else " to mix it with accent") + f", not {value!r}")
+    return [int(value[i:i + 2], 16) for i in (1, 3, 5)]
+
+
+def tints(palette):
+    """surface, line and muted mixed from palette accent with bg or fg, after MIX."""
+    a = rgb("accent", palette["accent"])
+    return {k: "#" + "".join(f"{round(x * s + y * (1 - s)):02X}" for x, y in zip(a, rgb(base, palette[base])))
+            for k, (base, s) in MIX.items()}
+
+
 def known(attr):
     """Keys of the core and of all diagram types in `palette` or `styles`."""
     from .registry import types
-    keys = dict(getattr(DEFAULT, attr))
+    keys = dict(getattr(DEFAULT, attr), **({"accent": ""} if attr == "palette" else {}))
     for t in types().values():
         keys.update(getattr(t, attr))
     return keys
@@ -142,8 +159,10 @@ def parse(data):
     r = data.get("corner_radius", 0)
     if not isinstance(r, (int, float)) or r < 0:
         raise ValueError("corner_radius must be a number of 0 or more")
-    d = DEFAULT
-    theme = replace(d, palette={**d.palette, **data.get("palette", {})},
+    d, palette = DEFAULT, {**DEFAULT.palette, **data.get("palette", {})}
+    if "accent" in palette:
+        palette = {**palette, **tints(palette), **data["palette"]}
+    theme = replace(d, palette=palette,
                     fonts={**d.fonts, **data.get("fonts", {})}, styles={**d.styles, **data.get("styles", {})},
                     **{k: data[k] for k in CONSTANTS + ("corner_radius",) if k in data})
     fields = set(theme.values()) | set(known("palette"))

@@ -320,7 +320,7 @@ def draw_label(scene, l, theme):
         cls = " ".join(filter(None, ["t", "b" if l.bold_first and i == 0 else "", l.cls,
                                      "small" if l.bold_first and i else ""]))
         y = l.box[1] + theme.font_size - 1 + i * theme.line_height
-        if not l.inside:
+        if l.halo and not l.inside:
             scene.add(sc.Text(x, y, s, cls + " halo", l.anchor, l.line))
         scene.add(sc.Text(x, y, s, cls, l.anchor, l.line))
     scene.labels.append(sc.LabelBox(l.box, l.lines, l.owner, l.line, l.inside, l.on_line))

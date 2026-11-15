@@ -28,8 +28,8 @@ def content(el):
 
 
 def kind(name, doc, options=None):
-    return ElementKind(name, uml.box(), f"{doc} The first label line is the name (default: the id); each further "
-                       "line is a member.", "", options or {}, auto_ports=True, content=content)
+    return ElementKind(name, uml.box(cls="sym-s"), f"{doc} The first label line is the name (default: the id); "
+                       "each further line is a member.", "", options or {}, auto_ports=True, content=content)
 
 
 ELEMENTS = [

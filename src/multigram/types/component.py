@@ -27,7 +27,7 @@ def content(el):
 
 
 ELEMENTS = [
-    ElementKind("component", uml.box(5, 2.5, extra=icon), "Component: a replaceable part with interfaces, "
+    ElementKind("component", uml.box(5, 2.5, cls="sym-s", extra=icon), "Component: a replaceable part with interfaces, "
                 "e.g. a library, task or service; line 1 is the name, further lines are smaller.",
                 auto_ports=True, content=content, pad=24),
     ElementKind("block", uml.box(5, 2.5, cls="sym-s"), "Block: a plain box for hardware, a device or an external "

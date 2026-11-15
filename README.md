@@ -102,10 +102,13 @@ with `.. multigram:: path/to/file.mgram` and the symbols of a type with
 ## Themes
 
 The default theme is the only built-in one. A theme file in TOML changes its
-colours, fonts, font sizes or the CSS of a style class:
+colours, fonts, font sizes or the CSS of a style class. `accent` replaces the
+greys (box fill, frames, secondary text) with tints of one colour; text and
+main lines stay dark:
 
 ```toml
 [palette]
+accent = "#3A6EA5"
 boundary = "#FF8A80"
 ```
 

@@ -125,3 +125,34 @@ def test_corner_radius_per_type_and_theme(tmp_path):
 def test_sharp_types(path):
     d = multigram.render(path.read_text(encoding="utf-8"), base=path.parent)
     assert d.theme.corner_radius == 0 and not line_paths(d)
+
+
+def test_accent_tints_the_greys(tmp_path):
+    t = th.load(toml(tmp_path, '[palette]\naccent = "#3A6EA5"\n'))
+    p = t.palette
+    assert p == dict(th.PALETTE, accent="#3A6EA5", surface="#E7EEF4", line="#9CB6D2", muted="#3A5470")
+    assert t.for_type(multigram.registry.types()["hydraulic"]).palette["rl"] == "#1565C0"
+    assert ".mg .boundary{fill:none;stroke:#C62828" in multigram.render(DFD, theme=t).svg
+    assert th.parse({}).palette == th.DEFAULT.palette == th.PALETTE
+
+
+def test_accent_explicit_keys_win(tmp_path):
+    t = th.load(toml(tmp_path, '[palette]\naccent = "#3A6EA5"\nline = "#000002"\nbg = "#000000"\n'))
+    assert t.palette["line"] == "#000002" and t.palette["surface"] == "#070D14"
+
+
+@pytest.mark.parametrize("text, msg", [
+    ('[palette]\naccent = "blue"\n', "palette accent must be a hex colour like #1565C0, not 'blue'"),
+    ('[palette]\naccent = "#36A"\n', "palette accent must be a hex colour"),
+    ('[palette]\naccent = "#3A6EA5"\nfg = "black"\n', "palette fg must be a hex colour like #1565C0 to mix it "
+                                                      "with accent"),
+])
+def test_accent_errors(tmp_path, text, msg):
+    with pytest.raises(multigram.MultigramError, match=re.escape(msg)):
+        th.load(toml(tmp_path, text))
+
+
+def test_no_halo_on_filled_tabs():
+    svg = multigram.render("sequence\nparticipant a\nparticipant b\nloop : x {\n  call a -> b : go\n}\n"
+                           "divider : reset\n").svg
+    assert svg.count(">loop</text>") == 1 and svg.count(">reset</text>") == 1 and svg.count(">go</text>") == 2
