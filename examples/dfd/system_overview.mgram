@@ -1,6 +1,6 @@
 dfd
 # Climate sensor: overview; the sensor node has a detail diagram
-external user col=3 : User
+external user : User
 boundary device : Sensor node {
   multiprocess node detail=sensor_node.mgram : Sensor
 }
@@ -16,5 +16,5 @@ flow gw -> node : firmware
 flow gw -> backend : MQTT/TLS
 flow backend -> gw : commands
 flow backend -> fleet : state
-flow user -> backend : request
 flow backend -> user : status
+flow user -> backend : request
