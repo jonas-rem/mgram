@@ -2,9 +2,10 @@
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
-from .geometry import ellipse_ov, inset, lbox, rect_ov, seg_hits
+from .geometry import ellipse_ov, inset, lbox, rect_ov, seg_hits, trim
+from .registry import HEADS
 from .text import width
 
 SIDES = ("s", "n", "e", "w", "se", "ne", "sw", "nw")
@@ -22,6 +23,19 @@ class Label:
     inside: str | None = None
     on_line: bool = False
     ends: tuple = ()  # element ids at the ends of the labelled line
+
+
+@dataclass
+class Block:
+    """Lines of the content of an element, all in the style classes cls: b (bold), i (italic), small, muted."""
+    lines: list
+    cls: str = ""
+
+
+def block_size(b, theme):
+    small = "small" in b.cls.split()
+    return (max((width(s, theme.small_size if small else theme.font_size, "b" in b.cls.split()) for s in b.lines),
+                default=0), len(b.lines) * theme.line_height)
 
 
 def label_size(lines, theme, bold_first):
@@ -51,6 +65,10 @@ class Obstacles:
 def place_element_labels(layout):
     theme, obs = layout.theme, Obstacles(layout)
     for p in layout.elements.values():
+        if p.sym.texts:
+            layout.labels += [replace(t, box=(t.box[0] + p.x, t.box[1] + p.y, t.box[2] + p.x, t.box[3] + p.y))
+                              for t in p.sym.texts]
+            continue
         if not p.el.label:
             continue
         w, h = label_size(p.el.label, theme, True)
@@ -73,6 +91,29 @@ def place_element_labels(layout):
         layout.labels.append(Label(lbox(lx, ly, w, h), p.el.label, anchor, "", True, p.id, p.line))
 
 
+def place_end_labels(layout):
+    """The texts from= and to= of a line beside its start and end, past a head, on the freer side."""
+    theme, obs = layout.theme, Obstacles(layout)
+    for r in layout.connections:
+        for opt, pq, shape in (("from", r.pts[:2], r.ck.tail), ("to", r.pts[:-3:-1], r.ck.head)):
+            if opt not in r.conn.opts:
+                continue
+            p, q = pq
+            lines = [str(r.conn.opts[opt])]
+            w, h = label_size(lines, theme, False)
+            d = (HEADS[shape][0] if shape else 0) + 4
+            ux, uy = (q[0] > p[0]) - (q[0] < p[0]), (q[1] > p[1]) - (q[1] < p[1])
+            if uy == 0:  # horizontal: above or below, starting past the head
+                x = p[0] + d if ux > 0 else p[0] - d - w
+                cand = [(x, p[1] - 3 - h), (x, p[1] + 3)]
+            else:
+                y = p[1] + d if uy > 0 else p[1] - d - h
+                cand = [(p[0] + 5, y), (p[0] - 5 - w, y)]
+            x, y = min(cand, key=lambda c: obs.hits(lbox(c[0], c[1], w, h), 2))
+            layout.labels.append(Label(lbox(x, y, w, h), lines, "start", "muted", False, r.name, r.line,
+                                       ends=(r.a.el.id, r.b.el.id)))
+
+
 def slide(a, b, w):
     """Start positions of a label of length w within a to b in steps of 5, the middle first."""
     mid, n = (a + b - w) / 2, int((b - a - w) / 5)
@@ -83,7 +124,9 @@ def candidates(r, w, h):
     """(x, y, penalty, on the line) for the label of r. A label on the line keeps clear of bends and
     arrow heads; a label beside it is the fallback."""
     on, out = r.ck.label_on_line, []
-    for a, b in sorted(zip(r.pts, r.pts[1:]), key=lambda s: (-math.dist(*s), s)):
+    room = [max(0, HEADS[h][0] - 10) if h else 0 for h in (r.ck.tail, r.ck.head)]  # 10 px are kept anyway
+    pts = trim(r.pts, *room)
+    for a, b in sorted(zip(pts, pts[1:]), key=lambda s: (-math.dist(*s), s)):
         (x0, y0), (x1, y1) = sorted((a, b))
         if abs(y0 - y1) < 0.5:
             if on:

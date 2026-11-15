@@ -25,6 +25,6 @@ def test_example(path, update_golden):
     compare(f"{path.parent.name}-{path.stem}.svg", d.svg, update_golden)
 
 
-@pytest.mark.parametrize("name", ["hydraulic", "dfd", "sequence"])
+@pytest.mark.parametrize("name", ["hydraulic", "dfd", "sequence", "class", "component", "state"])
 def test_catalog(name, update_golden):
     compare(f"{name}-catalog.svg", multigram.catalog(name).svg, update_golden)

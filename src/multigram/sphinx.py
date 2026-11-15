@@ -3,7 +3,7 @@
   .. multigram:: path/to/diagram.mgram    path relative to the document; or the source as content
      :caption: the claim of the figure (inline markup allowed)
      :name: label for :ref:
-     :size: small, medium or large; overrides the size statement of the source
+     :size: small, medium, large or tall; overrides the size statement of the source
      :align: left, center or right
 
   .. multigram-catalog:: TYPE            all element kinds of a diagram type

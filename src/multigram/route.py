@@ -6,6 +6,8 @@ from bisect import bisect_left, bisect_right
 from heapq import heappop, heappush
 
 from .geometry import collinear, crossing, gap, horizontal, inset, overlap, seg_box, seg_hits, seg_hits_ellipse
+from .labels import label_size
+from .place import LOOP
 
 SIDES = ("n", "e", "s", "w")
 
@@ -72,13 +74,21 @@ def attach(conns, grid, prefer):
     that leaves room for a label between two lines, and move as close to the other end as that
     allows, so that lines run straight. A second pass uses the ports of the first."""
     sides = {}  # (element id, side) -> [(end, other end, via or None, free)]
+    loops = [r for r in conns if loop(r)]
     for r in conns:
+        if r in loops:
+            continue
         for e, o, via in ((r.a, r.b, r.vias[:1]), (r.b, r.a, r.vias[-1:])):
             if e.auto:
                 free = e.side is None and not via
                 e.side = e.side or facing(e.el.box, via[0] if via else centre(o.el.box), prefer)
                 e.pt = None
                 sides.setdefault((e.el.id, e.side), []).append((e, o, via[0] if via else None, free))
+    for r in loops:  # both ends on the named side, else on the side across the flow with the fewest ends
+        side = r.a.side or r.b.side or min("ew" if prefer == "v" else "ns",
+                                           key=lambda k: len(sides.get((r.a.el.id, k), [])))
+        r.a.side = r.b.side = side
+        sides.setdefault((r.a.el.id, side), []).extend([(r.a, r.b, None, False), (r.b, r.a, None, False)])
     for (_, side), ends in list(sides.items()):
         p = ends[0][0].el
         if len(ends) < 2 or 2 * reach(p, side, grid) / (len(ends) - 1) >= 0.75 * grid:
@@ -226,7 +236,8 @@ class Lattice:
     """Half-grid lines plus the lines through ports and their stubs; points inside an element are
     blocked. Lines that are already routed and frame borders are kept per point and axis."""
 
-    def __init__(self, layout, extra):
+    def __init__(self, layout, extra, keep=()):
+        """keep: boxes that lines keep out of, such as a loop with its label."""
         g, self.space = layout.theme.grid, layout.theme.min_space
         boxes = [p.box for p in layout.elements.values()] + [f[0] for f in layout.frames]
         x0, y0 = min(b[0] for b in boxes) - 2 * g, min(b[1] for b in boxes) - 2 * g
@@ -247,11 +258,9 @@ class Lattice:
                     for j in range(bisect_left(self.ys, cy - b), bisect_right(self.ys, cy + b)):
                         if not p.sym.round or ((self.xs[i] - cx) / a) ** 2 + ((self.ys[j] - cy) / b) ** 2 < 1:
                             out.add((i, j))
-        for _, _, lab in layout.frames:  # frame labels
-            if lab:
-                bx0, by0, bx1, by1 = inset(lab.box, -3)
-                self.blocked |= {(i, j) for i in range(bisect_left(self.xs, bx0), bisect_right(self.xs, bx1))
-                                 for j in range(bisect_left(self.ys, by0), bisect_right(self.ys, by1))}
+        for bx0, by0, bx1, by1 in [inset(lab.box, -3) for _, _, lab in layout.frames if lab] + list(keep):
+            self.blocked |= {(i, j) for i in range(bisect_left(self.xs, bx0), bisect_right(self.xs, bx1))
+                             for j in range(bisect_left(self.ys, by0), bisect_right(self.ys, by1))}
         self.border = ({}, {})  # axis 0 (horizontal), 1 (vertical): points near a frame border
         for (fx0, fy0, fx1, fy1), *_ in layout.frames:
             for a, b in (((fx0, fy0), (fx1, fy0)), ((fx0, fy1), (fx1, fy1)), ((fx0, fy0), (fx0, fy1)),
@@ -333,13 +342,29 @@ def stub(e, grid):
     return (x, y), (round(x + nx * grid / 2, 2), round(y + ny * grid / 2, 2)), (nx, ny)
 
 
+def loop(r):
+    """A line from an element to itself without via points: a loop on one side."""
+    return r.a.el is r.b.el and r.a.auto and r.b.auto and not r.vias
+
+
 def route_free(layout, routes):
     """Lines between auto ports: each takes the cheapest path on the lattice, through its via points;
-    shorter lines first, then all again with all others known."""
-    g = layout.theme.grid
+    shorter lines first, then all again with all others known. A loop reaches LOOP grid units out."""
+    g, keep = layout.theme.grid, []
+    for r in [r for r in routes if loop(r)]:
+        routes.remove(r)
+        (nx, ny), (p, q) = NORMAL[r.a.side], (r.a.pt, r.b.pt)
+        r.pts = [p, (p[0] + nx * LOOP * g, p[1] + ny * LOOP * g), (q[0] + nx * LOOP * g, q[1] + ny * LOOP * g), q]
+        w, h = label_size(r.conn.label, layout.theme, False) if r.conn.label else (0, 0)
+        reach = LOOP * g + 8 + (w if nx else h) + layout.theme.min_space  # past the label beside the loop
+        (x0, y0), (x1, y1) = sorted([p, q])
+        keep.append((min(x0, x0 + nx * reach), min(y0, y0 + ny * reach) - (h / 2 if nx else 0),
+                     max(x1, x1 + nx * reach), max(y1, y1 + ny * reach) + (h / 2 if nx else 0)))
+    if not routes:
+        return
     ends = {id(r): (stub(r.a, g), stub(r.b, g)) for r in routes}
     extra = [p for a, b in ends.values() for p in (a[0], a[1], b[0], b[1])] + [v for r in routes for v in r.vias]
-    lat = Lattice(layout, extra)
+    lat = Lattice(layout, extra, keep)
     order = sorted(routes, key=lambda r: math.dist(r.a.pt, r.b.pt))
     for _ in range(2):
         for r in order:
@@ -355,8 +380,8 @@ def route_free(layout, routes):
                         seg = s
                     if last:
                         break
-                if seg is None:
-                    seg = [cur, t]
+                if seg is None:  # no free path: an orthogonal one, which the checks report
+                    seg = [cur] + leg(cur, t, "h" if d[0] else "v", None, g)
                 pts += seg
                 cur = t
                 d = (0, 0) if len(seg) < 2 else ((seg[-1][0] > seg[-2][0]) - (seg[-1][0] < seg[-2][0]),

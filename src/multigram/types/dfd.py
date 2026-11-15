@@ -47,7 +47,7 @@ ELEMENTS = [
     kind("store", store, "Data store: a file, database or queue.", "data store", 4.5, 2, sink=True),
 ]
 
-CONNECTIONS = [ConnectionKind("flow", "data flow from a to b; the label names the data", arrow="end",
+CONNECTIONS = [ConnectionKind("flow", "data flow from a to b; the label names the data", head="arrow",
                               label_on_line=True)]
 
 GROUPS = [GroupKind("boundary", "trust boundary: a dashed red frame around the elements that trust each other",

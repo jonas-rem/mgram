@@ -96,11 +96,11 @@ def describe(dtype):
                    "text at X,Y : label"]
     out += [f"  {dtype.name} {flags}".rstrip() + "    first line; # starts a comment line"]
     out += ["  " + s for s in (dtype.syntax.splitlines() if dtype.syntax else grid_syntax)]
-    out += [f"  size small|medium|large    maximum px: {sizes}; default medium",
+    out += [f"  size {'|'.join(DEFAULT.sizes)}    maximum px: {sizes}; default medium",
             "  allow <check> : <reason>   accept the findings of one check"]
     if not dtype.build:
         out.append(f"  Grid units: 1 unit = {DEFAULT.grid:g} px, x to the right, y down; --png scales by 1.5.")
-    out += ["  Labels: line 1 | line 2.",
+    out += ["  Labels: line 1 | line 2. A line that starts with | continues the label of the line above.",
             "  Options are key=value or bare flags. Source files end in .mgram."]
     for f, doc in dtype.flags.items():
         out.append(f"  flag {f}: {doc}")
@@ -109,6 +109,8 @@ def describe(dtype):
     out += ["", "Elements" if dtype.build else "Elements (ports at rot=0)"]
     for k in dtype.elements.values():
         out.append(f"  {k.name}: {k.doc}")
+        if k.content:
+            out.append("      w, h: minimum size in grid units; the box grows with its content")
         for o, doc in k.options.items():
             out.append(f"      {o}: {doc}")
         if dtype.build:
@@ -142,15 +144,21 @@ def describe(dtype):
         sinks = [k.name for k in dtype.elements.values() if k.sink]
         text = (f"Elements of kind {', '.join(sinks)} sit after the elements they exchange lines with, or "
                 f"beside the one element of their group they exchange lines with. ") if sinks else ""
-        out += [""] + place_help(text, DEFAULT.grid)
+        rev = [c.name for c in dtype.connections.values() if c.reverse]
+        out += [""] + place_help(text, DEFAULT.grid, dtype.down, rev)
     if dtype.example:
         out += ["", "Example", ""] + ["  " + line for line in dtype.example.splitlines()]
     return "\n".join(out)
 
 
-def place_help(sinks, grid):
-    """The placer section, with the sentence on sinks wrapped into its paragraph."""
-    text = PLACER_HELP.format(sinks=sinks, grid=f"{grid:g}")
+def place_help(sinks, grid, down=False, reverse=()):
+    """The placer section, with the sentences on direction, reversed kinds and sinks wrapped into their
+    paragraphs."""
+    direction = ("The flow runs top to bottom, or left to right with the flag `horizontal`." if down else
+                 "The flow runs left to right, or top to bottom with the flag `vertical`.")
+    rev = (f" A {' or '.join(reverse)} line counts the other way: b sits before a, so the line points "
+           f"back against the flow." if reverse else "")
+    text = PLACER_HELP.format(sinks=sinks, grid=f"{grid:g}", direction=direction, reverse=rev)
     out = []
     for para in text.split("\n\n"):
         lines = para.splitlines()

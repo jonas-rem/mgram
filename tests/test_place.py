@@ -3,13 +3,13 @@ import pytest
 from multigram import MultigramError, parse, place
 
 
-def test_greedy_order_keeps_the_first_flow_of_a_cycle():
-    assert place.greedy_order(["a", "b"], [("b", "a"), ("a", "b")]) == ["b", "a"]
-    assert place.greedy_order(["a", "b", "c"], [("a", "b"), ("b", "c"), ("c", "a")]) == ["a", "b", "c"]
+def test_statement_order_keeps_the_first_flow_of_a_cycle():
+    assert place.statement_order(["a", "b"], [("b", "a"), ("a", "b")]) == ["b", "a"]
+    assert place.statement_order(["a", "b", "c"], [("a", "b"), ("b", "c"), ("c", "a")]) == ["a", "b", "c"]
 
 
-def test_greedy_order_sources_first_sinks_last():
-    assert place.greedy_order(["s", "x", "t"], [("x", "t"), ("s", "x")]) == ["s", "x", "t"]
+def test_statement_order_sources_first_sinks_last():
+    assert place.statement_order(["s", "x", "t"], [("x", "t"), ("s", "x")]) == ["s", "x", "t"]
 
 
 def test_layer_block_longest_path_and_sources_before_their_receiver():

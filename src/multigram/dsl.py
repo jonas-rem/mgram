@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
-SIZES = ("small", "medium", "large")
+SIZES = ("small", "medium", "large", "tall")
 NUM = r"-?\d+(?:\.\d+)?"
 POINT_RE = re.compile(rf"^({NUM}),({NUM})$")
 ID_RE = re.compile(r"^\w+$")
@@ -132,8 +132,17 @@ def anonymous(unit):
 
 def parse(text):
     """Parse the shared syntax. Kinds and options are checked later by `validate`."""
-    rows = [(n, r.strip()) for n, r in enumerate(text.splitlines(), 1)
-            if r.strip() and not r.strip().startswith("#")]
+    rows = []
+    for n, r in enumerate(text.splitlines(), 1):
+        r = r.strip()
+        if r.startswith("|") and rows:  # continues the label of the statement before
+            m, prev = rows[-1]
+            if ":" not in prev or prev.endswith(("{", "}")):
+                raise MultigramError("a line that starts with '|' continues a label; the statement before "
+                                     "has none (write ': label' there)", n)
+            rows[-1] = (m, f"{prev} {r}")
+        elif r and not r.startswith("#"):
+            rows.append((n, r))
     if not rows:
         raise MultigramError("empty diagram; the first line names the diagram type", 1)
     n0, first = rows[0]
@@ -238,8 +247,12 @@ def validate(model, dtype, checks):
             raise MultigramError(f"{c.kind} has no option {', '.join(sorted(unknown))} "
                                 f"(options: {', '.join(k.all_options(dtype)) or 'none'})", c.line)
         for r in (c.a, c.b):
-            if r.id not in model.elements:
-                raise MultigramError(f"unknown element '{r.id}'", c.line)
+            if k.to_groups and r.id in model.groups:
+                if r.port not in (None, "n", "e", "s", "w"):
+                    raise MultigramError(f"the frame of {r.id} takes .n, .e, .s or .w, not .{r.port}", c.line)
+            elif r.id not in model.elements:
+                raise MultigramError(f"unknown element '{r.id}'" + (f" ({c.kind} ends at an element, not at a group)"
+                                                                    if r.id in model.groups else ""), c.line)
     for g in model.groups.values():
         k = dtype.groups.get(g.kind)
         if not k:

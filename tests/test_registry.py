@@ -18,7 +18,7 @@ def placer(model, dtype, boxes, theme):
 
 DEMO = DiagramType("demo", "test type", [ElementKind("box", box, "a box", options={"w": "width"},
                                                      label_inside=True)],
-                   [ConnectionKind("flow", "data flow", "Flow", arrow="end")],
+                   [ConnectionKind("flow", "data flow", "Flow", head="arrow")],
                    groups=[GroupKind("zone", "trust boundary")], placer=placer)
 NOPLACER = DiagramType("demo2", "no placer", DEMO.elements, DEMO.connections)
 

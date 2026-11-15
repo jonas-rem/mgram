@@ -2,7 +2,7 @@
 
 A block is the diagram or a group; its units are its elements and its direct subgroups. Steps:
 
-1. columns: per block, inner blocks first, cycles are broken by a greedy order and each unit takes
+1. columns: per block, inner blocks first, cycles are broken in statement order and each unit takes
    the column after its predecessors (longest path); a `col` hint replaces the computed value;
 2. order: barycentre sweeps order each layer; a group stays contiguous; a line that spans several
    layers takes a slot in each layer it passes;
@@ -25,26 +25,27 @@ GAP = 2.5  # minimum gap between two columns
 SPACE = 1.5  # minimum gap between neighbours across the flow
 PAD = 0.5  # frame padding, as in grid.frames
 SWEEPS = 8
+LOOP = 1  # how far a line from an element to itself reaches out, as in route.loop
 
 OPTIONS = {
     "col": "placer hint: column in the layout of its block (the diagram or its group), 0 first",
     "row": "placer hint: order across the flow in its block, smaller first; any number, e.g. 1.5",
 }
-FLAGS = {"vertical": "the placer lays the flow out from top to bottom (default: left to right)"}
+FLAGS = {"vertical": "the placer lays the flow out from top to bottom (default: left to right)",
+         "horizontal": "the placer lays the flow out from left to right (default: top to bottom)"}
 
 HELP = """\
 Layout (placer)
   Without `at`, the placer lays the diagram out; each render recomputes it.
-  The flow runs left to right, or top to bottom with the flag `vertical`.
-  A block is the diagram or a group; each element and each group sits in a
-  cell of the block around it: `col` counts columns along the flow from 0,
-  `row` orders the units across it (with `vertical`: col counts rows from the
-  top, row orders left to right).
+  {direction} A block is the diagram or a group; each element and each group
+  sits in a cell of the block around it: `col` counts columns along the flow
+  from 0, `row` orders the units across it (top to bottom: col counts rows
+  from the top, row orders left to right).
 
   Direction: an element sits in the column after the elements that send to
-  it, a source just before its first receiver. Where lines form a cycle, the
-  placer reverses as few as it can; among equal choices the line written
-  first keeps its direction. {sinks}Statement order only breaks ties.
+  it, a source just before its first receiver.{reverse} Where lines form a
+  cycle, a line keeps its direction unless it closes a cycle with the lines
+  written before it, so write the main path first. {sinks}
 
   Hints: `col=N` and `row=N` on an element or a group replace the value that
   the placer computes; it computes the others, and always the gaps, frame
@@ -68,7 +69,7 @@ Layout (placer)
   Units: w, h and `at` use grid units of {grid} px. Findings give px of the
   SVG; --png scales by 1.5, so measure in the SVG or divide by 1.5.
 
-  Findings: size: shorten the labels it names, try the flag vertical, or use
+  Findings: size: shorten the labels it names, change the direction, or use
   a larger size or a split. label-overlap, label-between: the fix names the
   crowded side; enlarge that element (h=, w=) or attach a line to another
   side (id.n). border, frame, crossings or a detour: freeze, then change the
@@ -119,33 +120,29 @@ def unit_of(chain, v, block):
 
 # ---------------------------------------------------------------- 1. columns
 
-def greedy_order(units, edges):
-    """Order with few edges against it (Eades): sinks go last, sources first, else the unit with the
-    largest surplus of outgoing edges; ties go to the source of the first edge, then to the first
-    unit."""
-    left, head, tail = list(units), [], []
-    edges = [(a, b) for a, b in edges if a != b]
+def statement_order(units, edges):
+    """Order in which each edge, in statement order, keeps its direction unless it closes a cycle with
+    the edges kept before it; units without order between them keep theirs."""
+    after = {u: set() for u in units}  # u -> units that must follow it
 
-    def deg(u, end):
-        return sum(e[end] == u and e[1 - end] in left for e in edges)
+    def reaches(a, b):
+        stack, seen = [a], {a}
+        while stack:
+            v = stack.pop()
+            if v == b:
+                return True
+            stack += [w for w in after[v] if w not in seen and not seen.add(w)]
+        return False
 
+    for a, b in edges:
+        if a != b and not reaches(b, a):
+            after[a].add(b)
+    order, left = [], list(units)
     while left:
-        sinks = [u for u in left if deg(u, 0) == 0]
-        sources = [u for u in left if deg(u, 1) == 0 and u not in sinks]
-        if sinks or sources:
-            for u in sinks:
-                left.remove(u)
-            tail[:0] = sinks[::-1]
-            for u in sources:
-                left.remove(u)
-            head += sources
-            continue
-        best = max(deg(u, 0) - deg(u, 1) for u in left)
-        cands = [u for u in left if deg(u, 0) - deg(u, 1) == best]
-        u = next((a for a, b in edges if a in cands and b in left), cands[0])
+        u = next(u for u in left if not any(u in after[v] for v in left))
         left.remove(u)
-        head.append(u)
-    return head + tail
+        order.append(u)
+    return order
 
 
 def layer_block(units, edges, span, hints, attached=None):
@@ -154,7 +151,7 @@ def layer_block(units, edges, span, hints, attached=None):
     its own; then empty columns close up."""
     attached = {u: p for u, p in (attached or {}).items() if u in units and u not in hints}
     edges = [(a, b) for a, b in edges if a not in attached and b not in attached]
-    order = greedy_order([u for u in units if u not in attached], edges)
+    order = statement_order([u for u in units if u not in attached], edges)
     rank = {u: n for n, u in enumerate(order)}
     preds, succs = {u: [] for u in units}, {u: [] for u in units}
     for a, b in edges:
@@ -174,17 +171,17 @@ def layer_block(units, edges, span, hints, attached=None):
     return {u: new[col[u]] for u in units}
 
 
-def columns(model, kids, sinks, hints):
+def columns(model, kids, sinks, hints, edges=None):
     """{unit: local column}, {unit: number of columns}, {attached sink: partner}, inner blocks first.
     A sink sits after the elements it exchanges flows with, or, when that is one element of its group,
-    beside it."""
+    beside it. edges: (from, to) per connection, default a -> b."""
     col, span = {}, {}
-    edges = [(c.a.id, c.b.id) for c in model.connections]
+    edges = edges or [(c.a.id, c.b.id) for c in model.connections]
     attached = {}
     for s in sinks:
         group = model.elements[s].group
         partners = {a if z == s else z for a, z in edges if s in (a, z)} - {s}
-        if len(partners) == 1 and not partners & sinks and model.elements[min(partners)].group == group:
+        if len(partners) == 1 and not partners & sinks and parent(model, min(partners)) == group:
             attached[s] = partners.pop()
 
     def block(b):
@@ -194,7 +191,7 @@ def columns(model, kids, sinks, hints):
                 block(u)
         es = []
         for a, z in edges:
-            ua, uz = (unit_of(chain(model.groups, model.elements[v].group), v, b) for v in (a, z))
+            ua, uz = (unit_of(chain(model.groups, parent(model, v)), v, b) for v in (a, z))
             if ua and uz and ua != uz:
                 es.append((uz, ua) if a in sinks and z not in sinks else (ua, uz))
         col.update(layer_block(kids[b], es, span, {u: hints[u][0] for u in kids[b] if hints[u][0] is not None},
@@ -411,6 +408,11 @@ def along(layers, nodes, paths, pairs, model, gspan, label_ext, glabel, down):
 
 # ---------------------------------------------------------------- the placer
 
+def parent(model, v):
+    """The group around element or group v."""
+    return model.elements[v].group if v in model.elements else model.groups[v].parent
+
+
 def chain(groups, gid):
     """gid and the groups around it, outermost first."""
     out = []
@@ -466,7 +468,7 @@ def slots(model, nodes, gspan, slot_size):
     -> ({pair: [connection index]}, {pair: node ids from the lower layer to the higher})."""
     groups, pairs, paths = model.groups, {}, {}
     for i, c in enumerate(model.connections):
-        if c.a.id != c.b.id:
+        if c.a.id != c.b.id and c.a.id in nodes and c.b.id in nodes:  # not a loop, not to a frame
             pairs.setdefault(next((p for p in pairs if set(p) == {c.a.id, c.b.id}), (c.a.id, c.b.id)), []).append(i)
     for pair, idx in pairs.items():
         a, b = sorted(pair, key=lambda v: nodes[v].layer)
@@ -481,9 +483,14 @@ def slots(model, nodes, gspan, slot_size):
     return pairs, paths
 
 
+def downward(model, dtype):
+    """The flow runs from top to bottom."""
+    return "vertical" in model.flags or (dtype.down and "horizontal" not in model.flags)
+
+
 def layered(model, dtype, boxes, theme):
     """-> Placement. boxes: {element id: outline (x0, y0, x1, y1) around its anchor} in grid units."""
-    g, down, groups = theme.grid, "vertical" in model.flags, model.groups
+    g, down, groups = theme.grid, downward(model, dtype), model.groups
 
     def ext(w, h):  # (along the flow, across it)
         return (h, w) if down else (w, h)
@@ -502,12 +509,16 @@ def layered(model, dtype, boxes, theme):
     # 1. columns
     kids, hints = blocks(model), read_hints(model)
     sinks = {e.id for e in model.elements.values() if dtype.elements[e.kind].sink}
-    col, span, attached = columns(model, kids, sinks, hints)
+    edges = [(c.b.id, c.a.id) if dtype.connections[c.kind].reverse else (c.a.id, c.b.id) for c in model.connections]
+    col, span, attached = columns(model, kids, sinks, hints, edges)
     start, gspan = layer_starts(kids, col, span, groups)
 
     # 2. order
     nodes = {v: Node(v, start[v], *ext(boxes[v][2] - boxes[v][0], boxes[v][3] - boxes[v][1]),
                      tuple(chain(groups, e.group)), n) for n, (v, e) in enumerate(model.elements.items())}
+    for c in model.connections:  # a loop beside its element, across the flow; the element stays centred
+        if c.a.id == c.b.id:
+            nodes[c.a.id].across += 2 * (LOOP + 0.5 + (label_ext(c.label)[1] if c.label else 0))
     pairs, paths = slots(model, nodes, gspan,
                          lambda idx: sum(max(1, label_ext(model.connections[i].label)[1]) if down else 1 for i in idx))
     links = [(u, w) for p in paths.values() for u, w in zip(p, p[1:])]
@@ -525,10 +536,14 @@ def layered(model, dtype, boxes, theme):
     for (a, b), idx in pairs.items():
         if nodes[a].layer == nodes[b].layer and labels(idx):
             room[(a, b)] = room[(b, a)] = flat_room(labels(idx), label_ext, down)[0]
-    cross = across(None, seq, kids, nodes, nbrs, room, gspan,
-                   lambda gid: (flabel(gid)[0], 0) if down else (flabel(gid)[1], 0))[1]
-    lstart, widths = along(layers, nodes, paths, pairs, model, gspan, label_ext,
-                           lambda gid: (0, 0) if down else (0, flabel(gid)[0]), down)
+    def top(gid):  # the frame label above the members: room before them, as in grid.frames
+        return flabel(gid)[1] + (0.5 if down and groups[gid].label else 0), 0
+
+    def wide(gid):  # the frame is at least as wide as its label
+        return 0, flabel(gid)[0]
+
+    cross = across(None, seq, kids, nodes, nbrs, room, gspan, wide if down else top)[1]
+    lstart, widths = along(layers, nodes, paths, pairs, model, gspan, label_ext, top if down else wide, down)
 
     # positions on the half grid, the outline starting at 2,2
     mid = [s + w / 2 for s, w in zip(lstart, widths)]

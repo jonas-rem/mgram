@@ -28,7 +28,12 @@ STYLES = {
     "arrow": "fill:{fg};stroke:none",
 }
 
-SIZES = {"small": (360, 300), "medium": (720, 540), "large": (1100, 720)}
+SIZES = {"small": (360, 300), "medium": (720, 540), "large": (1100, 720), "tall": (720, 1000)}
+
+# heads other than the filled arrow, which takes the class arrow-<kind>; a type that uses them adds these
+HEAD_STYLES = {"head-open": "fill:none;stroke:{fg};stroke-width:1.3;stroke-linejoin:miter",
+               "head-hollow": "fill:{bg};stroke:{fg};stroke-width:1.3;stroke-linejoin:miter",
+               "head-filled": "fill:{fg};stroke:{fg};stroke-width:1.3;stroke-linejoin:miter"}
 
 
 def line_styles(name, color, width, dash=""):

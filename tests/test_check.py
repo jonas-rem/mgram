@@ -97,7 +97,7 @@ def test_size_tolerance_and_shorter_labels_first():
                  labels=[sc.LabelBox((50, 112, 150, 127), ["long label"], "x (line 1)", 1)])
     assert size(s, DEFAULT) == []  # 740 px, within 3 % of 720
     s.elements[0].box = (0, 0, 760, 100)
-    (f,) = size(s, DEFAULT, vertical=True)
+    (f,) = size(s, DEFAULT, "try the flag vertical")
     assert f.fix.startswith("shorten the longest labels ('long label'), or try the flag vertical")
 
 
@@ -122,4 +122,4 @@ def test_label_fix_names_a_crowded_side():
 def test_size_of_a_tall_diagram_does_not_propose_shorter_labels():
     s = sc.Scene(size="medium", elements=[shape("a", (0, 0, 300, 560))])
     (f,) = size(s, DEFAULT)
-    assert "shorten" not in f.fix and "size large" in f.fix
+    assert "shorten" not in f.fix and "size tall" in f.fix

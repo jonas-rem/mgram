@@ -6,9 +6,11 @@ from dataclasses import dataclass, field
 
 from . import scene as sc
 from .dsl import MultigramError
-from .geometry import lbox, num, union
-from .labels import SIDES as LABEL_SIDES, Label, label_size, place_element_labels, place_line_labels
-from .place import Placement
+from .geometry import lbox, num, rect_ov, trim, union
+from .labels import (SIDES as LABEL_SIDES, Label, block_size, label_size, place_element_labels, place_end_labels,
+                     place_line_labels)
+from .place import Placement, downward, parent
+from .registry import BALL, HEADS, Symbol
 from .route import SIDES, attach, route_all
 from .text import width
 
@@ -48,6 +50,20 @@ class Placed:
         x0, y0, x1, y1 = self.sym.box
         (ax, ay), (bx, by) = self.tf(x0, y0), self.tf(x1, y1)
         return min(ax, bx), min(ay, by), max(ax, bx), max(ay, by)
+
+
+@dataclass
+class FrameEnd:
+    """The frame of a group where a line ends, in place of a Placed element; frames() sets the box."""
+    group_: object  # dsl.Group
+    kind: object  # registry.GroupKind
+    box: tuple = (0, 0, 0, 0)
+    sym: object = field(default_factory=lambda: Symbol([], {}, (0, 0, 0, 0)))
+
+    id = property(lambda self: self.group_.id)
+    line = property(lambda self: self.group_.line)
+    group = property(lambda self: self.group_.parent)  # as for an element: the group around it
+    el = property(lambda self: self)
 
 
 @dataclass
@@ -119,8 +135,7 @@ def positions(model, dtype, theme):
                             f"(then the placer proposes all)", e.line)
     if dtype.placer is None:
         raise MultigramError(f"{els[0].kind} {els[0].id} needs 'at X,Y': {dtype.name} has no placer", els[0].line)
-    g = theme.grid
-    boxes = {e.id: tuple(v / g for v in place(e, dtype.elements[e.kind], (0, 0), g).box) for e in els}
+    boxes = {e.id: tuple(v / theme.grid for v in place(e, dtype.elements[e.kind], (0, 0), theme).box) for e in els}
     return dtype.placer(model, dtype, boxes, theme)
 
 
@@ -131,8 +146,39 @@ def make_symbol(kind, opts, line, grid):
         raise MultigramError(f"{kind.name}: {e.args[0] if e.args else e}", line) from None
 
 
-def place(el, kind, at, grid):
-    sym = make_symbol(kind, el.opts, el.line, grid)
+def fit(kind, el, theme):
+    """Symbol of a kind with compartments: the outline grows to fit them, on the half grid; w and h are
+    minimums. The first compartment is centred and takes the room left over when it is the only one."""
+    g, half, pad_y = theme.grid, theme.grid / 2, 4
+    sym = make_symbol(kind, el.opts, el.line, g)
+    comps = [c for c in kind.content(el) if c]
+    if not comps:
+        return sym
+    sizes = [[block_size(b, theme) for b in c] for c in comps]
+    heights = [sum(h for _, h in c) + 2 * pad_y for c in sizes]
+    x0, y0, x1, y1 = sym.box
+    w = max(x1 - x0, math.ceil((max(w for c in sizes for w, _ in c) + 2 * kind.pad) / half - 0.01) * half)
+    h = max(y1 - y0, math.ceil(sum(heights) / half - 0.01) * half)
+    sym = make_symbol(kind, {**el.opts, "w": w / g, "h": h / g}, el.line, g)
+    x0, y0, x1, y1 = sym.box
+    heights[-1 if len(comps) > 1 else 0] += h - sum(heights)
+    y = y0
+    for k, (comp, size, ch) in enumerate(zip(comps, sizes, heights)):
+        if k:
+            sym.prims.append(sc.Polyline([(x0, y), (x1, y)], "line"))
+        top = y + (ch - sum(bh for _, bh in size)) / 2 if k == 0 else y + pad_y
+        for b, (bw, bh) in zip(comp, size):
+            bx = (x0 + x1) / 2 - bw / 2 if k == 0 else x0 + kind.pad
+            sym.texts.append(Label(lbox(bx, top, bw, bh), b.lines, "middle" if k == 0 else "start", b.cls, False,
+                                   el.id, el.line, el.id))
+            top += bh
+        y += ch
+    return sym
+
+
+def place(el, kind, at, theme):
+    grid = theme.grid
+    sym = fit(kind, el, theme) if kind.content else make_symbol(kind, el.opts, el.line, grid)
     rot = sym.rot if sym.rot is not None else el.opts.get("rot", 0)
     try:
         rot = int(rot)
@@ -148,6 +194,8 @@ def place(el, kind, at, grid):
 
 def end(ref, ck, elements, dtype, line):
     p = elements[ref.id]
+    if isinstance(p, FrameEnd):
+        return End(p, None, auto=True, side=ref.port)
     port = ref.port or p.kind.default_port
     if p.kind.auto_ports and port not in p.sym.ports and (port is None or port in SIDES):
         return End(p, None, auto=True, side=port)
@@ -196,6 +244,29 @@ def open_arrow(a, b, cls):
     return sc.Polyline([(bx - uy * 5, by + ux * 5), b, (bx + uy * 5, by - ux * 5)], cls)
 
 
+def head(name, a, b, cls):
+    """Head of shape `name` with its tip at b, on the segment a-b; cls: style of a filled arrow."""
+    if name == "arrow":
+        return arrow(a, b, cls, at_end=True)
+    if name == "open":
+        return open_arrow(a, b, "head-open")
+    d = math.dist(a, b) or 1
+    ux, uy = (b[0] - a[0]) / d, (b[1] - a[1]) / d
+
+    def at(along, side):  # along: back from b; side: to the left of the direction
+        return b[0] - ux * along - uy * side, b[1] - uy * along + ux * side
+
+    if name == "socket":
+        r, (cx, cy) = BALL + 4, at(-BALL, 0)
+        (x0, y0), (x1, y1) = (cx - uy * r, cy + ux * r), (cx + uy * r, cy - ux * r)
+        return sc.Path(f"M{num(x0)},{num(y0)} A{r:g},{r:g} 0 0 1 {num(x1)},{num(y1)}", "head-open")
+    if name == "triangle":
+        return sc.Polygon([b, at(14, 7), at(14, -7)], "head-hollow")
+    return sc.Polygon([b, at(9, 6), at(18, 0), at(9, -6)], "head-filled" if name == "filled-diamond" else "head-hollow")
+
+
+
+
 def draw_label(scene, l, theme):
     if l.on_line:
         scene.add(sc.Rect(*l.box, "halo"))
@@ -229,10 +300,13 @@ def detail_marker(box, round=False):
 
 def frames(layout):
     """Group frames, inner groups first: members' outlines and labels, the labels of lines between
-    members, plus padding. The frame label sits above the members, or beside them with the flag
-    vertical, where lines enter from above."""
+    members, plus padding. The frame label sits above the members, as far left as the lines that enter
+    the members from above and their labels allow; when the flow runs downwards, half a grid unit
+    above them, so that a line from above can pass under the label to its port."""
     model, theme = layout.model, layout.theme
     pad, out = theme.grid / 2, {}
+    stub = theme.grid / 2 if downward(model, layout.dtype) else 0  # lines enter from above, below the label
+    entries = [(e.pt, e.el.id) for r in layout.connections for e in (r.a, r.b) if e.pt and e.side == "n"]
 
     def depth(g):
         return 0 if not g.parent else 1 + depth(model.groups[g.parent])
@@ -245,20 +319,34 @@ def frames(layout):
             elif m in layout.elements:
                 boxes.append(layout.elements[m].box)
                 boxes += [l.box for l in layout.labels if l.owner == m]
-        boxes += [l.box for l in layout.labels if l.ends and {layout.elements[e].el.group for e in l.ends} == {g.id}]
+        boxes += [l.box for l in layout.labels if l.ends and {parent(model, e) for e in l.ends} == {g.id}]
         if not boxes:
             raise MultigramError(f"group '{g.id}' has no members", g.line)
         x0, y0, x1, y1 = union(boxes)
         w, h = label_size(g.label, theme, True) if g.label else (-12, 0)
-        if "vertical" in model.flags:
-            box = (x0 - pad - w - 12, y0 - pad, x1 + pad, max(y1 + pad, y0 - pad + h + 8))
-        else:
-            wide = max(0, w + 12 - (x1 - x0 + 2 * pad)) / 2
-            box = (x0 - pad - wide, y0 - pad - h, x1 + pad + wide, y1 + pad)
-        lab = Label(lbox(box[0] + 6, box[1] + 4, w, h), g.label, "start", "muted", True, g.id, g.line) \
-            if g.label else None
+        wide = max(0, w + 12 - (x1 - x0 + 2 * pad)) / 2
+        box = (x0 - pad - wide, y0 - pad - h - (stub if g.label else 0), x1 + pad + wide, y1 + pad)
+        lab = None
+        if g.label:  # the leftmost place on the top border that leaves the lines from above free
+            steps = range(int((box[2] - box[0] - 12 - w) / pad) + 1)
+            x = next((x for x in (box[0] + 6 + k * pad for k in steps)
+                      if not any(x - 12 < px < x + w + 12 and py < y0 + pad for (px, py), i in entries if i != g.id)
+                      and not any(rect_ov(lbox(x, box[1] + 4, w, h), l.box, 0) for l in layout.labels if l.ends)),
+                     box[0] + 6)
+            lab = Label(lbox(x, box[1] + 4, w, h), g.label, "start", "muted", True, g.id, g.line)
         out[g.id] = (box, g, lab)
     return [out[g] for g in model.groups if g in out]
+
+
+def follow_frames(layout):
+    """Lines that end on a frame follow its border to the final frame size."""
+    boxes = {gr.id: box for box, gr, _ in layout.frames}
+    for r in layout.connections:
+        for e, k in ((r.a, 0), (r.b, -1)):
+            if isinstance(e.el, FrameEnd):
+                e.el.box = box = boxes[e.el.id]
+                x, y = r.pts[k]
+                r.pts[k] = {"n": (x, box[1]), "s": (x, box[3]), "w": (box[0], y), "e": (box[2], y)}[e.side]
 
 
 def legend(scene, dtype, kinds, theme):
@@ -267,10 +355,14 @@ def legend(scene, dtype, kinds, theme):
     bb = scene.bounds()
     x, y, x_max = bb[0], bb[3] + 28, max(bb[2], bb[0] + 420)
     for k in used:
-        w = 34 + width(k.legend, theme.small_size) + 22
+        n = 28 + sum(HEADS[h][0] for h in (k.tail, k.head) if h)
+        w = n + 6 + width(k.legend, theme.small_size) + 22
         if x + w > x_max and x > bb[0]:
             x, y = bb[0], y + theme.line_height + 6
-        scene.add(sc.Polyline([(x, y), (x + 28, y)], k.style), sc.Text(x + 34, y + 4, k.legend, "t small"))
+        a, b = (x, y), (x + n, y)
+        scene.add(sc.Polyline(trim([a, b], HEADS[k.tail][1] if k.tail else 0, HEADS[k.head][1] if k.head else 0),
+                              k.style), sc.Text(x + n + 6, y + 4, k.legend, "t small"))
+        scene.add(*[head(h, p, q, k.arrow_style) for h, p, q in ((k.head, a, b), (k.tail, b, a)) if h])
         scene.extents.append((x, y - 8, x + w - 22, y + 6))
         x += w
 
@@ -282,12 +374,16 @@ def emit(layout, title, show_legend, marks=()):
         scene.add(sc.Rect(*box, dtype.groups[g.kind].style, rx=6, line=g.line))
         scene.frames.append(sc.Frame(g.id, g.kind, box, g.line, list(g.members)))
     for r in sorted(layout.connections, key=lambda r: r.ck.layer):
-        scene.add(sc.Polyline(r.pts, "gap", r.line), sc.Polyline(r.pts, r.ck.style, r.line))
+        ck = r.ck
+        line = trim(r.pts, HEADS[ck.tail][1] if ck.tail else 0, HEADS[ck.head][1] if ck.head else 0)
+        scene.add(sc.Polyline(r.pts, "gap", r.line), sc.Polyline(line, ck.style, r.line))
         if "flow" in r.conn.opts:
             a, b = max(zip(r.pts, r.pts[1:]), key=lambda s: math.dist(*s))
-            scene.add(arrow(a, b, r.ck.arrow_style))
-        if r.ck.arrow == "end":
-            scene.add(arrow(r.pts[-2], r.pts[-1], r.ck.arrow_style, at_end=True))
+            scene.add(arrow(a, b, ck.arrow_style))
+        if ck.head:
+            scene.add(head(ck.head, r.pts[-2], r.pts[-1], ck.arrow_style))
+        if ck.tail:
+            scene.add(head(ck.tail, r.pts[1], r.pts[0], ck.arrow_style))
         scene.lines.append(sc.Wire(f"{r.kind} {r.a} -> {r.b}", r.kind, r.pts, r.line, (r.a.el.id, r.b.el.id)))
     for p in layout.elements.values():
         draw_element(scene, p)
@@ -305,14 +401,19 @@ def emit(layout, title, show_legend, marks=()):
 def build(model, dtype, theme, title="diagram"):
     g = theme.grid
     p = positions(model, dtype, theme)
-    elements = {i: place(e, dtype.elements[e.kind], p.positions[i], g) for i, e in model.elements.items()}
-    layout = Layout(model, dtype, theme, elements, [connect(c, dtype, elements, g) for c in model.connections])
-    attach(layout.connections, g, "v" if "vertical" in model.flags else "h")
+    elements = {i: place(e, dtype.elements[e.kind], p.positions[i], theme) for i, e in model.elements.items()}
+    layout = Layout(model, dtype, theme, elements, [])
+    layout.frames = frames(layout)
+    ends = {gr.id: FrameEnd(gr, dtype.groups[gr.kind], box) for box, gr, _ in layout.frames}
+    layout.connections = [connect(c, dtype, {**ends, **elements}, g) for c in model.connections]
+    attach(layout.connections, g, "v" if downward(model, dtype) else "h")
     layout.frames = frames(layout)
     route_all(layout)
     place_element_labels(layout)
+    place_end_labels(layout)
     place_line_labels(layout, inside=True)
     layout.frames = frames(layout)
+    follow_frames(layout)
     layout.labels += [lab for _, _, lab in layout.frames if lab]
     place_line_labels(layout, inside=False)
     return emit(layout, title, "legend" in model.flags), layout
@@ -323,7 +424,7 @@ def catalog(dtype, theme, cols=5):
     from .dsl import Element, Model
     g, kinds = theme.grid, list(dtype.elements.values())
     model = Model(dtype.name, {"legend"})
-    boxes = [make_symbol(k, {}, 0, g).box for k in kinds]
+    boxes = [place(Element(k.name, k.name, None, {}, [], 0), k, (0, 0), theme).sym.box for k in kinds]
     rows = [boxes[r:r + cols] for r in range(0, len(boxes), cols)]
     heights = [max(b[3] - b[1] for b in row) for row in rows]
     layout = Layout(model, dtype, theme, {}, [])
@@ -332,7 +433,7 @@ def catalog(dtype, theme, cols=5):
         r, (_, y0, _, y1) = i // cols, boxes[i]
         mid = sum(h + 5 * g for h in heights[:r]) + 1.5 * g + heights[r] / 2
         el = Element(k.name, k.name, ((i % cols) * 10 + 5, (mid - (y0 + y1) / 2) / g), {}, [], 0)
-        p = layout.elements[k.name] = place(el, k, el.at, g)
+        p = layout.elements[k.name] = place(el, k, el.at, theme)
         south, ports = False, list(p.sym.ports)
         if k.hub and ports:
             ports = [next((n for n in ports if p.port(n)[2] > 0), ports[0])]
@@ -347,4 +448,5 @@ def catalog(dtype, theme, cols=5):
         w, h = label_size(lines, theme, True)
         layout.labels.append(Label(lbox((x0 + x1) / 2 - w / 2, y1 + (20 if south else 8), w, h), lines,
                                    "middle", "", True, k.name, 0))
+    place_element_labels(layout)  # the content of a kind with compartments
     return emit(layout, f"{dtype.name} catalog", True, marks)

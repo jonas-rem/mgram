@@ -134,3 +134,17 @@ def on_box(p, box):
     x, y, m = p[0], p[1], 0.5
     return (((abs(x - x0) < m or abs(x - x1) < m) and y0 - m <= y <= y1 + m)
             or ((abs(y - y0) < m or abs(y - y1) < m) and x0 - m <= x <= x1 + m))
+
+
+def trim(pts, start, end):
+    """pts with the first segment shortened by `start` px and the last by `end`."""
+    def back(p, q, k):  # p moved k px towards q
+        d = math.dist(p, q) or 1
+        return p[0] + (q[0] - p[0]) * k / d, p[1] + (q[1] - p[1]) * k / d
+
+    pts = list(pts)
+    if start:
+        pts[0] = back(pts[0], pts[1], start)
+    if end:
+        pts[-1] = back(pts[-1], pts[-2], end)
+    return pts

@@ -20,6 +20,12 @@ GRID_ELEMENT_OPTIONS = {
 GRID_CONNECTION_OPTIONS = {"flow": "draw a flow arrow on the longest segment"}
 DETAIL = {"detail": "file of a detail diagram, relative to this file: marks the element; in Sphinx HTML "
                     "the element links to it"}
+END_LABELS = {"from": "text at the start of the line, e.g. a multiplicity: from=1",
+              "to": "text at the end of the line, e.g. a multiplicity: to=0..*"}
+BALL = 7  # radius of the ball of a provided interface, which a socket head cups
+# head shape: (length along the line, how far the line stops short of its end so that it does not show inside)
+HEADS = {"arrow": (10, 0), "open": (10, 0), "triangle": (14, 14), "diamond": (18, 18), "filled-diamond": (18, 18),
+         "socket": (2 * BALL + 4, 4)}
 
 
 def half_size(opts, w, h, grid):
@@ -51,13 +57,14 @@ class Symbol:
     glyphs: list = field(default_factory=list)  # scene.Text in symbol coordinates, drawn upright
     rot: int | None = None  # rotation set by the symbol's own options; overrides `rot`
     round: bool = False  # the outline is the ellipse inside `box`
+    texts: list = field(default_factory=list)  # labels.Label in symbol coordinates, inside the outline
 
 
 @dataclass
 class ElementKind:
     name: str
-    make: Callable[[dict, float], Symbol]  # (options, grid unit in px) -> Symbol
-    doc: str
+    make: Callable[[dict, float], Symbol] | None = None  # (options, grid unit in px) -> Symbol; None: own build
+    doc: str = ""
     title: str = ""  # short caption in the catalog
     options: dict = field(default_factory=dict)  # name -> doc
     default_port: str | None = None  # port used when a connection names the bare id
@@ -68,9 +75,14 @@ class ElementKind:
     auto_ports: bool = False  # bare id or .n/.e/.s/.w: a point on the side facing the other end
     sink: bool = False  # the placer puts it after the elements it exchanges flows with
     anonymous: bool = False  # the id may be left out
+    # (element) -> compartments: lists of labels.Block; the first is centred, the others are left-aligned
+    # below a separator. The outline grows to fit them: make gets w and h in grid units.
+    content: Callable | None = None
+    pad: float = 8  # px between the content and the outline, left and right
 
     def all_options(self, dtype):
-        return {**DETAIL, **dtype.element_options, **dtype.hint_options, **self.options}
+        fit = {"w": "minimum width in grid units", "h": "minimum height in grid units"} if self.content else {}
+        return {**DETAIL, **dtype.element_options, **dtype.hint_options, **fit, **self.options}
 
 
 @dataclass
@@ -79,14 +91,20 @@ class ConnectionKind:
     doc: str
     legend: str | None = None  # legend text; None keeps the kind out of the legend
     style: str | None = None  # default line-<name>, arrow heads arrow-<name>
-    arrow: str = ""  # "end": arrow head at the end of each line
+    head: str = ""  # shape at the end of each line, one of HEADS
+    tail: str = ""  # shape at the start
     families: frozenset = frozenset({""})
     options: dict = field(default_factory=dict)
     layer: int = 1  # lower layers are drawn first
     label_on_line: bool = False  # the label sits on the line, which it interrupts, instead of beside it
+    reverse: bool = False  # the placer puts b before a, e.g. a parent class above its subclass
+    to_groups: bool = False  # a or b may name a group: the line ends on its frame
 
     def __post_init__(self):
         self.style = self.style or f"line-{self.name}"
+        for h in (self.head, self.tail):
+            if h and h not in HEADS:
+                raise ValueError(f"{self.name}: unknown head '{h}' (heads: {', '.join(HEADS)})")
 
     @property
     def arrow_style(self):
@@ -136,6 +154,7 @@ class DiagramType:
     families: dict = field(default_factory=lambda: {"": "plain"})  # port family -> name in messages
     element_options: dict = field(default_factory=lambda: dict(GRID_ELEMENT_OPTIONS))
     connection_options: dict = field(default_factory=lambda: dict(GRID_CONNECTION_OPTIONS))
+    down: bool = False  # the placer lays the flow out from top to bottom by default
 
     def __post_init__(self):
         for a in ("elements", "connections", "groups"):
@@ -143,7 +162,8 @@ class DiagramType:
             if not isinstance(v, dict):
                 setattr(self, a, {k.name: k for k in v})
         if self.placer:
-            self.flags = {**self.flags, **PLACER_FLAGS}
+            flag = "horizontal" if self.down else "vertical"
+            self.flags = {**self.flags, flag: PLACER_FLAGS[flag]}
 
     @property
     def hint_options(self):
@@ -156,7 +176,8 @@ class DiagramType:
         return "; ".join(parts + ["text, size, allow"])
 
 
-BUILTIN = ("multigram.types.hydraulic:TYPE", "multigram.types.dfd:TYPE", "multigram.types.sequence:TYPE")
+BUILTIN = tuple(f"multigram.types.{m}:TYPE"
+                for m in ("hydraulic", "dfd", "sequence", "classes", "component", "state"))
 _types: dict = {}
 _loaded = False
 

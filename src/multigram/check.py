@@ -7,6 +7,7 @@ from pathlib import Path
 
 from .geometry import (crossing, ellipse_ov, gap, horizontal, inset, num, overlap, parallel_gap, rect_ov, seg_hits,
                        seg_hits_ellipse, shared)
+from .place import downward
 
 CHECKS = {
     "overlap": "two element outlines overlap",
@@ -47,8 +48,10 @@ def check_names(dtype):
 def run(scene, layout, dtype, theme, allows=None, base=None):
     """base: directory that detail= files are relative to (default: the current directory)."""
     model = getattr(layout, "model", None)
-    vertical = dtype.placer is not None and model is not None and "vertical" not in model.flags
-    found = (geometric(scene, theme) + size(scene, theme, vertical) + frames(scene, theme)
+    turn = None
+    if dtype.placer is not None and model is not None and not downward(model, dtype):
+        turn = "remove the flag horizontal" if dtype.down else "try the flag vertical"
+    found = (geometric(scene, theme) + size(scene, theme, turn) + frames(scene, theme)
              + details(scene, Path(base or ".")))
     for c in dtype.checks:
         found += [Finding(c.name, *item) for item in c.fn(layout)]
@@ -229,9 +232,9 @@ def between(box, own, lines, grid):
     return None
 
 
-def size(scene, theme, vertical=False):
-    """A diagram larger than its size setting. When it is only slightly larger, shorter labels or the
-    flag vertical come first in the fix."""
+def size(scene, theme, turn=None):
+    """A diagram larger than its size setting. When it is only slightly larger, shorter labels or `turn`,
+    the fix that lays a left-to-right diagram out from top to bottom, come first in the fix."""
     x0, y0, x1, y1 = scene.bounds()
     w, h = x1 - x0 + 2 * theme.pad, y1 - y0 + 2 * theme.pad
     mw, mh = theme.sizes[scene.size]
@@ -242,9 +245,10 @@ def size(scene, theme, vertical=False):
         lines = {w.name for w in scene.lines}
         longest = sorted((l for l in scene.labels if l.owner in lines), key=lambda l: l.box[0] - l.box[2])[:3]
         fixes.append("shorten the longest labels (" + ", ".join(f"'{' '.join(l.lines)}'" for l in longest) + ")")
-        if vertical and w / mw > h / mh:
-            fixes.append("try the flag vertical")
-    bigger = [k for k, (a, b) in theme.sizes.items() if a >= w and b >= h and (a, b) > (mw, mh)]
+        if turn and w / mw > h / mh:
+            fixes.append(turn)
+    bigger = sorted((k for k, (a, b) in theme.sizes.items() if a >= w and b >= h and k != scene.size),
+                    key=lambda k: theme.sizes[k][0] * theme.sizes[k][1])
     fixes += [f"write 'size {bigger[0]}'"] if bigger else []
     fixes.append("split it into an overview and detail diagrams")
     return [Finding("size", scene.size_line, f"diagram is {w:.0f} x {h:.0f} px, larger than size {scene.size} "

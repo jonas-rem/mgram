@@ -10,7 +10,7 @@ from ..grid import arrow, detail_marker, draw_label, open_arrow
 from ..labels import Label, label_size
 from ..registry import Check, ConnectionKind, DiagramType, ElementKind, GroupKind
 from ..text import width
-from ..theme import line_styles
+from ..theme import HEAD_STYLES, line_styles
 
 BAR, STEP = 10, 5  # width of an activation bar; offset of a nested bar
 GAP = 10  # air below each row
@@ -577,7 +577,7 @@ GROUPS = [GroupKind(k, doc, anonymous=True) for k, doc in [
 
 STYLES = {
     **line_styles("call", "fg", 1.3), **line_styles("send", "fg", 1.3), **line_styles("reply", "fg", 1.3, "5 3"),
-    "head-open": "fill:none;stroke:{fg};stroke-width:1.3;stroke-linejoin:miter",
+    "head-open": HEAD_STYLES["head-open"],
     "head": "fill:{surface};stroke:{fg};stroke-width:1.5",
     "actor": "fill:{bg};stroke:{fg};stroke-width:1.5;stroke-linecap:round",
     "lifeline": "fill:none;stroke:{line};stroke-width:1.2;stroke-dasharray:5 4",
