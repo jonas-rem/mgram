@@ -30,7 +30,7 @@ def heatpump(o, g):
     yp, xc = hh - g, -hw + 12
     n = 2 * max(2, round(yp / 8))
     cond = [(xc, -yp)] + [(xc + (5 if i % 2 else -5), -yp + 2 * yp * i / n) for i in range(1, n)] + [(xc, yp)]
-    return Symbol([Rect(-hw, -hh, hw, hh, "sym-s"), Polyline([(xc, -yp), (hw, -yp)]),
+    return Symbol([Rect(-hw, -hh, hw, hh, "sym"), Polyline([(xc, -yp), (hw, -yp)]),
                    Polyline([(xc, yp), (hw, yp)]), Polyline(cond)] + pump_prims(hw - 16, -yp, 8),
                   {"vl": Port(hw, -yp, *E, "vl", "out", True), "rl": Port(hw, yp, *E, "rl", "in", True),
                    "src_in": Port(-hw, -yp, *W, role="in"), "src_out": Port(-hw, yp, *W, role="out")},
@@ -123,7 +123,7 @@ def ufh(o, g):
         y = -yp + i * 2 * yp / (n - 1)
         m += [(xl, y), (xr, y)] if i % 2 == 0 else [(xr, y), (xl, y)]
     m[0], m[-1] = (-hw, m[0][1]), (-hw, m[-1][1])
-    return Symbol([Rect(-hw, -hh, hw, hh, "sym-s"), Polyline(m)],
+    return Symbol([Rect(-hw, -hh, hw, hh, "sym"), Polyline(m)],
                   {"vl": Port(-hw, -yp, *W, "vl", "in", True), "rl": Port(-hw, yp, *W, "rl", "out", True)},
                   (-hw, -hh, hw, hh))
 
