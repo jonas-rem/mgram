@@ -1,0 +1,11 @@
+component
+# Climate sensor: system architecture; the sensor node has a detail diagram
+block sht : SHT40 | humidity, temperature
+component node detail=firmware.mgram : Sensor node | nRF52840 firmware
+component gw : Gateway | BLE central, Linux
+component cloud : Cloud backend
+component app : Phone app
+link node -> sht : I2C
+link gw -> node : BLE
+uses gw -> cloud : MQTT/TLS
+uses app -> cloud : HTTPS

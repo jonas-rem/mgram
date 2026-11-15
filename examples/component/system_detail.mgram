@@ -1,0 +1,33 @@
+component
+size tall
+# Climate sensor: components of the whole system, by device
+node nodehw : Sensor node (nRF52840) {
+  component meas : Measurement
+  component log : Data logger
+  component climate : Climate service | GATT
+  component dfu : DFU service
+}
+node gwhw : Gateway (Linux) {
+  component central : BLE central | BlueZ
+  component updater : Update agent
+  component bridge : MQTT bridge
+}
+node cloudhw : Cloud backend {
+  component broker : MQTT broker
+  component ota : OTA service
+  component ingest : Ingest
+  interface ireadings : Readings
+  component api : REST API
+}
+component app : Phone app
+uses meas -> log : append
+uses meas -> climate : notify
+link climate -> central : BLE
+link dfu -> updater : BLE DFU
+uses central -> bridge : records
+uses bridge -> broker : MQTT/TLS
+uses updater -> ota : poll
+link broker -> ingest : subscribe
+provides ingest -> ireadings
+requires api -> ireadings
+uses app -> api : HTTPS

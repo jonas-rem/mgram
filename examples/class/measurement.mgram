@@ -1,0 +1,32 @@
+class
+# Climate sensor: measurement path in the firmware of the sensor node
+class sampler : Sampler
+  | - period_s: uint16_t
+  | + tick(): void
+interface sensor : Sensor
+  | + init(): int
+  | + read(m: Measurement*): int
+class sht40 : Sht40
+  | - addr: uint8_t
+class bme280 : Bme280
+  | - calib: Bme280Calib
+class bus : I2cBus
+  | + transfer(addr, tx, rx): int
+class ring : RingBuffer
+  | - head: uint16_t
+  | - count: uint16_t
+  | + push(m: Measurement): bool
+  | + pop(m: Measurement*): bool
+struct meas : Measurement
+  | + time_s: uint32_t
+  | + temp_mc: int32_t
+  | + rh_pm: uint16_t
+enum status : SensorStatus | OK | BUSY | CRC_ERROR | NO_DEVICE
+aggregation sampler -> sensor from=1 to=1..2
+composition sampler -> ring from=1 to=1
+realizes sht40 -> sensor
+realizes bme280 -> sensor
+directed sht40 -> bus
+directed bme280 -> bus
+dependency ring -> meas
+dependency sensor -> status : «return»

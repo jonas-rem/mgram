@@ -1,0 +1,32 @@
+state
+size tall
+# Climate sensor: firmware update (OTA) of the sensor node, from download to confirmed image
+initial start
+state run : Running v2.3
+state dl : Download {
+  initial dl0
+  state recv : Receiving | do / write chunk to slot 1
+  state check : Checking | do / verify hash
+  transition dl0 -> recv
+  transition recv -> recv : chunk / ack
+  transition recv -> check : last chunk
+}
+state boot : Bootloader {
+  initial b0
+  state verify : Verifying | do / check signature
+  state swap : Swapping | do / swap slots
+  transition b0 -> verify
+  transition verify -> swap : [valid]
+}
+state test : Self-test | do / sensor, radio, flash
+state done : Confirmed v2.4 | entry / mark image good
+final stop
+transition start -> run
+transition run -> dl : start DFU
+transition check -> boot : [hash ok] / reset
+transition swap -> test : boot v2.4
+transition test -> done : [passed]
+transition done -> stop
+transition dl -> run : abort
+transition verify -> run : [invalid]
+transition test -> run : [failed] / revert, reset

@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="mg" viewBox="46 16 908 146" width="908" height="146" role="img" aria-label="class catalog"><style>
+.mg .t{font-family:'DejaVu Sans', Arial, sans-serif;font-size:12px;fill:#3B3B3B}
+.mg .b{font-weight:600}
+.mg .small{font-size:10.5px}
+.mg .big{font-size:15px;font-weight:700}
+.mg .muted{fill:#5C5F62}
+.mg .halo{stroke:#FFFFFF;stroke-width:4px;stroke-linejoin:round;fill:#FFFFFF}
+.mg .sym{fill:#FFFFFF;stroke:#3B3B3B;stroke-width:1.5}
+.mg .sym-s{fill:#F6F6F4;stroke:#3B3B3B;stroke-width:1.5}
+.mg .sym-f{fill:#3B3B3B;stroke:#3B3B3B;stroke-width:1.5}
+.mg .ln{fill:none;stroke:#3B3B3B;stroke-width:1.5;stroke-linejoin:round}
+.mg .ln-thick{fill:none;stroke:#3B3B3B;stroke-width:3;stroke-linejoin:round}
+.mg .strat{fill:none;stroke:#5C5F62;stroke-width:1.2;stroke-dasharray:5 4}
+.mg .gap{fill:none;stroke:#FFFFFF;stroke-width:8}
+.mg .frame{fill:none;stroke:#B4B6B8;stroke-width:1.2;stroke-dasharray:6 4}
+.mg .line{fill:none;stroke:#3B3B3B;stroke-width:1.5}
+.mg .arrow{fill:#3B3B3B;stroke:none}
+.mg .head-open{fill:none;stroke:#3B3B3B;stroke-width:1.3;stroke-linejoin:miter}
+.mg .head-hollow{fill:#FFFFFF;stroke:#3B3B3B;stroke-width:1.3;stroke-linejoin:miter}
+.mg .head-filled{fill:#3B3B3B;stroke:#3B3B3B;stroke-width:1.3;stroke-linejoin:miter}
+.mg .line-attach{fill:none;stroke:#5C5F62;stroke-width:1.2;stroke-dasharray:2 3}
+.mg .arrow-attach{fill:#5C5F62;stroke:none}
+.mg .i{font-style:italic}
+.mg .note{fill:#F6F6F4;stroke:#5C5F62;stroke-width:1.2;stroke-linejoin:round}
+.mg .package{fill:none;stroke:#5C5F62;stroke-width:1.2}
+.mg .line-realizes{fill:none;stroke:#3B3B3B;stroke-width:1.3;stroke-dasharray:6 4}
+.mg .arrow-realizes{fill:#3B3B3B;stroke:none}
+.mg .line-dependency{fill:none;stroke:#3B3B3B;stroke-width:1.3;stroke-dasharray:6 4}
+.mg .arrow-dependency{fill:#3B3B3B;stroke:none}
+.mg .line-inherits{fill:none;stroke:#3B3B3B;stroke-width:1.3}
+.mg .arrow-inherits{fill:#3B3B3B;stroke:none}
+.mg .line-association{fill:none;stroke:#3B3B3B;stroke-width:1.3}
+.mg .arrow-association{fill:#3B3B3B;stroke:none}
+.mg .line-directed{fill:none;stroke:#3B3B3B;stroke-width:1.3}
+.mg .arrow-directed{fill:#3B3B3B;stroke:none}
+.mg .line-aggregation{fill:none;stroke:#3B3B3B;stroke-width:1.3}
+.mg .arrow-aggregation{fill:#3B3B3B;stroke:none}
+.mg .line-composition{fill:none;stroke:#3B3B3B;stroke-width:1.3}
+.mg .arrow-composition{fill:#3B3B3B;stroke:none}
+</style><rect x="46" y="16" width="908" height="146" fill="#FFFFFF"/><g transform="translate(100 50)"><rect x="-40" y="-20" width="80" height="40" rx="0" ry="0" class="sym"/></g><g transform="translate(300 50)"><rect x="-40" y="-20" width="80" height="40" rx="0" ry="0" class="sym"/></g><g transform="translate(500 50)"><rect x="-50" y="-20" width="100" height="40" rx="0" ry="0" class="sym"/></g><g transform="translate(700 50)"><rect x="-40" y="-20" width="80" height="40" rx="0" ry="0" class="sym"/></g><g transform="translate(900 50)"><path d="M-40,-20 H32 L40,-12 V20 H-40 Z" class="note"/><path d="M32,-20 V-12 H40" class="note"/></g><text x="100" y="89" text-anchor="middle" class="t b halo">class</text><text x="100" y="89" text-anchor="middle" class="t b">class</text><text x="300" y="89" text-anchor="middle" class="t b halo">interface</text><text x="300" y="89" text-anchor="middle" class="t b">interface</text><text x="500" y="89" text-anchor="middle" class="t b halo">enum</text><text x="500" y="89" text-anchor="middle" class="t b">enum</text><text x="700" y="89" text-anchor="middle" class="t b halo">struct</text><text x="700" y="89" text-anchor="middle" class="t b">struct</text><text x="900" y="89" text-anchor="middle" class="t b halo">note</text><text x="900" y="89" text-anchor="middle" class="t b">note</text><text x="100" y="53.5" text-anchor="middle" class="t b halo">class</text><text x="100" y="53.5" text-anchor="middle" class="t b">class</text><text x="300" y="46" text-anchor="middle" class="t small halo">«interface»</text><text x="300" y="46" text-anchor="middle" class="t small">«interface»</text><text x="300" y="61" text-anchor="middle" class="t b halo">interface</text><text x="300" y="61" text-anchor="middle" class="t b">interface</text><text x="500" y="46" text-anchor="middle" class="t small halo">«enumeration»</text><text x="500" y="46" text-anchor="middle" class="t small">«enumeration»</text><text x="500" y="61" text-anchor="middle" class="t b halo">enum</text><text x="500" y="61" text-anchor="middle" class="t b">enum</text><text x="700" y="46" text-anchor="middle" class="t small halo">«struct»</text><text x="700" y="46" text-anchor="middle" class="t small">«struct»</text><text x="700" y="61" text-anchor="middle" class="t b halo">struct</text><text x="700" y="61" text-anchor="middle" class="t b">struct</text><polyline points="60,121 88,121" class="line-inherits"/><text x="108" y="125" text-anchor="start" class="t small">inherits</text><polygon points="102,121 88,128 88,114" class="head-hollow"/><polyline points="169.5,121 197.5,121" class="line-realizes"/><text x="217.5" y="125" text-anchor="start" class="t small">realizes</text><polygon points="211.5,121 197.5,128 197.5,114" class="head-hollow"/><polyline points="280,121 308,121" class="line-association"/><text x="314" y="125" text-anchor="start" class="t small">association</text><polyline points="395.1,121 433.1,121" class="line-directed"/><text x="439.1" y="125" text-anchor="start" class="t small">directed</text><polyline points="423.1,126 433.1,121 423.1,116" class="head-open"/><polyline points="522.4,121 550.4,121" class="line-aggregation"/><text x="556.4" y="125" text-anchor="start" class="t small">aggregation</text><polygon points="504.4,121 513.4,115 522.4,121 513.4,127" class="head-hollow"/><polyline points="660.2,121 688.2,121" class="line-composition"/><text x="694.2" y="125" text-anchor="start" class="t small">composition</text><polygon points="642.2,121 651.2,115 660.2,121 651.2,127" class="head-filled"/><polyline points="780.2,121 818.2,121" class="line-dependency"/><text x="824.2" y="125" text-anchor="start" class="t small">dependency</text><polyline points="808.2,126 818.2,121 808.2,116" class="head-open"/><polyline points="60,142 88,142" class="line-attach"/><text x="94" y="146" text-anchor="start" class="t small">attach</text></svg>

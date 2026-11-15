@@ -1,0 +1,27 @@
+component
+# Climate sensor: firmware architecture of the sensor node, in layers
+layer app : Application {
+  component meas : Measurement | duty cycle
+  component ota : OTA agent
+}
+layer svc : Services {
+  component sensors detail=../class/sensor_driver.mgram : Sensor drivers
+  component log : Data logger
+  component gatt : GATT services | climate, DFU
+}
+layer platform : Platform {
+  component i2c : I2C driver
+  component flash : Flash driver
+  component ble : BLE stack | SoftDevice
+}
+interface istore : Storage
+component boot : Bootloader | MCUboot
+uses meas -> sensors : read
+uses meas -> log : append
+uses meas -> gatt : notify
+uses ota -> gatt : image
+uses sensors -> i2c
+requires log -> istore
+provides flash -> istore
+uses gatt -> ble
+uses boot -> flash : swap

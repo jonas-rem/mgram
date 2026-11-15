@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="mg" viewBox="26 29 368 430" width="368" height="430" role="img" aria-label="duty_cycle"><style>
+.mg .t{font-family:'DejaVu Sans', Arial, sans-serif;font-size:12px;fill:#3B3B3B}
+.mg .b{font-weight:600}
+.mg .small{font-size:10.5px}
+.mg .big{font-size:15px;font-weight:700}
+.mg .muted{fill:#5C5F62}
+.mg .halo{stroke:#FFFFFF;stroke-width:4px;stroke-linejoin:round;fill:#FFFFFF}
+.mg .sym{fill:#FFFFFF;stroke:#3B3B3B;stroke-width:1.5}
+.mg .sym-s{fill:#F6F6F4;stroke:#3B3B3B;stroke-width:1.5}
+.mg .sym-f{fill:#3B3B3B;stroke:#3B3B3B;stroke-width:1.5}
+.mg .ln{fill:none;stroke:#3B3B3B;stroke-width:1.5;stroke-linejoin:round}
+.mg .ln-thick{fill:none;stroke:#3B3B3B;stroke-width:3;stroke-linejoin:round}
+.mg .strat{fill:none;stroke:#5C5F62;stroke-width:1.2;stroke-dasharray:5 4}
+.mg .gap{fill:none;stroke:#FFFFFF;stroke-width:8}
+.mg .frame{fill:none;stroke:#B4B6B8;stroke-width:1.2;stroke-dasharray:6 4}
+.mg .line{fill:none;stroke:#3B3B3B;stroke-width:1.5}
+.mg .arrow{fill:#3B3B3B;stroke:none}
+.mg .head-open{fill:none;stroke:#3B3B3B;stroke-width:1.3;stroke-linejoin:miter}
+.mg .head-hollow{fill:#FFFFFF;stroke:#3B3B3B;stroke-width:1.3;stroke-linejoin:miter}
+.mg .head-filled{fill:#3B3B3B;stroke:#3B3B3B;stroke-width:1.3;stroke-linejoin:miter}
+.mg .line-attach{fill:none;stroke:#5C5F62;stroke-width:1.2;stroke-dasharray:2 3}
+.mg .arrow-attach{fill:#5C5F62;stroke:none}
+.mg .i{font-style:italic}
+.mg .note{fill:#F6F6F4;stroke:#5C5F62;stroke-width:1.2;stroke-linejoin:round}
+.mg .package{fill:none;stroke:#5C5F62;stroke-width:1.2}
+.mg .line-transition{fill:none;stroke:#3B3B3B;stroke-width:1.3}
+.mg .arrow-transition{fill:#3B3B3B;stroke:none}
+.mg .composite{fill:none;stroke:#3B3B3B;stroke-width:1.5}
+</style><rect x="26" y="29" width="368" height="430" fill="#FFFFFF"/><polyline points="250,57 250,105" class="gap"/><polyline points="250,57 250,105" class="line-transition"/><polyline points="245,95 250,105 255,95" class="head-open"/><polyline points="210,155 210,190 190,190 190,205" class="gap"/><polyline points="210,155 210,190 190,190 190,205" class="line-transition"/><polyline points="185,195 190,205 195,195" class="head-open"/><polyline points="120,275 120,329" class="gap"/><polyline points="120,275 120,329" class="line-transition"/><polyline points="115,319 120,329 125,319" class="head-open"/><polyline points="130,344.6 130,354.6 250,354.6 250,395" class="gap"/><polyline points="130,344.6 130,354.6 250,354.6 250,395" class="line-transition"/><polyline points="245,385 250,395 255,385" class="head-open"/><polyline points="124.6,330 230,330 230,170 180,170 180,155" class="gap"/><polyline points="124.6,330 230,330 230,170 180,170 180,155" class="line-transition"/><polyline points="185,165 180,155 175,165" class="head-open"/><polyline points="310,395 310,155" class="gap"/><polyline points="310,395 310,155" class="line-transition"/><polyline points="315,165 310,155 305,165" class="head-open"/><g transform="translate(250 50)"><circle cx="0" cy="0" r="7" class="sym-f"/></g><g transform="translate(250 130)"><rect x="-85" y="-25" width="170" height="50" rx="10" ry="10" class="sym"/><polyline points="-85,-2 85,-2" class="line"/></g><g transform="translate(120 240)"><rect x="-80" y="-35" width="160" height="70" rx="10" ry="10" class="sym"/><polyline points="-80,-12 80,-12" class="line"/></g><g transform="translate(120 340)"><polygon points="0,-11 11,0 0,11 -11,0" class="sym"/></g><g transform="translate(310 420)"><rect x="-70" y="-25" width="140" height="50" rx="10" ry="10" class="sym"/><polyline points="-70,-2 70,-2" class="line"/></g><text x="250" y="120" text-anchor="middle" class="t b halo">Sleeping</text><text x="250" y="120" text-anchor="middle" class="t b">Sleeping</text><text x="173" y="143" text-anchor="start" class="t halo">entry / RTC alarm in 60 s</text><text x="173" y="143" text-anchor="start" class="t">entry / RTC alarm in 60 s</text><text x="120" y="220" text-anchor="middle" class="t b halo">Measuring</text><text x="120" y="220" text-anchor="middle" class="t b">Measuring</text><text x="48" y="243" text-anchor="start" class="t halo">entry / power on SHT40</text><text x="48" y="243" text-anchor="start" class="t">entry / power on SHT40</text><text x="48" y="258" text-anchor="start" class="t halo">exit / power off SHT40</text><text x="48" y="258" text-anchor="start" class="t">exit / power off SHT40</text><text x="310" y="410" text-anchor="middle" class="t b halo">Storing</text><text x="310" y="410" text-anchor="middle" class="t b">Storing</text><text x="248" y="433" text-anchor="start" class="t halo">do / append record</text><text x="248" y="433" text-anchor="start" class="t">do / append record</text><text x="121.5" y="201" text-anchor="start" class="t muted halo">RTC alarm</text><text x="121.5" y="201" text-anchor="start" class="t muted">RTC alarm</text><rect x="105" y="294.5" width="30" height="15" rx="0" ry="0" class="halo"/><text x="120" y="305.5" text-anchor="middle" class="t muted halo">done</text><text x="120" y="305.5" text-anchor="middle" class="t muted">done</text><rect x="145.9" y="347.1" width="88.2" height="15" rx="0" ry="0" class="halo"/><text x="190" y="358.1" text-anchor="middle" class="t muted halo">[delta &gt; 0.2 K]</text><text x="190" y="358.1" text-anchor="middle" class="t muted">[delta &gt; 0.2 K]</text><rect x="213.1" y="242.5" width="33.7" height="15" rx="0" ry="0" class="halo"/><text x="230" y="253.5" text-anchor="middle" class="t muted halo">[else]</text><text x="230" y="253.5" text-anchor="middle" class="t muted">[else]</text><rect x="288.8" y="267.5" width="42.5" height="15" rx="0" ry="0" class="halo"/><text x="310" y="278.5" text-anchor="middle" class="t muted halo">written</text><text x="310" y="278.5" text-anchor="middle" class="t muted">written</text></svg>

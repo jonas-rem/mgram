@@ -1,0 +1,51 @@
+class
+size large
+# Climate sensor: classes of the sensor node firmware by package
+package drivers : drivers {
+  interface sensor : Sensor
+    | + init(): int
+    | + read(m: Measurement*): int
+  class sht40 : Sht40
+    | - addr: uint8_t
+  class bme280 : Bme280
+    | - calib: Bme280Calib
+  class bus : I2cBus
+    | + transfer(addr, tx, rx): int
+}
+package app : app {
+  class sampler : Sampler
+    | - period_s: uint16_t
+    | + tick(): void
+  struct meas : Measurement
+    | + time_s: uint32_t
+    | + temp_mc: int32_t
+    | + rh_pm: uint16_t
+}
+package storage : storage {
+  class store abstract : Store
+    | + append(m: Measurement): int
+    | + oldest(m: Measurement*): int
+  class flashlog : FlashLog
+    | - sector: uint16_t
+  class ramlog : RamLog
+    | - ring: Measurement[64]
+}
+package ble : ble {
+  class service : ClimateService
+    | + notify(m: Measurement): int
+    | + on_confirm(): void
+  class backlog : BacklogSender
+    | - in_flight: bool
+    | + resume(): void
+}
+aggregation sampler -> sensor to=1..2
+realizes sht40 -> sensor
+realizes bme280 -> sensor
+directed sht40 -> bus
+directed bme280 -> bus
+directed sampler -> store
+inherits flashlog -> store
+inherits ramlog -> store
+composition backlog -> service
+directed backlog -> store
+dependency sampler -> meas

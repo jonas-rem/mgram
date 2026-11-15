@@ -1,0 +1,15 @@
+class
+# Climate sensor: one driver interface for both humidity sensors
+interface sensor : Sensor
+  | + init(): int
+  | + read(m: Measurement*): int
+class sht40 : Sht40
+  | - addr: uint8_t
+class bme280 : Bme280
+  | - calib: Bme280Calib
+struct meas : Measurement
+  | + temp_mc: int32_t
+  | + rh_pm: uint16_t
+realizes sht40 -> sensor
+realizes bme280 -> sensor
+dependency sensor -> meas

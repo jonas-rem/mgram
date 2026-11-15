@@ -1,0 +1,19 @@
+state
+# Climate sensor: BLE connection of the sensor node (peripheral role)
+initial start
+state idle : Idle | entry / radio off
+state adv : Advertising | entry / start adv, 1 s
+state conn : Connected {
+  initial c0
+  state pair : Pairing
+  state send : Sending | do / indicate records
+  transition c0 -> pair
+  transition pair -> send : bonded
+  transition send -> send : confirm / next record
+}
+transition start -> idle
+transition idle -> adv : backlog not empty
+transition adv -> conn : connect
+transition send -> idle : backlog sent / disconnect
+transition adv -> idle.w : timeout 30 s
+transition conn -> adv : link lost

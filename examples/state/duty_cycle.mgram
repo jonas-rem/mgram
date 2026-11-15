@@ -1,0 +1,15 @@
+state
+# Climate sensor: measurement duty cycle of the sensor node
+initial start
+state sleep : Sleeping | entry / RTC alarm in 60 s
+state measure : Measuring
+  | entry / power on SHT40
+  | exit / power off SHT40
+choice changed
+state store : Storing | do / append record
+transition start -> sleep
+transition sleep -> measure : RTC alarm
+transition measure -> changed : done
+transition changed -> store : [delta > 0.2 K]
+transition changed -> sleep : [else]
+transition store -> sleep : written
