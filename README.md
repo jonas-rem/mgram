@@ -2,7 +2,8 @@
 
 multigram renders diagrams from text files. Elements sit on a grid, lines run
 orthogonally from port to port, and each render runs readability checks. The
-first diagram type is `hydraulic` (hydraulic plans of heat pump systems).
+diagram types are `hydraulic` (hydraulic plans of heat pump systems) and `dfd`
+(data flow diagrams for threat modelling).
 
 ## Quick start
 
@@ -12,6 +13,7 @@ uv run multigram render examples/hydraulic/wp_fbh_tww.mgram > plan.svg
 uv run multigram render plan.mgram --png plan.png   # PNG, no SVG
 multigram render - < plan.mgram > plan.svg           # source from stdin
 uv run multigram help hydraulic      # syntax, kinds, ports, checks
+uv run multigram freeze - < examples/dfd/sensor_context.mgram  # placer cells as col/row
 uv run multigram catalog hydraulic --png catalog.png
 uv run pytest
 ```
@@ -40,6 +42,27 @@ The first line names the diagram type and its flags. The statements are:
   `allow <check> : reason`.
 
 Coordinates are grid units (1 unit = 20 px). Labels use `line 1 | line 2`.
+Each element takes `detail=<file>`: the file of a detail diagram, relative to
+the source file. The element gets a marker, and a check reports a missing file.
+
+## Placer, hints and freeze
+
+A diagram type with a placer (`dfd`) accepts a source without any `at`. The
+placer puts the elements in columns along the flow, left to right or top to
+bottom with the flag `vertical`, keeps the members of a group together and
+leaves room for the labels; the router then finds a path for each line. A
+connection that names a bare id attaches to the side of the element that
+faces the other end; several connections on one side spread along it.
+
+Each element and each group sits in a cell of its block (the diagram or the
+group around it). `col=N` and `row=N` replace the column and the order across
+the flow that the placer would compute; it computes the rest, including all
+gaps and routes. `multigram help dfd` explains the rules.
+
+`multigram freeze FILE` writes `col` and `row` on each element and group and
+leaves all other text as it is; the render stays the same. Then change single
+values. `multigram freeze -` reads stdin and writes stdout. `at X,Y` on each
+element is the manual mode, and `via` fixes a route by hand.
 
 ## Checks
 
@@ -54,9 +77,10 @@ findings of one check for one diagram.
 ```python
 import multigram
 
-d = multigram.render(text)          # raises multigram.MultigramError
+d = multigram.render(text, base=".")  # raises multigram.MultigramError
 d.svg, d.svg_inline, d.findings
 d.png("plan.png")
+multigram.freeze(text)              # source with the placer's cells
 ```
 
 ## Development
