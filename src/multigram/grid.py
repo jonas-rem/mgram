@@ -132,7 +132,8 @@ class Routed:
 
         def mark(p):
             (x0, y0), (x1, y1) = seg if p.a.el is self.a.el else seg[::-1]
-            return MARKS[((x1 > x0) - (x1 < x0), (y1 > y0) - (y1 < y0))] if self.both else None
+            dx, dy = x1 - x0, y1 - y0
+            return MARKS[((dx > 0.5) - (dx < -0.5), (dy > 0.5) - (dy < -0.5))] if self.both else None
         return rows([(p.conn.label, mark(p)) for p in self.parts])
 
 
@@ -191,7 +192,7 @@ def fit(kind, el, theme):
     minimums. The first compartment is centred and takes the room left over when it is the only one."""
     g, half, pad_y = theme.grid, theme.grid / 2, 4
     sym = make_symbol(kind, el.opts, el.line, g)
-    comps = [c for c in kind.content(el) if c]
+    comps = [c for c in ([b for b in c if b.lines] for c in kind.content(el)) if c]
     if not comps:
         return sym
     sizes = [[block_size(b, theme) for b in c] for c in comps]

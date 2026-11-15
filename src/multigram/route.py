@@ -133,8 +133,9 @@ def attach(conns, grid, prefer):
             offs = spread([target[k] - c for k in order], pitch, half, min(pitch, grid))
             h = grid / 2  # on the half grid if the middle is, rounded towards the middle
             snapped = [math.copysign(math.floor(abs(o) / h + 0.5 - 1e-6) * h, o) for o in offs]
-            if abs(c / h - round(c / h)) < 0.01 and all(b - a > min(pitch, grid) - 0.01
-                                                         for a, b in zip(snapped, snapped[1:])):
+            edge = (p.box[ax + 2] - p.box[ax]) / 2  # a snapped end stays on the outline
+            if abs(c / h - round(c / h)) < 0.01 and all(abs(o) < edge - 0.01 for o in snapped) and all(
+                    b - a > min(pitch, grid) - 0.01 for a, b in zip(snapped, snapped[1:])):
                 offs = snapped
             for k, off in zip(order, offs):
                 ends[k][0].pt = side_point(p, side, off)
@@ -373,10 +374,14 @@ def route_free(layout, routes):
     for r in [r for r in routes if loop(r)]:
         routes.remove(r)
         (nx, ny), (p, q) = NORMAL[r.a.side], (r.a.pt, r.b.pt)
-        r.pts = [p, (p[0] + nx * LOOP * g, p[1] + ny * LOOP * g), (q[0] + nx * LOOP * g, q[1] + ny * LOOP * g), q]
+        o = max(p[0] * nx + p[1] * ny, q[0] * nx + q[1] * ny) + LOOP * g  # the outer end of a round outline
+
+        def out(t):
+            return (o * nx if nx else t[0], o * ny if ny else t[1])
+        r.pts = [p, out(p), out(q), q]
         w, h = label_size(r.conn.label, layout.theme, False) if r.conn.label else (0, 0)
         reach = LOOP * g + 8 + (w if nx else h) + layout.theme.min_space  # past the label beside the loop
-        (x0, y0), (x1, y1) = sorted([p, q])
+        (x0, x1), (y0, y1) = sorted((p[0], q[0])), sorted((p[1], q[1]))
         keep.append((min(x0, x0 + nx * reach), min(y0, y0 + ny * reach) - (h / 2 if nx else 0),
                      max(x1, x1 + nx * reach), max(y1, y1 + ny * reach) + (h / 2 if nx else 0)))
     if not routes:

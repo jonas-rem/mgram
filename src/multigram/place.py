@@ -279,11 +279,11 @@ def group_keys(nodes, pos, groups):
 
 # ---------------------------------------------------------------- 3. rows
 
-def block_order(b, kids, nodes, layers, pos, gkey, rows):
+def block_order(b, kids, nodes, layers, pos, gkey, rows, lines):
     """Units of block b across the flow: its elements and groups sorted by row (a hint first, then
     the computed rank), each followed by the slots that followed it in the sweeps."""
     reals = kids[b]
-    key = {u: gkey[u] if u in gkey else (pos[u], nodes[u].idx) for u in reals}
+    key = {u: gkey[u] if u in gkey else (pos[u], lines[u]) for u in reals}
     rank = {u: n for n, u in enumerate(sorted(reals, key=key.get))}
     final = sorted(reals, key=lambda u: (rank[u] if rows.get(u) is None else rows[u], rows.get(u) is None,
                                          rank[u]))
@@ -402,7 +402,7 @@ def along(layers, nodes, paths, pairs, label_of, gspan, label_ext, glabel, down)
         k = nodes[path[0]].layer
         if len(path) == 2 and labels and k != nodes[path[1]].layer:
             need[k] = max(need[k], max(label_ext(lab)[0] for lab in labels) + margin)
-        elif k == nodes[path[1]].layer and flat_room(labels, label_ext, down)[1]:
+        elif labels and k == nodes[path[1]].layer and flat_room(labels, label_ext, down)[1]:
             widths[k] = max(widths[k], flat_room(labels, label_ext, down)[1])
     start = [0.0]
     for k in range(n - 1):
@@ -566,7 +566,7 @@ def layered(model, dtype, boxes, theme):
     nodes = {v: Node(v, start[v], *ext(boxes[v][2] - boxes[v][0], boxes[v][3] - boxes[v][1]),
                      tuple(chain(groups, e.group)), n) for n, (v, e) in enumerate(model.elements.items())}
     for c in model.connections:  # a loop beside its element, across the flow; the element stays centred
-        if c.a.id == c.b.id:
+        if c.a.id == c.b.id and c.a.id in nodes:
             nodes[c.a.id].across += 2 * (LOOP + 0.5 + (label_ext(c.label)[1] if c.label else 0))
     pairs, paths = slots(model, shared_lines(model, dtype), nodes, gspan,
                          lambda lines: sum(max(1, label_ext(text(line))[1]) if down else 1 for line in lines))
@@ -576,7 +576,8 @@ def layered(model, dtype, boxes, theme):
     # 3. rows
     gkey, seq, rank = group_keys(nodes, pos, groups), {}, {}
     for b in kids:
-        seq[b], r = block_order(b, kids, nodes, layers, pos, gkey, {u: hints[u][1] for u in kids[b]})
+        seq[b], r = block_order(b, kids, nodes, layers, pos, gkey, {u: hints[u][1] for u in kids[b]},
+                                {e.id: e.line for e in model.elements.values()})
         rank.update(r)
 
     # 4. coordinates
