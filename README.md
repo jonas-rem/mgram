@@ -97,9 +97,9 @@ with `.. multigram:: path/to/file.mgram` and the symbols of a type with
 |---|---|
 | `make test` | run the tests; they also build the showcase |
 | `make golden` | rewrite the golden SVG files in `tests/golden/` |
-| `make docs` | build the showcase to `docs/_build/html` |
-| `make serve` | build the showcase and serve it on `http://localhost:8000` |
-| `make examples` | render each example to `_build/examples/` as PNG |
+| `make html` | build the showcase to `docs/_build/html` |
+| `make docs` | serve the showcase on `http://localhost:8000` and rebuild it on a change in `docs/`, `examples/` or `src/` |
+| `make png` | render each example to `_build/examples/` as PNG |
 | `make clean` | remove the build output |
 
 Review the diff of the golden files before you commit it. The showcase in

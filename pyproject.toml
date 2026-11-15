@@ -13,7 +13,13 @@ png = ["cairosvg"]
 sphinx = ["sphinx>=7"]
 
 [dependency-groups]
-dev = ["pytest", "cairosvg", "sphinx>=7", "sphinx-rtd-theme"]
+dev = [
+    "pytest",
+    "cairosvg",
+    "sphinx>=7",
+    "sphinx-rtd-theme",
+    "sphinx-autobuild>=2024.10.3",
+]
 
 [project.scripts]
 multigram = "multigram.cli:main"
