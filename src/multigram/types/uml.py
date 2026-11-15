@@ -4,7 +4,7 @@ from __future__ import annotations
 from ..labels import Block
 from ..registry import Check, ConnectionKind, ElementKind, Symbol, half_size
 from ..scene import Path, Rect
-from ..theme import HEAD_STYLES, line_styles
+from ..theme import line_styles
 
 
 def box(w=4, h=2, rx=0, cls="sym", extra=None):
@@ -53,7 +53,7 @@ def dashed(*names):
     return {k: v for n in names for k, v in line_styles(n, "fg", 1.3, "6 4").items()}
 
 
-STYLES = {**HEAD_STYLES, **line_styles("attach", "muted", 1.2, "2 3"),
+STYLES = {**line_styles("attach", "muted", 1.2, "2 3"),
           "i": "font-style:italic",
           "note": "fill:{surface};stroke:{muted};stroke-width:1.2;stroke-linejoin:round",
           "package": "fill:none;stroke:{muted};stroke-width:1.2"}

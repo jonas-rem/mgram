@@ -2,28 +2,11 @@
 .mg .t{font-family:'DejaVu Sans', Arial, sans-serif;font-size:12px;fill:#3B3B3B}
 .mg .b{font-weight:600}
 .mg .small{font-size:10.5px}
-.mg .big{font-size:15px;font-weight:700}
-.mg .muted{fill:#5C5F62}
 .mg .halo{stroke:#FFFFFF;stroke-width:4px;stroke-linejoin:round;fill:#FFFFFF}
 .mg .sym{fill:#FFFFFF;stroke:#3B3B3B;stroke-width:1.5}
-.mg .sym-s{fill:#F6F6F4;stroke:#3B3B3B;stroke-width:1.5}
 .mg .sym-f{fill:#3B3B3B;stroke:#3B3B3B;stroke-width:1.5}
-.mg .ln{fill:none;stroke:#3B3B3B;stroke-width:1.5;stroke-linejoin:round}
-.mg .ln-thick{fill:none;stroke:#3B3B3B;stroke-width:3;stroke-linejoin:round}
-.mg .strat{fill:none;stroke:#5C5F62;stroke-width:1.2;stroke-dasharray:5 4}
-.mg .gap{fill:none;stroke:#FFFFFF;stroke-width:8}
-.mg .frame{fill:none;stroke:#B4B6B8;stroke-width:1.2;stroke-dasharray:6 4}
-.mg .line{fill:none;stroke:#3B3B3B;stroke-width:1.5}
-.mg .arrow{fill:#3B3B3B;stroke:none}
 .mg .head-open{fill:none;stroke:#3B3B3B;stroke-width:1.3;stroke-linejoin:miter}
-.mg .head-hollow{fill:#FFFFFF;stroke:#3B3B3B;stroke-width:1.3;stroke-linejoin:miter}
-.mg .head-filled{fill:#3B3B3B;stroke:#3B3B3B;stroke-width:1.3;stroke-linejoin:miter}
 .mg .line-attach{fill:none;stroke:#5C5F62;stroke-width:1.2;stroke-dasharray:2 3}
-.mg .arrow-attach{fill:#5C5F62;stroke:none}
-.mg .i{font-style:italic}
 .mg .note{fill:#F6F6F4;stroke:#5C5F62;stroke-width:1.2;stroke-linejoin:round}
-.mg .package{fill:none;stroke:#5C5F62;stroke-width:1.2}
 .mg .line-transition{fill:none;stroke:#3B3B3B;stroke-width:1.3}
-.mg .arrow-transition{fill:#3B3B3B;stroke:none}
-.mg .composite{fill:none;stroke:#3B3B3B;stroke-width:1.5}
 </style><rect x="36" y="16" width="918" height="125" fill="#FFFFFF"/><g transform="translate(100 50)"><rect x="-50" y="-20" width="100" height="40" rx="10" ry="10" class="sym"/></g><g transform="translate(300 50)"><circle cx="0" cy="0" r="7" class="sym-f"/></g><g transform="translate(500 50)"><circle cx="0" cy="0" r="9" class="sym"/><circle cx="0" cy="0" r="5" class="sym-f"/></g><g transform="translate(700 50)"><polygon points="0,-11 11,0 0,11 -11,0" class="sym"/></g><g transform="translate(900 50)"><path d="M-40,-20 H32 L40,-12 V20 H-40 Z" class="note"/><path d="M32,-20 V-12 H40" class="note"/></g><text x="100" y="89" text-anchor="middle" class="t b halo">state</text><text x="100" y="89" text-anchor="middle" class="t b">state</text><text x="300" y="76" text-anchor="middle" class="t b halo">initial</text><text x="300" y="76" text-anchor="middle" class="t b">initial</text><text x="500" y="78" text-anchor="middle" class="t b halo">final</text><text x="500" y="78" text-anchor="middle" class="t b">final</text><text x="700" y="80" text-anchor="middle" class="t b halo">choice</text><text x="700" y="80" text-anchor="middle" class="t b">choice</text><text x="900" y="89" text-anchor="middle" class="t b halo">note</text><text x="900" y="89" text-anchor="middle" class="t b">note</text><text x="100" y="53.5" text-anchor="middle" class="t b halo">state</text><text x="100" y="53.5" text-anchor="middle" class="t b">state</text><polyline points="50,121 88,121" class="line-transition"/><text x="94" y="125" text-anchor="start" class="t small">transition</text><polyline points="78,126 88,121 78,116" class="head-open"/><polyline points="166,121 194,121" class="line-attach"/><text x="200" y="125" text-anchor="start" class="t small">attach</text></svg>

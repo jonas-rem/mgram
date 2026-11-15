@@ -1,4 +1,4 @@
-"""Command line: render, freeze, types, help, catalog.
+"""Command line: render, freeze, types, help, catalog. --theme takes a built-in name or a .toml file.
 
 Exit codes: 0 no finding, 1 findings, 2 syntax, usage or output error."""
 from __future__ import annotations
@@ -13,7 +13,7 @@ from . import catalog, check, diagram_types, freeze, get_type, grid, render
 from .dsl import MultigramError
 from .place import HELP as PLACER_HELP
 from .registry import DETAIL, SIDES
-from .theme import DEFAULT
+from .theme import DEFAULT, THEMES, load
 
 
 def write_outputs(d, a):
@@ -36,8 +36,13 @@ def write_outputs(d, a):
 def cmd_render(a):
     name = "<stdin>" if a.file == "-" else a.file
     try:
+        theme = load(a.theme)
+    except MultigramError as e:
+        print(f"multigram: {e.message}", file=sys.stderr)
+        return 2
+    try:
         text = sys.stdin.read() if a.file == "-" else Path(a.file).read_text(encoding="utf-8")
-        d = render(text, title="diagram" if a.file == "-" else Path(a.file).stem,
+        d = render(text, theme, title="diagram" if a.file == "-" else Path(a.file).stem,
                    base=None if a.file == "-" else Path(a.file).parent)
     except MultigramError as e:
         if a.json:
@@ -80,7 +85,7 @@ def cmd_freeze(a):
 
 def cmd_types(a):
     for name, t in diagram_types().items():
-        print(f"{name:12} {t.doc.split(chr(10))[0]}")
+        print(f"{name:12} {' '.join(t.doc.split()).split('. ')[0].rstrip('.')}")
     return 0
 
 
@@ -179,7 +184,7 @@ def cmd_help(a):
 
 def cmd_catalog(a):
     try:
-        d = catalog(a.type)
+        d = catalog(a.type, a.theme)
     except MultigramError as e:
         print(f"multigram: {e.message}", file=sys.stderr)
         return 2
@@ -192,7 +197,7 @@ def main(argv=None):
     r = sub.add_parser("render", help="render a diagram and run its checks")
     r.add_argument("file", help="source file (.mgram), - for stdin")
     r.add_argument("--json", action="store_true", help="findings as JSON on stdout")
-    fr = sub.add_parser("freeze", help="write the placer's positions into the source as at and via")
+    fr = sub.add_parser("freeze", help="write the placer's cells into the source as col and row")
     fr.add_argument("file", help="source file (.mgram), changed in place; - for stdin to stdout")
     sub.add_parser("types", help="list the diagram types")
     h = sub.add_parser("help", help="kinds, options, ports, checks and an example of a type")
@@ -200,6 +205,7 @@ def main(argv=None):
     c = sub.add_parser("catalog", help="image of all symbols of a type with port names (or its example)")
     c.add_argument("type")
     for p in (r, c):
+        p.add_argument("--theme", help=f"theme: {', '.join(THEMES)} or a .toml file (default: default)")
         p.add_argument("-o", "--out", help="SVG file, - for stdout (default: stdout)")
         p.add_argument("--png", help="PNG file (needs cairosvg)")
         p.add_argument("--pdf", help="PDF file (needs cairosvg)")

@@ -5,7 +5,7 @@ description = "Diagrams from text files on a grid: hydraulic plans and more, wit
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 dependencies = []
 
 [project.optional-dependencies]

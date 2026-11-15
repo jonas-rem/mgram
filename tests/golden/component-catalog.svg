@@ -2,36 +2,15 @@
 .mg .t{font-family:'DejaVu Sans', Arial, sans-serif;font-size:12px;fill:#3B3B3B}
 .mg .b{font-weight:600}
 .mg .small{font-size:10.5px}
-.mg .big{font-size:15px;font-weight:700}
-.mg .muted{fill:#5C5F62}
 .mg .halo{stroke:#FFFFFF;stroke-width:4px;stroke-linejoin:round;fill:#FFFFFF}
 .mg .sym{fill:#FFFFFF;stroke:#3B3B3B;stroke-width:1.5}
 .mg .sym-s{fill:#F6F6F4;stroke:#3B3B3B;stroke-width:1.5}
-.mg .sym-f{fill:#3B3B3B;stroke:#3B3B3B;stroke-width:1.5}
-.mg .ln{fill:none;stroke:#3B3B3B;stroke-width:1.5;stroke-linejoin:round}
-.mg .ln-thick{fill:none;stroke:#3B3B3B;stroke-width:3;stroke-linejoin:round}
-.mg .strat{fill:none;stroke:#5C5F62;stroke-width:1.2;stroke-dasharray:5 4}
-.mg .gap{fill:none;stroke:#FFFFFF;stroke-width:8}
-.mg .frame{fill:none;stroke:#B4B6B8;stroke-width:1.2;stroke-dasharray:6 4}
-.mg .line{fill:none;stroke:#3B3B3B;stroke-width:1.5}
-.mg .arrow{fill:#3B3B3B;stroke:none}
 .mg .head-open{fill:none;stroke:#3B3B3B;stroke-width:1.3;stroke-linejoin:miter}
-.mg .head-hollow{fill:#FFFFFF;stroke:#3B3B3B;stroke-width:1.3;stroke-linejoin:miter}
-.mg .head-filled{fill:#3B3B3B;stroke:#3B3B3B;stroke-width:1.3;stroke-linejoin:miter}
 .mg .line-attach{fill:none;stroke:#5C5F62;stroke-width:1.2;stroke-dasharray:2 3}
-.mg .arrow-attach{fill:#5C5F62;stroke:none}
-.mg .i{font-style:italic}
 .mg .note{fill:#F6F6F4;stroke:#5C5F62;stroke-width:1.2;stroke-linejoin:round}
-.mg .package{fill:none;stroke:#5C5F62;stroke-width:1.2}
 .mg .line-uses{fill:none;stroke:#3B3B3B;stroke-width:1.3;stroke-dasharray:6 4}
-.mg .arrow-uses{fill:#3B3B3B;stroke:none}
 .mg .line-link{fill:none;stroke:#3B3B3B;stroke-width:1.3}
-.mg .arrow-link{fill:#3B3B3B;stroke:none}
 .mg .line-provides{fill:none;stroke:#3B3B3B;stroke-width:1.3}
-.mg .arrow-provides{fill:#3B3B3B;stroke:none}
 .mg .line-requires{fill:none;stroke:#3B3B3B;stroke-width:1.3}
-.mg .arrow-requires{fill:#3B3B3B;stroke:none}
 .mg .icon{fill:#FFFFFF;stroke:#3B3B3B;stroke-width:1}
-.mg .node{fill:none;stroke:#3B3B3B;stroke-width:1.5}
-.mg .layer{fill:none;stroke:#5C5F62;stroke-width:1;stroke-dasharray:6 4}
 </style><rect x="21" y="16" width="733" height="135" fill="#FFFFFF"/><g transform="translate(100 55)"><rect x="-65" y="-25" width="130" height="50" rx="0" ry="0" class="sym"/><rect x="48" y="-19" width="11" height="13" rx="0" ry="0" class="icon"/><rect x="45" y="-16.5" width="6" height="2.5" rx="0" ry="0" class="icon"/><rect x="45" y="-11" width="6" height="2.5" rx="0" ry="0" class="icon"/></g><g transform="translate(300 55)"><rect x="-50" y="-25" width="100" height="50" rx="0" ry="0" class="sym-s"/></g><g transform="translate(500 55)"><circle cx="0" cy="0" r="7" class="sym"/></g><g transform="translate(700 55)"><path d="M-40,-20 H32 L40,-12 V20 H-40 Z" class="note"/><path d="M32,-20 V-12 H40" class="note"/></g><text x="100" y="99" text-anchor="middle" class="t b halo">component</text><text x="100" y="99" text-anchor="middle" class="t b">component</text><text x="300" y="99" text-anchor="middle" class="t b halo">block</text><text x="300" y="99" text-anchor="middle" class="t b">block</text><text x="500" y="81" text-anchor="middle" class="t b halo">interface</text><text x="500" y="81" text-anchor="middle" class="t b">interface</text><text x="700" y="94" text-anchor="middle" class="t b halo">note</text><text x="700" y="94" text-anchor="middle" class="t b">note</text><text x="100" y="58.5" text-anchor="middle" class="t b halo">component</text><text x="100" y="58.5" text-anchor="middle" class="t b">component</text><text x="300" y="58.5" text-anchor="middle" class="t b halo">block</text><text x="300" y="58.5" text-anchor="middle" class="t b">block</text><polyline points="35,131 73,131" class="line-uses"/><text x="79" y="135" text-anchor="start" class="t small">uses</text><polyline points="63,136 73,131 63,126" class="head-open"/><polyline points="125.1,131 153.1,131" class="line-link"/><text x="159.1" y="135" text-anchor="start" class="t small">link</text><polyline points="199.6,131 227.6,131" class="line-provides"/><text x="233.6" y="135" text-anchor="start" class="t small">provides</text><polyline points="300.8,131 342.8,131" class="line-requires"/><text x="352.8" y="135" text-anchor="start" class="t small">requires</text><path d="M353.8,142 A11,11 0 0 1 353.8,120" class="head-open"/><polyline points="418,131 446,131" class="line-attach"/><text x="452" y="135" text-anchor="start" class="t small">attach</text></svg>

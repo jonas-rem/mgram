@@ -5,11 +5,13 @@
      :name: label for :ref:
      :size: small, medium, large or tall; overrides the size statement of the source
      :align: left, center or right
+     :theme: default, dark or a .toml theme file relative to the document; overrides multigram_theme
 
   .. multigram-catalog:: TYPE            all element kinds of a diagram type
-     :caption: / :name: / :align: as above
+     :caption: / :name: / :align: / :theme: as above
 
-conf.py: multigram_theme, a multigram.Theme (default: the built-in theme).
+conf.py: multigram_theme, a multigram.Theme, a built-in name or a .toml file relative to the conf
+directory (default: the default theme).
 
 HTML gets inline SVG; an element with detail=<file> links to the figure that includes that file.
 LaTeX gets a PDF made with cairosvg. Other builders get the caption only. Each finding and each
@@ -30,6 +32,7 @@ from sphinx.util.nodes import make_id
 import multigram
 from multigram.dsl import SIZES
 from multigram.svg import esc, pdf, viewbox
+from multigram.theme import THEMES
 
 logger = logging.getLogger(__name__)
 
@@ -50,7 +53,7 @@ class MultigramDirective(SphinxDirective):
     final_argument_whitespace = True
     has_content = True
     option_spec = {"caption": directives.unchanged, "name": directives.unchanged, "align": align,
-                   "size": lambda a: directives.choice(a, SIZES)}
+                   "size": lambda a: directives.choice(a, SIZES), "theme": directives.unchanged_required}
 
     def run(self):
         self.path = None
@@ -92,10 +95,18 @@ class MultigramDirective(SphinxDirective):
         caption = re.sub(r"`+", "", self.options.get("caption", ""))
         return caption or (self.path.stem if self.path else "diagram")
 
+    def theme(self):
+        """The theme of the option or of conf.py; a file is a dependency of the document."""
+        value = self.options.get("theme", self.config.multigram_theme)
+        if isinstance(value, (str, Path)) and value not in THEMES:
+            value = Path(self.env.doc2path(self.env.docname)).parent / value
+            self.env.note_dependency(str(value))
+        return multigram.load_theme(value)
+
     def diagram(self, text):
         model = multigram.parse(text)
         model.size = self.options.get("size", model.size)
-        return multigram.build(model, self.config.multigram_theme, self.title(), self.base())
+        return multigram.build(model, self.theme(), self.title(), self.base())
 
     def figure(self, d):
         _, _, w, _ = viewbox(d.scene, d.theme)
@@ -138,7 +149,7 @@ class CatalogDirective(MultigramDirective):
         return self.options.get("caption") or f"{self.arguments[0]} catalog"
 
     def diagram(self, text):
-        return multigram.catalog(self.arguments[0], self.config.multigram_theme)
+        return multigram.catalog(self.arguments[0], self.theme())
 
 
 # Detail links: each figure of a file is a target; resolved after all documents are read.
@@ -225,11 +236,19 @@ def latex_visit(self, node):
     raise nodes.SkipNode
 
 
+def config_inited(app, config):
+    """A theme file in conf.py is relative to the conf directory."""
+    value = config.multigram_theme
+    if isinstance(value, (str, Path)) and value not in THEMES:
+        config.multigram_theme = str(Path(app.confdir) / value)
+
+
 def setup(app):
     app.add_node(multigram_node, html=(html_visit, None), latex=(latex_visit, None))
     app.add_directive("multigram", MultigramDirective)
     app.add_directive("multigram-catalog", CatalogDirective)
     app.add_config_value("multigram_theme", None, "env")
+    app.connect("config-inited", config_inited)
     app.connect("env-purge-doc", purge)
     app.connect("env-merge-info", merge)
     app.connect("env-get-outdated", outdated)

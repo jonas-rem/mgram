@@ -8,10 +8,10 @@ from . import check, grid, svg as _svg
 from .dsl import MultigramError, Model, parse, validate
 from .registry import DiagramType, get as get_type, register, types as diagram_types
 from .scene import Scene
-from .theme import DEFAULT as DEFAULT_THEME, Theme
+from .theme import DEFAULT as DEFAULT_THEME, Theme, load as load_theme
 
-__all__ = ["Diagram", "DiagramType", "MultigramError", "Theme", "catalog", "freeze", "get_type", "parse",
-           "register", "render", "diagram_types"]
+__all__ = ["Diagram", "DiagramType", "MultigramError", "Theme", "catalog", "freeze", "get_type", "load_theme",
+           "parse", "register", "render", "diagram_types"]
 
 
 @dataclass
@@ -24,33 +24,35 @@ class Diagram:
 
     @property
     def svg(self):
-        """Standalone SVG with fixed size and background."""
+        """Standalone SVG with fixed size and the background of the theme."""
         return _svg.render(self.scene, self.theme)
 
     @property
     def svg_inline(self):
-        """SVG for inline use in HTML: scales to the page width."""
+        """SVG for inline use in HTML: scales to the page width; transparent with the default background."""
         return _svg.render(self.scene, self.theme, html=True)
 
     def png(self, path=None, scale=1.5):
-        return _svg.png(self.svg, path, scale)
+        return _svg.png(self.svg, path, scale, self.theme.palette["bg"])
 
     def pdf(self, path=None):
         return _svg.pdf(self.svg, path)
 
 
 def build(model, theme=None, title="diagram", base=None):
-    """Model -> Diagram: build the scene with the type's build (default: grid pipeline) and run all checks."""
+    """Model -> Diagram: build the scene with the type's build (default: grid pipeline) and run all checks.
+
+    theme: a Theme, a built-in name (default, dark) or the path of a .toml theme file."""
     dtype = get_type(model.type)
     validate(model, dtype, check.check_names(dtype))
-    theme = (theme or DEFAULT_THEME).for_type(dtype)
+    theme = load_theme(theme).for_type(dtype)
     scene, layout = (dtype.build or grid.build)(model, dtype, theme, title)
     findings = check.run(scene, layout, dtype, theme, model.allows, base)
     return Diagram(scene, theme, findings, model, layout)
 
 
 def render(text, theme=None, title="diagram", base=None):
-    """Source text -> Diagram with .svg, .svg_inline, .findings, .png(), .pdf().
+    """Source text -> Diagram with .svg, .svg_inline, .findings, .png(), .pdf(); theme as for build().
 
     base: directory of the source file, for detail= (default: the current directory).
     Raises MultigramError (with .line) on a syntax error."""
@@ -86,5 +88,5 @@ def catalog(type_name, theme=None):
     dtype = get_type(type_name)
     if dtype.build:
         return render(dtype.example, theme, f"{dtype.name} catalog")
-    theme = (theme or DEFAULT_THEME).for_type(dtype)
+    theme = load_theme(theme).for_type(dtype)
     return Diagram(grid.catalog(dtype, theme), theme)

@@ -5,6 +5,7 @@ import html as _html
 
 from . import scene as sc
 from .geometry import num as f
+from .theme import PALETTE
 
 
 def esc(s):
@@ -43,16 +44,24 @@ def viewbox(scene, theme):
     return x0 - theme.pad, y0 - theme.pad, x1 - x0 + 2 * theme.pad, y1 - y0 + 2 * theme.pad
 
 
+def classes(items):
+    """Style classes that the primitives use."""
+    out = set()
+    for p in items:
+        out |= classes(p.items) if isinstance(p, sc.Group) else set(p.cls.split())
+    return out
+
+
 def render(scene, theme, html=False):
-    """html: scales to the page width and leaves the background to the page."""
+    """html: scales to the page width and leaves the background to the page when it is the default."""
     x0, y0, w, h = viewbox(scene, theme)
     size = (f'style="width:100%;max-width:{w:.0f}px;height:auto;display:block;margin:0 auto"'
             if html else f'width="{w:.0f}" height="{h:.0f}"')
-    bg = "" if html else (f'<rect x="{x0:.0f}" y="{y0:.0f}" width="{w:.0f}" height="{h:.0f}" '
-                          f'fill="{theme.palette["bg"]}"/>')
+    bg = "" if html and theme.palette["bg"] == PALETTE["bg"] else (
+        f'<rect x="{x0:.0f}" y="{y0:.0f}" width="{w:.0f}" height="{h:.0f}" fill="{theme.palette["bg"]}"/>')
     return (f'<svg xmlns="http://www.w3.org/2000/svg" class="mg" viewBox="{x0:.0f} {y0:.0f} {w:.0f} {h:.0f}" '
-            f'{size} role="img" aria-label="{esc(scene.title)}"><style>\n{theme.css(html)}</style>'
-            f'{bg}{"".join(prim(p) for p in scene.items)}</svg>\n')
+            f'{size} role="img" aria-label="{esc(scene.title)}"><style>\n{theme.css(html, classes(scene.items))}'
+            f'</style>{bg}{"".join(prim(p) for p in scene.items)}</svg>\n')
 
 
 def _cairosvg():
@@ -66,8 +75,8 @@ def _cairosvg():
     return cairosvg
 
 
-def png(svg, path=None, scale=1.5):
-    return _cairosvg().svg2png(bytestring=svg.encode(), write_to=path, scale=scale, background_color="white")
+def png(svg, path=None, scale=1.5, bg="white"):
+    return _cairosvg().svg2png(bytestring=svg.encode(), write_to=path, scale=scale, background_color=bg)
 
 
 def pdf(svg, path=None):
