@@ -117,3 +117,9 @@ def test_label_fix_names_a_crowded_side():
                                                                                   "w1 (line 1)", 1)]
     fixes = {f.fix for f in found(sc.Scene(elements=[box], lines=lines, labels=labels), "label-overlap")}
     assert "4 lines on the west side of f; make f taller or attach one of them to another side (f.n)" in fixes
+
+
+def test_size_of_a_tall_diagram_does_not_propose_shorter_labels():
+    s = sc.Scene(size="medium", elements=[shape("a", (0, 0, 300, 560))])
+    (f,) = size(s, DEFAULT)
+    assert "shorten" not in f.fix and "size large" in f.fix

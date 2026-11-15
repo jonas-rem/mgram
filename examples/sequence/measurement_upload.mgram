@@ -1,0 +1,11 @@
+sequence
+size small
+# Climate sensor: one reading from the sensor node to the cloud
+participant node : Sensor node
+participant gw : Gateway
+participant cloud : Cloud
+call node -> node : sample SHT40
+send node -> gw : notify reading
+call gw -> cloud : publish QoS 1
+call cloud -> cloud : store
+reply cloud -> gw : PUBACK

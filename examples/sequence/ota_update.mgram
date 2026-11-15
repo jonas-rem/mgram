@@ -1,0 +1,34 @@
+sequence numbered
+size large
+# Climate sensor: firmware update from the cloud to the bootloader
+participant ota : OTA service
+participant gw : Gateway
+participant app : Sensor app
+store flash : Flash
+participant boot : Bootloader
+participant se : Secure element
+send ota -> gw : image v2.4, signed
+call gw -> app : start DFU
+reply app -> gw : ready
+loop : 1 KiB chunks {
+  send gw -> app : write chunk
+  send app -> flash : program slot 1
+}
+send gw -> app : activate
+divider : reset
+call boot -> se : verify slot 1
+reply se -> boot
+alt : signature valid {
+  call boot -> flash : swap slots
+  reply flash -> boot
+  send boot -> app : start v2.4
+  opt : self-test fails {
+    send app -> boot : reset, no confirm
+    call boot -> flash : swap back
+    reply flash -> boot
+  }
+else : invalid
+  send boot -> app : start v2.3
+}
+send app -> gw : version report
+send gw -> ota : DFU result

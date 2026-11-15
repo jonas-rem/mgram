@@ -90,25 +90,29 @@ def describe(dtype):
     flags = " ".join(f"[{f}]" for f in dtype.flags)
     sizes = ", ".join(f"{k} {w}x{h}" for k, (w, h) in DEFAULT.sizes.items())
     at = "[at X,Y]" if dtype.placer else "at X,Y"
-    out += [f"  {dtype.name} {flags}".rstrip() + "    first line; # starts a comment line",
-            f"  <kind> <id> {at} [options] [: label]",
-            "  <kind> <a>[.port] -> <b>[.port] [via X,Y X,Y ...] [options] [: label]",
-            "  <group> <id> [options] [: label] {     ... elements ...     }",
-            "  text at X,Y : label",
-            f"  size small|medium|large    maximum px: {sizes}; default medium",
-            "  allow <check> : <reason>   accept the findings of one check",
-            f"  Grid units: 1 unit = {DEFAULT.grid:g} px, x to the right, y down; --png scales by 1.5.",
-            "  Labels: line 1 | line 2.",
+    grid_syntax = [f"<kind> <id> {at} [options] [: label]",
+                   "<kind> <a>[.port] -> <b>[.port] [via X,Y X,Y ...] [options] [: label]",
+                   "<group> <id> [options] [: label] {     ... elements ...     }",
+                   "text at X,Y : label"]
+    out += [f"  {dtype.name} {flags}".rstrip() + "    first line; # starts a comment line"]
+    out += ["  " + s for s in (dtype.syntax.splitlines() if dtype.syntax else grid_syntax)]
+    out += [f"  size small|medium|large    maximum px: {sizes}; default medium",
+            "  allow <check> : <reason>   accept the findings of one check"]
+    if not dtype.build:
+        out.append(f"  Grid units: 1 unit = {DEFAULT.grid:g} px, x to the right, y down; --png scales by 1.5.")
+    out += ["  Labels: line 1 | line 2.",
             "  Options are key=value or bare flags. Source files end in .mgram."]
     for f, doc in dtype.flags.items():
         out.append(f"  flag {f}: {doc}")
     out += ["", "Options of all elements"] + [f"  {k:8} {v}" for k, v in {**dtype.element_options,
                                                                          **dtype.hint_options, **DETAIL}.items()]
-    out += ["", "Elements (ports at rot=0)"]
+    out += ["", "Elements" if dtype.build else "Elements (ports at rot=0)"]
     for k in dtype.elements.values():
         out.append(f"  {k.name}: {k.doc}")
         for o, doc in k.options.items():
             out.append(f"      {o}: {doc}")
+        if dtype.build:
+            continue
         sym = grid.make_symbol(k, {}, 0, DEFAULT.grid)
         ports = []
         for n, p in sym.ports.items():
@@ -185,7 +189,7 @@ def main(argv=None):
     sub.add_parser("types", help="list the diagram types")
     h = sub.add_parser("help", help="kinds, options, ports, checks and an example of a type")
     h.add_argument("type")
-    c = sub.add_parser("catalog", help="image of all symbols of a type with port names")
+    c = sub.add_parser("catalog", help="image of all symbols of a type with port names (or its example)")
     c.add_argument("type")
     for p in (r, c):
         p.add_argument("-o", "--out", help="SVG file, - for stdout (default: stdout)")

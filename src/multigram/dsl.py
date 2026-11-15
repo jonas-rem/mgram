@@ -9,6 +9,7 @@ NUM = r"-?\d+(?:\.\d+)?"
 POINT_RE = re.compile(rf"^({NUM}),({NUM})$")
 ID_RE = re.compile(r"^\w+$")
 REF_RE = re.compile(r"^(\w+)(?:\.(\w+))?$")
+ANON = "@"  # id prefix of a unit written without an id; `@12` is the unit in line 12
 
 
 class MultigramError(ValueError):
@@ -46,6 +47,7 @@ class Connection:
     opts: dict
     label: list
     line: int
+    group: str | None = None
 
     @property
     def name(self):
@@ -115,6 +117,19 @@ def ref(tok, n):
     return Ref(m.group(1), m.group(2))
 
 
+def unit_id(toks, n):
+    """(id, option tokens) of an element or group; without an id the kind stands alone or options follow."""
+    if len(toks) < 2 or "=" in toks[1]:
+        return f"{ANON}{n}", toks[1:]
+    if not ID_RE.match(toks[1]):
+        raise MultigramError(f"'{toks[1]}' is not an id (letters, digits and _) or an option key=value", n)
+    return toks[1], toks[2:]
+
+
+def anonymous(unit):
+    return unit.id.startswith(ANON)
+
+
 def parse(text):
     """Parse the shared syntax. Kinds and options are checked later by `validate`."""
     rows = [(n, r.strip()) for n, r in enumerate(text.splitlines(), 1)
@@ -151,16 +166,15 @@ def parse(text):
             raise MultigramError("statement without a kind", n)
         parent = stack[-1] if stack else None
         if opens:
-            if len(toks) < 2 or not ID_RE.match(toks[1]):
-                raise MultigramError(f"expected '{word} <id> [options] [: label] {{'", n)
-            at, opts = options(toks[2:], n)
+            gid, rest = unit_id(toks, n)
+            at, opts = options(rest, n)
             if at:
                 raise MultigramError("a group takes no 'at'; its frame encloses its members", n)
-            claim(toks[1], n)
-            model.groups[toks[1]] = Group(word, toks[1], opts, label, n, parent)
+            claim(gid, n)
+            model.groups[gid] = Group(word, gid, opts, label, n, parent)
             if parent:
-                model.groups[parent].members.append(toks[1])
-            stack.append(toks[1])
+                model.groups[parent].members.append(gid)
+            stack.append(gid)
         elif word == "size":
             if len(toks) != 2 or toks[1] not in SIZES:
                 raise MultigramError(f"expected 'size {'|'.join(SIZES)}'", n)
@@ -184,16 +198,15 @@ def parse(text):
             at, opts = options(rest, n)
             if at or "via" in opts:
                 raise MultigramError("unexpected 'at' or 'via' (write: a -> b via X,Y X,Y [options])", n)
-            model.connections.append(Connection(word, ref(toks[1], n), ref(toks[3], n), vias, opts, label, n))
+            model.connections.append(Connection(word, ref(toks[1], n), ref(toks[3], n), vias, opts, label, n,
+                                                parent))
         else:
-            if len(toks) < 2 or not ID_RE.match(toks[1]):
-                raise MultigramError(f"expected '{word} <id> [at X,Y] [options] [: label]' "
-                                    f"or '{word} <a> -> <b>'", n)
-            at, opts = options(toks[2:], n)
-            claim(toks[1], n)
-            model.elements[toks[1]] = Element(word, toks[1], at, opts, label, n, parent)
+            eid, rest = unit_id(toks, n)
+            at, opts = options(rest, n)
+            claim(eid, n)
+            model.elements[eid] = Element(word, eid, at, opts, label, n, parent)
             if parent:
-                model.groups[parent].members.append(toks[1])
+                model.groups[parent].members.append(eid)
     if stack:
         raise MultigramError(f"group '{stack[-1]}' is not closed with '}}'", model.groups[stack[-1]].line)
     return model
@@ -209,6 +222,9 @@ def validate(model, dtype, checks):
         k = dtype.elements.get(e.kind)
         if not k:
             raise MultigramError(f"unknown statement '{e.kind}' ({dtype.vocabulary()})", e.line)
+        if anonymous(e) and not k.anonymous:
+            raise MultigramError(f"expected '{e.kind} <id> [at X,Y] [options] [: label]' "
+                                f"or '{e.kind} <a> -> <b>'", e.line)
         unknown = set(e.opts) - set(k.all_options(dtype))
         if unknown:
             raise MultigramError(f"{e.kind} has no option {', '.join(sorted(unknown))} "
@@ -229,6 +245,8 @@ def validate(model, dtype, checks):
         if not k:
             raise MultigramError(f"unknown group kind '{g.kind}' (groups: {', '.join(dtype.groups) or 'none'})",
                                 g.line)
+        if anonymous(g) and not k.anonymous:
+            raise MultigramError(f"expected '{g.kind} <id> [options] [: label] {{'", g.line)
         unknown = set(g.opts) - set(k.all_options(dtype))
         if unknown:
             raise MultigramError(f"{g.kind} has no option {', '.join(sorted(unknown))} "

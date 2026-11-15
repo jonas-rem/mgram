@@ -238,7 +238,7 @@ def size(scene, theme, vertical=False):
     if w <= mw * TOLERANCE and h <= mh * TOLERANCE:
         return []
     fixes = []
-    if max(w / mw, h / mh) <= 1.15:
+    if max(w / mw, h / mh) <= 1.15 and w / mw >= h / mh:
         lines = {w.name for w in scene.lines}
         longest = sorted((l for l in scene.labels if l.owner in lines), key=lambda l: l.box[0] - l.box[2])[:3]
         fixes.append("shorten the longest labels (" + ", ".join(f"'{' '.join(l.lines)}'" for l in longest) + ")")

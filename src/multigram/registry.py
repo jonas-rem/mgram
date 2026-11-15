@@ -67,6 +67,7 @@ class ElementKind:
     label_inside: bool = False
     auto_ports: bool = False  # bare id or .n/.e/.s/.w: a point on the side facing the other end
     sink: bool = False  # the placer puts it after the elements it exchanges flows with
+    anonymous: bool = False  # the id may be left out
 
     def all_options(self, dtype):
         return {**DETAIL, **dtype.element_options, **dtype.hint_options, **self.options}
@@ -101,6 +102,7 @@ class GroupKind:
     doc: str
     style: str = "frame"
     options: dict = field(default_factory=dict)
+    anonymous: bool = False  # the id may be left out
 
     def all_options(self, dtype):
         return {**dtype.hint_options, **self.options}
@@ -126,6 +128,7 @@ class DiagramType:
     # around its anchor} in grid units
     placer: Callable | None = None
     build: Callable | None = None  # (model, dtype, theme) -> (scene, layout); replaces the grid pipeline
+    syntax: str = ""  # statement forms for `help`, in place of those of the grid pipeline
     example: str = ""
     flags: dict = field(default_factory=lambda: {"legend": "add a legend of the connection kinds"})
     palette: dict = field(default_factory=dict)
@@ -153,7 +156,7 @@ class DiagramType:
         return "; ".join(parts + ["text, size, allow"])
 
 
-BUILTIN = ("multigram.types.hydraulic:TYPE", "multigram.types.dfd:TYPE")
+BUILTIN = ("multigram.types.hydraulic:TYPE", "multigram.types.dfd:TYPE", "multigram.types.sequence:TYPE")
 _types: dict = {}
 _loaded = False
 

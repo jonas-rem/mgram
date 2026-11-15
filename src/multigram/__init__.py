@@ -64,6 +64,9 @@ def freeze(text):
     model = parse(text)
     dtype = get_type(model.type)
     validate(model, dtype, check.check_names(dtype))
+    if dtype.build:
+        raise MultigramError(f"{dtype.name} has no placer: the order of the statements is the layout, "
+                             "so freeze has nothing to write", 1)
     if all(e.at is not None for e in model.elements.values()):
         return text
     cells = grid.positions(model, dtype, DEFAULT_THEME.for_type(dtype)).cells
@@ -78,7 +81,10 @@ def freeze(text):
 
 
 def catalog(type_name, theme=None):
-    """All element kinds of a diagram type with their port names."""
+    """All element kinds of a diagram type with their port names. A type with its own build has no
+    symbols with ports; its catalog is its example, which uses each kind."""
     dtype = get_type(type_name)
+    if dtype.build:
+        return render(dtype.example, theme, f"{dtype.name} catalog")
     theme = (theme or DEFAULT_THEME).for_type(dtype)
     return Diagram(grid.catalog(dtype, theme), theme)

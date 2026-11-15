@@ -1,0 +1,18 @@
+sequence
+# Climate sensor: one measurement cycle on the sensor node
+participant rtc : RTC
+participant meas : Measure task
+participant sht : SHT40 | I2C
+store flash : Flash log
+note over=rtc : wakes the MCU | every 60 s
+send rtc -> meas : tick (IRQ)
+call meas -> sht : measure
+note right=sht : 8.3 ms | conversion
+reply sht -> meas : raw T, RH
+call meas -> meas : check CRC
+call meas -> meas : convert, offsets
+opt : change > 0.2 K {
+  call meas -> flash : append record
+  reply flash -> meas
+}
+note left=meas : sleep until | the next tick

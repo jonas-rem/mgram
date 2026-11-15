@@ -188,6 +188,14 @@ def arrow(a, b, cls, at_end=False):
     return sc.Polygon([(mx, my), (bx - uy * 5, by + ux * 5), (bx + uy * 5, by - ux * 5)], cls)
 
 
+def open_arrow(a, b, cls):
+    """Open arrow head at b: two strokes."""
+    d = math.dist(a, b) or 1
+    ux, uy = (b[0] - a[0]) / d, (b[1] - a[1]) / d
+    bx, by = b[0] - ux * 10, b[1] - uy * 10
+    return sc.Polyline([(bx - uy * 5, by + ux * 5), b, (bx + uy * 5, by - ux * 5)], cls)
+
+
 def draw_label(scene, l, theme):
     if l.on_line:
         scene.add(sc.Rect(*l.box, "halo"))
@@ -208,14 +216,14 @@ def draw_element(scene, p):
         scene.add(sc.Text(x, y + k, gl.text, gl.cls, "middle", p.line))
     link = p.el.opts.get("detail")
     if link:
-        scene.add(*detail_marker(p))
+        scene.add(*detail_marker(p.box, p.sym.round))
     scene.elements.append(sc.Shape(p.id, p.kind.name, p.box, p.line, p.sym.round, link))
 
 
-def detail_marker(p):
+def detail_marker(box, round=False):
     """Two stacked sheets inside the outline at the bottom, clear of lines: there is a detail diagram."""
-    x0, y0, x1, y1 = p.box
-    x, y = ((x0 + x1) / 2, y1 - 9) if p.sym.round else (x1 - 10, y1 - 7)
+    x0, y0, x1, y1 = box
+    x, y = ((x0 + x1) / 2, y1 - 9) if round else (x1 - 10, y1 - 7)
     return [sc.Rect(x - 3, y - 7, x + 7, y + 1, "sym", 1), sc.Rect(x - 6, y - 4, x + 4, y + 4, "sym", 1)]
 
 

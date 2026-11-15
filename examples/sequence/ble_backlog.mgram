@@ -1,0 +1,24 @@
+sequence
+# Climate sensor: the gateway reads the backlog over BLE, with retry
+participant gw : Gateway | BLE central
+participant ble : BLE stack | sensor node
+participant app : Sensor app
+store flash : Flash log
+send ble -> gw : advertising
+call gw -> ble : connect
+reply ble -> gw : connected
+call gw -> ble : enable indications
+reply ble -> gw : write response
+loop : backlog not empty {
+  call app -> flash : read oldest record
+  reply flash -> app : record
+  call app -> ble : indicate record
+  send ble -> gw : indication
+  alt : confirmed {
+    send gw -> ble : confirmation
+    reply ble -> app : sent
+    send app -> flash : mark sent
+  else : no confirmation in 2 s
+    reply ble -> app : timeout
+  }
+}
