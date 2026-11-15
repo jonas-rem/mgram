@@ -1,19 +1,19 @@
 hydraulic legend
-# Soll: FBH direkt an der WP, Kombispeicher im ganzen Volumen für TWW, ein Umschaltventil
-# Anordnung wie Bestand (vorher.hyd); der FBH-Vorlauf läuft unter dem Speicher durch
-heatpump wp at 3,9 h=10 : WP1 | Luft/Wasser-Wärmepumpe
-valve3 usv1 at 8.5,5 label=se : USV1 | A: TWW, B: FBH
-hygiene ks at 17,9 h=10 zirk label=w : KS1 | 600 l, nur TWW
-sensor t2 at 18.5,6.5 side=e label=se : T2 | Speicher
-ufh fbh at 31,12 h=4 label=s : FBH | 12 HK, direkt
-conn kw at 20.5,13 rot=180 label=s : KW
-conn ww at 14.5,3 label=s : WW
-pump p2 at 12,2.3 label=s : P2 | Zirk.-Pumpe
-conn zr at 9.5,2.3 label=w : ZIRK
+# Planned: underfloor heating directly at the heat pump, the whole combination tank for DHW, one valve
+# Layout as built (vorher.mgram); the underfloor heating flow runs below the tank
+heatpump wp at 3,9 h=10 : HP1 | Air-to-water heat pump
+valve3 usv1 at 8.5,5 label=se : DV1 | A: DHW, B: UFH
+hygiene ks at 17,9 h=10 zirk label=w : CT1 | 600 l, DHW only
+sensor t2 at 18.5,6.5 side=e label=se : T2 | Tank
+ufh fbh at 31,12 h=4 label=s : UFH | 12 circuits, direct
+conn kw at 20.5,13 rot=180 label=s : CW
+conn ww at 14.5,3 label=s : HW
+pump p2 at 12,2.3 label=s : P2 | Circ. pump
+conn zr at 9.5,2.3 label=w : CIRC
 tee j1 at 14,16.5
-separator sa at 10,13 mirror label=n : SA
+separator sa at 10,13 mirror label=n : SEP
 tee j2 at 6.5,13
-expansion mag at 6.5,12 label=n : MAG
+expansion mag at 6.5,12 label=n : EV
 
 vl wp.vl -> usv1.ab flow
 vl usv1.a -> ks.vl flow

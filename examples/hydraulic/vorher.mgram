@@ -1,23 +1,24 @@
 hydraulic legend
 size large
-# Bestand: Kombispeicher als Trennpuffer, USV1 im WP-Vorlauf, USV2 im WP-Rücklauf, FBH mit externer Pumpe
-heatpump wp at 3,9 h=10 : WP1 | Luft/Wasser-Wärmepumpe
-valve3 usv1 at 8.5,5 label=se : USV1 | A: TWW, B: Heizung
-valve3 usv2 at 13,13 rot=180 mirror merge label=sw : USV2 | A: Heizung, B: TWW
-combi ks at 17,9 zirk label=w : KS1 | Kombispeicher 600 l
-sensor t2 at 18.5,6.5 side=e label=se : T2 | TWW-Zone
+# As built: combination tank as separating buffer, DV1 in the heat pump flow, DV2 in its return,
+# underfloor heating with its own pump
+heatpump wp at 3,9 h=10 : HP1 | Air-to-water heat pump
+valve3 usv1 at 8.5,5 label=se : DV1 | A: DHW, B: heating
+valve3 usv2 at 13,13 rot=180 mirror merge label=sw : DV2 | A: heating, B: DHW
+combi ks at 17,9 zirk label=w : CT1 | Combination tank 600 l
+sensor t2 at 18.5,6.5 side=e label=se : T2 | DHW zone
 sensor t3 at 18.5,12 side=e stem=0.5
-text at 19,14.6 : T3 | Heizzone
-pump p1 at 23.5,11 label=nw : P1 | HK-Pumpe
-sensor t1 at 27,11 : T1 | Vorlauf FBH
-ufh fbh at 31,12 h=4 : FBH | Fußbodenheizung, 12 HK
-conn kw at 17,15.5 rot=270 : KW
-conn ww at 14.5,3 label=s : WW
-pump p2 at 12,2.3 label=s : P2 | Zirk.-Pumpe
-conn zr at 9.5,2.3 label=w : ZIRK
-separator sa at 10,13 mirror label=n : SA
+text at 19,14.6 : T3 | Heating zone
+pump p1 at 23.5,11 label=nw : P1 | Heating pump
+sensor t1 at 27,11 : T1 | UFH flow
+ufh fbh at 31,12 h=4 : UFH | Underfloor heating, 12 circuits
+conn kw at 17,15.5 rot=270 : CW
+conn ww at 14.5,3 label=s : HW
+pump p2 at 12,2.3 label=s : P2 | Circ. pump
+conn zr at 9.5,2.3 label=w : CIRC
+separator sa at 10,13 mirror label=n : SEP
 tee j2 at 6.5,13
-expansion mag at 6.5,12 label=n : MAG
+expansion mag at 6.5,12 label=n : EV
 
 vl wp.vl -> usv1.ab flow
 vl usv1.a -> ks.ww_vl
@@ -37,7 +38,7 @@ zirk zr.p -> p2.in
 zirk p2.out -> ks.zirk via 18,2.3
 el usv1.el -> wp via 8.5,3 4.5,3
 el t2 -> wp via 21,6.5 21,1 4,1
-el t3 -> wp via 22.5,12 22.5,18 2.5,18
+el t3 -> wp via 23.5,12 23.5,18 2.5,18
 el p1.el -> wp via 23.5,0.5 3.5,0.5
 el t1 -> wp via 27,0 3,0
 el usv2.el -> wp via 13,16.5 3.5,16.5

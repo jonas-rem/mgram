@@ -34,7 +34,7 @@ def heatpump(o, g):
                    Polyline([(xc, yp), (hw, yp)]), Polyline(cond)] + pump_prims(hw - 16, -yp, 8),
                   {"vl": Port(hw, -yp, *E, "vl", "out", True), "rl": Port(hw, yp, *E, "rl", "in", True),
                    "src_in": Port(-hw, -yp, *W, role="in"), "src_out": Port(-hw, yp, *W, role="out")},
-                  (-hw, -hh, hw, hh), [Text(xc + 10 + (hw - 16 - 8 - xc - 10) / 2, 0, "WP", "t big")])
+                  (-hw, -hh, hw, hh), [Text(xc + 10 + (hw - 16 - 8 - xc - 10) / 2, 0, "HP", "t big")])
 
 
 def pump(o, g):
@@ -154,44 +154,44 @@ def tee(o, g):
 
 
 WH = {"w": "width in grid units", "h": "height in grid units"}
-ZIRK = {"zirk": "add port zirk (top, east of ww) for a Zirkulationslanze"}
+ZIRK = {"zirk": "add port zirk (top, east of ww) for a circulation lance"}
 
 ELEMENTS = [
-    ElementKind("heatpump", heatpump, "Wärmepumpe with built-in controller and charging pump; el lines "
-                "end on its edge (bare id).", "Wärmepumpe mit Regler", WH, edge_ends=("el",)),
-    ElementKind("pump", pump, "Umwälzpumpe; the triangle points in flow direction.", "Umwälzpumpe"),
-    ElementKind("valve3", valve3, "3-Wege-Umschaltventil with motor.", "3-Wege-Umschaltventil",
+    ElementKind("heatpump", heatpump, "Heat pump with built-in controller and charging pump; el lines "
+                "end on its edge (bare id).", "Heat pump with controller", WH, edge_ends=("el",)),
+    ElementKind("pump", pump, "Circulation pump; the triangle points in flow direction.", "Circulation pump"),
+    ElementKind("valve3", valve3, "3-way diverter valve with motor.", "3-way diverter valve",
                 {"closed": "a or b: this way is closed without power (filled)",
                  "merge": "flow a/b -> ab (valve in a return)"}),
-    ElementKind("sensor", sensor, "Temperaturfühler; `at` is the contact point on a pipe or tank wall. "
-                "The bare id names port el.", "Temperaturfühler",
+    ElementKind("sensor", sensor, "Temperature sensor; `at` is the contact point on a pipe or tank wall. "
+                "The bare id names port el.", "Temperature sensor",
                 {"side": "n, e, s or w: side the sensor points to", "stem": "stem length in grid units "
                  "(default 1; 0 for an outdoor sensor)", "text": "letter in the circle (default T)"},
                 default_port="el", label_order=("e", "w", "ne", "nw", "se", "sw", "n", "s")),
-    ElementKind("buffer", buffer, "Pufferspeicher.", "Pufferspeicher", WH),
-    ElementKind("hygiene", hygiene, "Hygienespeicher: heating water in the tank, drinking water heated in "
-                "the coil from kw to ww.", "Hygienespeicher", {**WH, **ZIRK}),
-    ElementKind("combi", combi, "Kombispeicher: upper 2/3 hot-water zone, lower 1/3 heating zone, "
-                "separated only by stratification (dashed).", "Kombispeicher", {**WH, **ZIRK}),
-    ElementKind("ufh", ufh, "Fußbodenheizung.", "Fußbodenheizung", WH),
-    ElementKind("tee", tee, "Abzweig: joins three or more pipes of one kind; ports n e s w or the bare id.",
-                "Abzweig", hub=True),
-    ElementKind("conn", conn, "Anschlusspunkt (house connection, tap).", "Anschlusspunkt"),
-    ElementKind("expansion", expansion, "Membran-Ausdehnungsgefäß (MAG): gas above the membrane, water "
-                "below; port p 1 unit below `at`, any pipe kind.", "Ausdehnungsgefäß"),
-    ElementKind("separator", separator, "Schlamm- und Magnetitabscheider, inline in a pipe; `mirror` for "
-                "flow east -> west.", "Schlamm-/Magnetitabscheider"),
+    ElementKind("buffer", buffer, "Buffer tank.", "Buffer tank", WH),
+    ElementKind("hygiene", hygiene, "Hygiene tank: heating water in the tank, drinking water heated in "
+                "the coil from kw to ww.", "Hygiene tank", {**WH, **ZIRK}),
+    ElementKind("combi", combi, "Combination tank: upper 2/3 hot-water zone, lower 1/3 heating zone, "
+                "separated only by stratification (dashed).", "Combination tank", {**WH, **ZIRK}),
+    ElementKind("ufh", ufh, "Underfloor heating.", "Underfloor heating", WH),
+    ElementKind("tee", tee, "Tee: joins three or more pipes of one kind; ports n e s w or the bare id.",
+                "Tee", hub=True),
+    ElementKind("conn", conn, "Connection point (house connection, tap).", "Connection point"),
+    ElementKind("expansion", expansion, "Membrane expansion vessel: gas above the membrane, water below; "
+                "port p 1 unit below `at`, any pipe kind.", "Expansion vessel"),
+    ElementKind("separator", separator, "Dirt and magnetite separator, inline in a pipe; `mirror` for "
+                "flow east -> west.", "Dirt separator"),
 ]
 
 PIPE = "%s pipe, written in flow direction"
 CONNECTIONS = [
-    ConnectionKind("vl", PIPE % "Heizung Vorlauf", "Heizung Vorlauf"),
-    ConnectionKind("rl", PIPE % "Heizung Rücklauf", "Heizung Rücklauf"),
-    ConnectionKind("kw", PIPE % "Trinkwasser kalt", "Trinkwasser kalt (PWC)"),
-    ConnectionKind("ww", PIPE % "Trinkwasser warm", "Trinkwasser warm (PWH)"),
-    ConnectionKind("zirk", PIPE % "Zirkulation", "Zirkulation (PWH-C)"),
+    ConnectionKind("vl", PIPE % "heating flow", "Heating flow"),
+    ConnectionKind("rl", PIPE % "heating return", "Heating return"),
+    ConnectionKind("kw", PIPE % "cold drinking water", "Cold drinking water (PWC)"),
+    ConnectionKind("ww", PIPE % "hot drinking water", "Hot drinking water (PWH)"),
+    ConnectionKind("zirk", PIPE % "circulation", "Circulation (PWH-C)"),
     ConnectionKind("el", "electrical or signal line; connects el ports and heat pump edges",
-                   "Elektrische Leitung", families=frozenset({"el"}), layer=0),
+                   "Electrical line", families=frozenset({"el"}), layer=0),
 ]
 
 PALETTE = dict(vl="#C62828", rl="#1565C0", kw="#2E7D32", ww="#EF6C00", zirk="#7B1FA2", el="#3B3B3B")
@@ -312,18 +312,18 @@ CHECKS = [
 
 EXAMPLE = """\
 hydraulic legend
-heatpump wp at 3,8 h=6 : WP1 | Luft/Wasser-Wärmepumpe
-sensor t1 at 8,6 : T1 | Vorlauf
-valve3 usv at 13,6 closed=b label=ne : USV | A: FBH, B: TWW
-ufh fbh at 22,8 h=6 : FBH | Fußbodenheizung
-hygiene sp at 17,16 : SP1 | Hygienespeicher
+heatpump wp at 3,8 h=6 : HP1 | Air-to-water heat pump
+sensor t1 at 8,6 : T1 | Flow
+valve3 usv at 13,6 closed=b label=ne : DV | A: UFH, B: DHW
+ufh fbh at 22,8 h=6 : UFH | Underfloor heating
+hygiene sp at 17,16 : ST1 | Hygiene tank
 tee j1 at 10,10
-conn kw at 22,18 rot=180 : KW
-conn ww at 17,11.5 rot=90 : WW
-vl wp.vl -> usv.ab flow : VL
+conn kw at 22,18 rot=180 : CW
+conn ww at 17,11.5 rot=90 : HW
+vl wp.vl -> usv.ab flow : Flow
 vl usv.a -> fbh.vl flow
 vl usv.b -> sp.vl
-rl fbh.rl -> j1 flow : RL
+rl fbh.rl -> j1 flow : Return
 rl sp.rl -> j1
 rl j1 -> wp.rl
 kw kw.p -> sp.kw
@@ -333,13 +333,13 @@ el usv.el -> wp via 13,3 3,3
 """
 
 DOC = """\
-Hydraulic plans (Hydraulikschema) of heat pump systems. Elements sit on the
-grid with `at X,Y`; pipes run orthogonally from port to port. Write pipes in
-flow direction; `flow` draws an arrow on the longest segment. Junctions need
-a tee. Where two pipes cross, the later one cuts a gap into the earlier one."""
+Hydraulic plans of heat pump systems. Elements sit on the grid with
+`at X,Y`; pipes run orthogonally from port to port. Write pipes in flow
+direction; `flow` draws an arrow on the longest segment. Junctions need a
+tee. Where two pipes cross, the later one cuts a gap into the earlier one."""
 
 TYPE = DiagramType(
     "hydraulic", DOC, ELEMENTS, CONNECTIONS,
-    groups=[GroupKind("area", "a room or site (Heizraum, Außen): a dashed frame around its members")],
+    groups=[GroupKind("area", "a room or site (boiler room, outdoors): a dashed frame around its members")],
     checks=CHECKS, example=EXAMPLE, flags={"legend": "add a legend of the pipe kinds"},
     palette=PALETTE, palettes={"dark": DARK}, styles=STYLES, families={"": "hydraulic", "el": "electrical"})

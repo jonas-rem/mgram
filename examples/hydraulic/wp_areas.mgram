@@ -1,22 +1,23 @@
 hydraulic legend
-# Monoblock-WP außen; Umschaltventil und Hygienespeicher im Heizraum, FBH im Wohnbereich
-area aussen : Außen {
-  heatpump wp at 3,7 h=6 : WP1 | Luft/Wasser-WP
+# Monoblock heat pump outdoors; diverter valve and hygiene tank in the boiler room, underfloor heating
+# in the living area
+area aussen : Outdoors {
+  heatpump wp at 3,7 h=6 : HP1 | Air-to-water heat pump
 }
-area heizraum : Heizraum {
-  valve3 usv at 11,5 label=ne : USV | A: FBH, B: TWW
-  hygiene sp at 15,15 : SP1 | Hygienespeicher
+area heizraum : Boiler room {
+  valve3 usv at 11,5 label=ne : DV | A: UFH, B: DHW
+  hygiene sp at 15,15 : ST1 | Hygiene tank
   tee j1 at 8.5,9
-  conn kw at 19,17 rot=180 : KW
-  conn ww at 15,11 rot=90 : WW
+  conn kw at 19,17 rot=180 : CW
+  conn ww at 15,11 rot=90 : HW
 }
-area wohnen : Wohnbereich {
-  ufh fbh at 25,7 h=6 : FBH | Fußbodenheizung
+area wohnen : Living area {
+  ufh fbh at 25,7 h=6 : UFH | Underfloor heating
 }
-vl wp.vl -> usv.ab flow : VL
+vl wp.vl -> usv.ab flow : Flow
 vl usv.a -> fbh.vl flow
 vl usv.b -> sp.vl
-rl fbh.rl -> j1 flow : RL
+rl fbh.rl -> j1 flow : Return
 rl sp.rl -> j1
 rl j1 -> wp.rl
 kw kw.p -> sp.kw

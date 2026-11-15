@@ -126,7 +126,7 @@ def test_allow_suppresses_one_check():
 
 
 def test_area_group_frame():
-    d = multigram.render("hydraulic\narea hr : Heizraum {\n pump p at 2,2\n pump q at 6,2\n}\nvl p.out -> q.in\n"
+    d = multigram.render("hydraulic\narea hr : Boiler room {\n pump p at 2,2\n pump q at 6,2\n}\nvl p.out -> q.in\n"
                          "allow port : test")
     (fr,) = d.scene.frames
     assert fr.id == "hr" and fr.members == ["p", "q"]

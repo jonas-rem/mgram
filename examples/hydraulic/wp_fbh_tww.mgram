@@ -1,21 +1,21 @@
 hydraulic legend
-# Luft/Wasser-WP mit eingebauter Ladepumpe und Regler; das Umschaltventil versorgt
-# über A die Fußbodenheizung, über B den Hygienespeicher
-heatpump wp at 3,8 h=6 : WP1 | Luft/Wasser-Wärmepumpe | mit Regler und Ladepumpe
-sensor t1 at 8,6 : T1 | Vorlauf
-valve3 usv at 13,6 closed=b label=ne : USV | A: FBH, B: TWW
-ufh fbh at 22,8 h=6 : FBH | Fußbodenheizung
-hygiene sp at 17,16 : SP1 | Hygienespeicher
-sensor t3 at 18.5,15 side=e label=se : T3 | Speicher
-sensor t2 at 8,10 side=s : T2 | Rücklauf
-sensor ta at 2,1 stem=0 side=s text=TA label=w : TA | Außenfühler
+# Air-to-water heat pump with built-in charging pump and controller; the diverter valve supplies
+# the underfloor heating over A and the hygiene tank over B
+heatpump wp at 3,8 h=6 : HP1 | Air-to-water heat pump | with controller and charging pump
+sensor t1 at 8,6 : T1 | Flow
+valve3 usv at 13,6 closed=b label=ne : DV | A: UFH, B: DHW
+ufh fbh at 22,8 h=6 : UFH | Underfloor heating
+hygiene sp at 17,16 : ST1 | Hygiene tank
+sensor t3 at 18.5,15 side=e label=se : T3 | Tank
+sensor t2 at 8,10 side=s : T2 | Return
+sensor ta at 2,1 stem=0 side=s text=TO label=w : TO | Outdoor sensor
 tee j1 at 10,10
-conn kw at 22,18 rot=180 : KW
-conn ww at 17,11.5 rot=90 : WW
-vl wp.vl -> usv.ab flow : VL
+conn kw at 22,18 rot=180 : CW
+conn ww at 17,11.5 rot=90 : HW
+vl wp.vl -> usv.ab flow : Flow
 vl usv.a -> fbh.vl flow
 vl usv.b -> sp.vl
-rl fbh.rl -> j1 flow : RL
+rl fbh.rl -> j1 flow : Return
 rl sp.rl -> j1
 rl j1 -> wp.rl
 kw kw.p -> sp.kw

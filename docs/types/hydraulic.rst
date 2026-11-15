@@ -3,8 +3,8 @@ Hydraulic plans
 
 A hydraulic plan (German: Hydraulikschema) shows how the pipes of a heating
 system connect heat pump, storage tanks, valves, pumps and heating circuits,
-and which sensors and electric lines the controller uses. The symbols and
-labels follow German practice.
+and which sensors and electric lines the controller uses. The symbols
+follow German practice; the examples have English labels.
 
 When to use it
 --------------

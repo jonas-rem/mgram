@@ -1,16 +1,16 @@
 hydraulic legend
-# Kombispeicher: USV lädt die TWW-Zone (A, obere 2/3, Rücklauf ww_rl an der Schichtgrenze)
-# oder die Heizzone (B, unteres 1/3, Rücklauf rl unten)
-heatpump wp at 3,9 h=10 : WP1 | Luft/Wasser-Wärmepumpe
-valve3 usv at 9,5 closed=b label=n : USV | A: TWW, B: Heizung
-combi ks at 15,9 : KS1 | Kombispeicher
-pump p2 at 23,11 label=n : P2 | HK-Pumpe
-ufh fbh at 28,12 h=4 : FBH | Fußbodenheizung
-sensor t4 at 16.5,6.5 side=e : T4 | TWW-Zone
-sensor t5 at 16.5,12 side=e : T5 | Heizzone
+# Combination tank: the valve loads the DHW zone (A, upper 2/3, return ww_rl at the layer boundary)
+# or the heating zone (B, lower 1/3, return rl at the bottom)
+heatpump wp at 3,9 h=10 : HP1 | Air-to-water heat pump
+valve3 usv at 9,5 closed=b label=n : DV | A: DHW, B: heating
+combi ks at 15,9 : CT1 | Combination tank
+pump p2 at 24,11 label=n : P2 | Heating pump
+ufh fbh at 29,12 h=4 : UFH | Underfloor heating
+sensor t4 at 16.5,6.5 side=e : T4 | DHW zone
+sensor t5 at 16.5,12 side=e : T5 | Heating zone
 tee j1 at 11,13
-conn kw at 15,15.5 rot=270 : KW
-conn ww at 15,2.5 rot=90 : WW
+conn kw at 15,15.5 rot=270 : CW
+conn ww at 15,2.5 rot=90 : HW
 vl wp.vl -> usv.ab flow
 vl usv.a -> ks.ww_vl
 vl usv.b -> ks.hz_vl
