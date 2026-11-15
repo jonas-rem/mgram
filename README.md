@@ -91,12 +91,19 @@ with `.. multigram:: path/to/file.mgram` and the symbols of a type with
 
 ## Development
 
-`uv run pytest --update-golden` rewrites the golden SVG files in
-`tests/golden/`. Review the diff before you commit it.
+`make` lists the targets:
 
-The showcase in `docs/` shows each diagram type and helps select one. Build
-it with `uv run sphinx-build -W -b html docs docs/_build/html`; the tests
-build it too.
+| Command | Effect |
+|---|---|
+| `make test` | run the tests; they also build the showcase |
+| `make golden` | rewrite the golden SVG files in `tests/golden/` |
+| `make docs` | build the showcase to `docs/_build/html` |
+| `make serve` | build the showcase and serve it on `http://localhost:8000` |
+| `make examples` | render each example to `_build/examples/` as PNG |
+| `make clean` | remove the build output |
+
+Review the diff of the golden files before you commit it. The showcase in
+`docs/` shows each diagram type and helps select one.
 
 ## License
 
