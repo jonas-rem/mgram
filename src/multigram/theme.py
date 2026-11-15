@@ -3,6 +3,7 @@
 The default theme is the only built-in. A theme file in TOML overrides parts of it:
 
   font_size = 13            # also small_size, big_size, line_height
+  corner_radius = 8         # px of the rounded corners of lines; 0: sharp; default: per diagram type
   [palette]                 # colour keys of the core and of the diagram types
   boundary = "#FF8A80"
   [fonts]                   # html: inline SVG in HTML; file: SVG, PNG and PDF files
@@ -46,6 +47,7 @@ STYLES = {
     "head-filled": "fill:{fg};stroke:{fg};stroke-width:1.3;stroke-linejoin:miter",
 }
 
+ROUND = 8  # corner radius of the lines in the types that round them
 SIZES = {"small": (360, 300), "medium": (720, 540), "large": (1100, 720), "tall": (720, 1000)}
 CONSTANTS = ("font_size", "small_size", "big_size", "line_height")
 
@@ -71,12 +73,14 @@ class Theme:
     crossing_limit: int = 20
     pad: float = 14
     sizes: dict = field(default_factory=lambda: dict(SIZES))
+    corner_radius: float | None = None  # None: the default of the diagram type
 
     def for_type(self, dtype):
         """Add the defaults of a diagram type; the theme's own entries win."""
         palette = {**dtype.palette, **self.palette}
         return replace(self, palette=palette, styles={**self.styles, **{
-            k: v for k, v in dtype.styles.items() if k not in self.styles}})
+            k: v for k, v in dtype.styles.items() if k not in self.styles}},
+            corner_radius=dtype.corner_radius if self.corner_radius is None else self.corner_radius)
 
     def values(self, html=False):
         return dict(self.palette, sans=self.fonts["html" if html else "file"], font_size=num(self.font_size),
@@ -125,7 +129,7 @@ def parse(data):
             raise ValueError(f"unknown {where} {', '.join(bad)} (valid: {', '.join(valid)})")
 
     tables = ("palette", "fonts", "styles")
-    check("key", data, tables + CONSTANTS)
+    check("key", data, tables + CONSTANTS + ("corner_radius",))
     for t, valid in (("palette", known("palette")), ("fonts", FONTS), ("styles", known("styles"))):
         if not isinstance(data.get(t, {}), dict):
             raise ValueError(f"{t} must be a table")
@@ -135,10 +139,13 @@ def parse(data):
     for k in CONSTANTS:
         if k in data and (not isinstance(data[k], (int, float)) or data[k] <= 0):
             raise ValueError(f"{k} must be a positive number")
+    r = data.get("corner_radius", 0)
+    if not isinstance(r, (int, float)) or r < 0:
+        raise ValueError("corner_radius must be a number of 0 or more")
     d = DEFAULT
     theme = replace(d, palette={**d.palette, **data.get("palette", {})},
                     fonts={**d.fonts, **data.get("fonts", {})}, styles={**d.styles, **data.get("styles", {})},
-                    **{k: data[k] for k in CONSTANTS if k in data})
+                    **{k: data[k] for k in CONSTANTS + ("corner_radius",) if k in data})
     fields = set(theme.values()) | set(known("palette"))
     for k, v in data.get("styles", {}).items():
         names = {f for _, f, _, _ in string.Formatter().parse(v) if f is not None}

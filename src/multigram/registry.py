@@ -159,6 +159,7 @@ class DiagramType:
     element_options: dict = field(default_factory=lambda: dict(GRID_ELEMENT_OPTIONS))
     connection_options: dict = field(default_factory=lambda: dict(GRID_CONNECTION_OPTIONS))
     down: bool = False  # the placer lays the flow out from top to bottom by default
+    corner_radius: float = 0  # px of the rounded line corners, unless the theme sets one
 
     def __post_init__(self):
         for a in ("elements", "connections", "groups"):

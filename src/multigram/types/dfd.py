@@ -4,7 +4,7 @@ from __future__ import annotations
 from ..place import layered
 from ..registry import Check, ConnectionKind, DiagramType, ElementKind, GroupKind, Symbol, half_size
 from ..scene import Path, Polyline, Rect
-from ..theme import line_styles
+from ..theme import ROUND, line_styles
 
 
 def external(o, g):
@@ -136,4 +136,4 @@ elements sets their order: write the main direction first, `a -> b` before
 
 TYPE = DiagramType(
     "dfd", DOC, ELEMENTS, CONNECTIONS, GROUPS, CHECKS, placer=layered, example=EXAMPLE,
-    flags={}, palette=PALETTE, styles=STYLES, element_options={}, connection_options={})
+    flags={}, palette=PALETTE, styles=STYLES, element_options={}, connection_options={}, corner_radius=ROUND)

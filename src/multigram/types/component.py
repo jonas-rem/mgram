@@ -6,6 +6,7 @@ from ..labels import Block
 from ..place import layered
 from ..registry import BALL, GRID_ELEMENT_OPTIONS, Check, ConnectionKind, DiagramType, ElementKind, GroupKind, Symbol
 from ..scene import Circle, Rect
+from ..theme import ROUND
 from . import uml
 
 
@@ -121,4 +122,5 @@ STYLES = {**uml.STYLES, **uml.dashed("uses"), **uml.solid("link", "provides", "r
           "layer": "fill:none;stroke:{muted};stroke-width:1;stroke-dasharray:6 4"}
 
 TYPE = DiagramType("component", DOC, ELEMENTS, CONNECTIONS, GROUPS, CHECKS, placer=layered, example=EXAMPLE,
-                   flags={}, styles=STYLES, element_options={}, connection_options={}, down=True)
+                   flags={}, styles=STYLES, element_options={}, connection_options={}, down=True,
+                   corner_radius=ROUND)

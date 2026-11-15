@@ -169,3 +169,42 @@ def head_boxes(pts, heads):
     if len(pts) < 2:
         return []
     return [end_box(p, q, n) for p, q, n in ((pts[1], pts[0], heads[0]), (pts[-2], pts[-1], heads[1])) if n]
+
+
+def rounded(pts, r, ends=(0, 0), gaps=()):
+    """SVG path data of pts with each corner drawn as an arc of radius up to r, or None for r = 0 or
+    no corner. An arc takes at most half of an inner segment; the end segments keep `ends` px straight,
+    and no arc reaches into a gap box (an on-line label)."""
+    p = [q for i, q in enumerate(pts) if i == 0 or math.dist(q, pts[i - 1]) > 0.01]
+    p = [q for i, q in enumerate(p) if i in (0, len(p) - 1) or not collinear(p[i - 1], q, p[i + 1])]
+    if not r or len(p) < 3:
+        return None
+    last, room = len(p) - 2, []
+    for i, (a, b) in enumerate(zip(p, p[1:])):
+        n = math.dist(a, b)
+        at_a, at_b = (n - ends[1] if i == last else n / 2), (n - ends[0] if i == 0 else n / 2)
+        u = (b[0] - a[0]) / n, (b[1] - a[1]) / n
+        for g in gaps:
+            if seg_hits(a, b, g):
+                ts = [(x - a[0]) * u[0] + (y - a[1]) * u[1] for x in g[::2] for y in g[1::2]]
+                at_a, at_b = min(at_a, min(ts)), min(at_b, n - max(ts))
+        room.append((at_a, at_b, u))
+    d, at = [], None
+
+    def to(q, cmd="L"):
+        nonlocal at
+        xy = f"{num(q[0])},{num(q[1])}"
+        if xy != at:
+            d.append(cmd + xy)
+        at = xy
+
+    to(p[0], "M")
+    for q, (_, before, u), (after, _, v) in zip(p[1:], room, room[1:]):
+        k = max(0, min(r, before, after))
+        if k < 0.1:
+            to(q)
+            continue
+        to((q[0] - u[0] * k, q[1] - u[1] * k))
+        to((q[0] + v[0] * k, q[1] + v[1] * k), f"A{num(k)},{num(k)} 0 0 {int(u[0] * v[1] > u[1] * v[0])} ")
+    to(p[-1])
+    return "".join(d)

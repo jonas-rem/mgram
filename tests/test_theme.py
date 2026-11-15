@@ -2,10 +2,12 @@ import re
 import pytest
 
 import multigram
+from multigram import scene as sc
 from multigram import theme as th
+from multigram.geometry import rounded
 from multigram.cli import main
 from multigram.svg import classes
-from test_golden import EXAMPLES
+from test_golden import EXAMPLES, ROOT
 
 NIGHT = '[palette]\nfg = "#EEEEEE"\nbg = "#101010"\n'
 DFD = "dfd\nboundary b : B {\n  external a : A\n}\nprocess p : P\nflow a -> p : data\nflow p -> a : reply\n"
@@ -39,6 +41,7 @@ def test_load_file(tmp_path):
     ('[palette]\nfgg = "#000"\n', "unknown palette key fgg (valid: fg, muted"),
     ('[styles]\nframe = "stroke:{nope}"\n', "unknown placeholder in style frame: nope"),
     ("font_size = -1\n", "font_size must be a positive number"),
+    ("corner_radius = -1\n", "corner_radius must be a number of 0 or more"),
 ])
 def test_file_errors(tmp_path, text, msg):
     with pytest.raises(multigram.MultigramError, match=re.escape(msg)):
@@ -90,3 +93,35 @@ def test_sphinx_theme(tmp_path):
 def test_text_inside_an_outline_has_no_halo():
     svg = multigram.render("component\ncomponent a : Alpha\ncomponent b : Beta\nuses a -> b : gamma\n").svg
     assert svg.count(">Alpha</text>") == 1 and svg.count(">gamma</text>") == 2
+
+
+def test_rounded_corners():
+    assert rounded([(0, 0), (0, 40), (40, 40)], 0) is None and rounded([(0, 0), (0, 40)], 8) is None
+    assert rounded([(0, 0), (0, 40), (40, 40)], 8) == "M0,0L0,32A8,8 0 0 0 8,40L40,40"
+    assert rounded([(0, 0), (0, 20), (10, 20), (10, 40)], 8) == "M0,0L0,15A5,5 0 0 0 5,20A5,5 0 0 1 10,25L10,40"
+    assert rounded([(0, 0), (0, 40), (14, 40)], 8, ends=(0, 10)) == "M0,0L0,36A4,4 0 0 0 4,40L14,40"
+    assert rounded([(0, 0), (0, 40), (40, 40)], 8, gaps=[(-5, 25, 5, 35)]) == "M0,0L0,35A5,5 0 0 0 5,40L40,40"
+
+
+STATE = ROOT / "examples/state/ota_update.mgram"
+
+
+def line_paths(d):
+    return [p for p in d.scene.items if isinstance(p, sc.Path) and p.cls.startswith("line-")]
+
+
+def test_corner_radius_per_type_and_theme(tmp_path):
+    text = STATE.read_text(encoding="utf-8")
+    rounded_, sharp = multigram.render(text), multigram.render(text, theme=toml(tmp_path, "corner_radius = 0\n"))
+    assert rounded_.theme.corner_radius == th.ROUND and "A8,8 0 0" in rounded_.svg
+    assert not line_paths(sharp) and "A8,8" not in sharp.svg
+    assert "A3,3 0 0" in multigram.render(text, theme=toml(tmp_path, "corner_radius = 3\n")).svg
+    assert [(w.id, w.pts) for w in rounded_.scene.lines] == [(w.id, w.pts) for w in sharp.scene.lines]
+    assert rounded_.findings == sharp.findings
+
+
+@pytest.mark.parametrize("path", [p for p in EXAMPLES if p.parent.name in ("hydraulic", "sequence")],
+                         ids=lambda p: p.stem)
+def test_sharp_types(path):
+    d = multigram.render(path.read_text(encoding="utf-8"), base=path.parent)
+    assert d.theme.corner_radius == 0 and not line_paths(d)

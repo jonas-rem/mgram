@@ -98,12 +98,17 @@ Themes
 ------
 
 The default theme draws dark lines on white. A theme file in TOML changes
-colours, fonts, font sizes and the CSS of style classes; each key it does
-not set keeps the value of the default theme. The theme is presentation, so
+colours, fonts, font sizes, the corner radius of lines and the CSS of style
+classes; each key it does not set keeps the value of the default theme. The theme is presentation, so
 the diagram source does not name it.
 
 .. literalinclude:: theme.toml
    :language: toml
+
+``corner_radius`` rounds each corner of a line, in px; at a short jog the
+radius shrinks to half the shorter segment, and the segment into a head
+stays straight. Without it, ``state``, ``class``, ``component`` and ``dfd``
+use 8 px, ``hydraulic`` and ``sequence`` draw sharp corners (0).
 
 An unknown key is an error that lists the valid keys. The SVG embeds the CSS
 of the style classes that the diagram uses.

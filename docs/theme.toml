@@ -1,4 +1,5 @@
 font_size = 13            # also small_size, big_size, line_height
+corner_radius = 6         # px of the line corners; 0: sharp
 
 [palette]                 # colours of the core and of the diagram types
 fg = "#1A3A5C"

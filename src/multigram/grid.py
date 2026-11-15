@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 
 from . import scene as sc
 from .dsl import MultigramError
-from .geometry import lbox, num, rect_ov, trim, union
+from .geometry import lbox, num, rect_ov, rounded, trim, union
 from .labels import (SIDES as LABEL_SIDES, Label, block_size, label_size, place_element_labels, place_end_labels,
                      place_line_labels)
 from .place import MARKS, Placement, chain, downward, parent, rows, shared_lines
@@ -425,8 +425,12 @@ def emit(layout, title, show_legend, marks=()):
     scene = sc.Scene(title, model.size, model.size_line)
     for r in sorted(layout.connections, key=lambda r: r.ck.layer):
         ck = r.ck
-        line = trim(r.pts, HEADS[r.tail][1] if r.tail else 0, HEADS[r.head][1] if r.head else 0)
-        scene.add(sc.Polyline(r.pts, "gap", r.line), sc.Polyline(line, ck.style, r.line))
+        cut = [HEADS[s][1] if s else 0 for s in (r.tail, r.head)]
+        line = trim(r.pts, *cut)
+        gaps = [l.box for l in layout.labels if l.on_line and l.owner == r.name]
+        for pts, cls, ends in ((r.pts, "gap", r.heads), (line, ck.style, [h - c for h, c in zip(r.heads, cut)])):
+            d = rounded(pts, theme.corner_radius, ends, gaps)
+            scene.add(sc.Path(d, cls, r.line) if d else sc.Polyline(pts, cls, r.line))
         if "flow" in r.conn.opts:
             a, b = max(zip(r.pts, r.pts[1:]), key=lambda s: math.dist(*s))
             scene.add(arrow(a, b, ck.arrow_style))

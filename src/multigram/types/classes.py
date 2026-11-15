@@ -5,6 +5,7 @@ from __future__ import annotations
 from ..labels import Block
 from ..place import layered
 from ..registry import END_LABELS, Check, ConnectionKind, DiagramType, ElementKind, GroupKind
+from ..theme import ROUND
 from . import uml
 
 STEREOTYPES = {"interface": "interface", "enum": "enumeration", "struct": "struct"}
@@ -155,4 +156,4 @@ TYPE = DiagramType(
                                                     "package")], CHECKS, placer=layered, example=EXAMPLE, flags={},
     styles={**uml.STYLES, **uml.dashed("realizes", "dependency"), **uml.solid("inherits", "association", "directed",
                                                                             "aggregation", "composition")},
-    element_options={}, connection_options={}, down=True)
+    element_options={}, connection_options={}, down=True, corner_radius=ROUND)

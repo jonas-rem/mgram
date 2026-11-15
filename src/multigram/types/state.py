@@ -8,6 +8,7 @@ from ..labels import Block
 from ..place import layered
 from ..registry import Check, ConnectionKind, DiagramType, ElementKind, GroupKind, Symbol
 from ..scene import Circle, Polygon
+from ..theme import ROUND
 from . import uml
 
 
@@ -210,4 +211,5 @@ transition of each cycle."""
 STYLES = {**uml.STYLES, **uml.solid("transition"), "composite": "fill:none;stroke:{fg};stroke-width:1.5"}
 
 TYPE = DiagramType("state", DOC, ELEMENTS, CONNECTIONS, GROUPS, CHECKS, placer=layered, example=EXAMPLE, flags={},
-                   styles=STYLES, element_options={}, connection_options={}, down=True)
+                   styles=STYLES, element_options={}, connection_options={}, down=True,
+                   corner_radius=ROUND)
