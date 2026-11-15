@@ -5,9 +5,9 @@ from dataclasses import dataclass, field
 
 from .. import scene as sc
 from ..dsl import Connection, Group, MultigramError
-from ..geometry import lbox
+from ..geometry import inset, lbox, rect_ov
 from ..grid import arrow, detail_marker, draw_label, open_arrow
-from ..labels import Label, label_size
+from ..labels import Label, label_size, slide
 from ..registry import Check, ConnectionKind, DiagramType, ElementKind, GroupKind
 from ..text import width
 from ..theme import line_styles
@@ -166,8 +166,9 @@ def walk(lay):
 
     def activate(r):
         a, b = r.cols
-        if r.kind == "call" and a == b:
-            lay.bars.append(Bar(a, len(stacks[a]), r.y + LOOP_H - 6, r.y + LOOP_H + 8, a, r.src.line))
+        if r.kind == "call" and a == b:  # on an idle lifeline, one bar holds both ends of the loop
+            y0 = r.y + LOOP_H - 6 if stacks[a] else r.y - 4
+            lay.bars.append(Bar(a, len(stacks[a]), y0, r.y + LOOP_H + 8, a, r.src.line))
         elif r.kind == "call":
             stacks[b].append(Bar(b, len(stacks[b]), r.y, None, a, r.src.line))
             lay.bars.append(stacks[b][-1])
@@ -183,11 +184,10 @@ def walk(lay):
                                         "use send for a message that answers nothing"))
 
     def close_section(f, last=False):
-        """A call inside a branch gets its reply in that branch; the next branch starts from the same calls,
-        and after the last one the open calls of the last branch stay open."""
+        """A call inside a branch gets its reply in that branch; the next branch starts from the same calls."""
         for s, before in zip(stacks, f.snap):
             for bar in [b for b in s if all(b is not o for o in before)]:
-                unanswered(bar, y)
+                unanswered(bar, y, f.group.kind)
                 s.remove(bar)
         if not last:
             stacks[:] = [list(s) for s in f.snap]
@@ -255,11 +255,15 @@ def walk(lay):
             else:
                 element(u, frag)
 
-    def unanswered(bar, end):
+    def unanswered(bar, end, branch=None):
         bar.y1 = max(bar.y1 or end, bar.y0 + 8)
         a, b = lay.id(bar.caller), lay.id(bar.lane)
-        lay.issues["no-reply"].append((bar.line, f"call {a} -> {b} (line {bar.line}) has no reply",
-                                       f"add 'reply {b} -> {a}', or use send if the caller does not wait"))
+        where = f" in its {branch} branch" if branch else ""
+        lay.issues["no-reply"].append((bar.line, f"call {a} -> {b} (line {bar.line}) has no reply{where}",
+                                       f"add 'reply {b} -> {a}'{where}" + (
+                                           f": each branch of {branch} runs on its own, so a reply after the "
+                                           "fragment answers no call" if branch else "")
+                                       + ", or use send if the caller does not wait"))
 
     block(None, None)
     lay.end = y
@@ -391,9 +395,7 @@ def message(scene, lay, r, labels):
     else:
         pts = [(xs[a] + (lay.edges(a, y)[1] if a < b else -lay.edges(a, y)[0]), y),
                (xs[b] + (-lay.edges(b, y)[0] if a < b else lay.edges(b, y)[1]), y)]
-        k = a if a < b else a - 1
-        mid = (xs[k] + lay.edges(k, y)[1] + xs[k + 1] - lay.edges(k + 1, y)[0]) / 2
-        box, anchor = lbox(mid - r.w / 2, y - 3 - r.h, r.w, r.h), "middle"
+        box, anchor = free_place(lay, r, pts, labels), "middle"
     scene.add(sc.Polyline(pts, ck.style, r.src.line),
               arrow(pts[-2], pts[-1], ck.arrow_style, True) if r.kind == "call" else open_arrow(pts[-2], pts[-1],
                                                                                                 "head-open"))
@@ -401,6 +403,24 @@ def message(scene, lay, r, labels):
     scene.lines.append(wire)
     if r.label:
         labels.append(Label(box, r.label, anchor, "", False, wire.name, r.src.line, ends=wire.ends))
+
+
+def free_place(lay, r, pts, labels):
+    """Box of the label of message r: at the middle of its arrow, else the free place nearest the middle,
+    clear of activation bars and other labels; the gap next to the sender, which columns() widens for it,
+    is the fallback."""
+    (x0, y), (x1, _) = sorted(pts)
+    xs = [l.x for l in lay.lanes]
+    taken = [(xs[b.lane] + STEP * b.level - BAR / 2, b.y0, xs[b.lane] + STEP * b.level + BAR / 2, b.y1)
+             for b in lay.bars] + [l.box for l in labels]
+    for x in slide(x0 + MARGIN, x1 - MARGIN, r.w):
+        box = lbox(x, y - 3 - r.h, r.w, r.h)
+        if not any(rect_ov(inset(box, -4), t, 0) for t in taken):
+            return box
+    a, b = r.cols
+    k = a if a < b else a - 1
+    mid = (xs[k] + lay.edges(k, y)[1] + xs[k + 1] - lay.edges(k + 1, y)[0]) / 2
+    return lbox(mid - r.w / 2, y - 3 - r.h, r.w, r.h)
 
 
 def note(scene, lay, r, labels):

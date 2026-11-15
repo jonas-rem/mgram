@@ -42,7 +42,6 @@ def test_label_with_colons_and_arrow_without_spaces():
 
 
 @pytest.mark.parametrize("src, msg, line", [
-    ("demo\nbox a at 1,1\nbox a at 2,2", "already used in line 2", 3),
     ("demo\n}", "without an open group", 2),
     ("demo\ng x {\nbox a at 1,1", "not closed", 2),
     ("demo\nsize huge", "size small", 2),
@@ -67,6 +66,7 @@ def test_syntax_errors(src, msg, line):
     ("pump p at 1,1\nvl p.out -> p.in shiny", "no option shiny"),
     ("room r {\npump p at 1,1\n}", "unknown group kind 'room'"),
     ("allow nothing : x", "unknown check 'nothing'"),
+    ("pump p at 1,1\npump p at 2,2", "id 'p' already used in line 2$"),
 ])
 def test_validation_against_type(body, msg):
     with pytest.raises(MultigramError, match=msg):
@@ -78,3 +78,11 @@ def test_unknown_type_and_flag():
         render("nosuchtype\n")
     with pytest.raises(MultigramError, match="no flag"):
         render("hydraulic shiny\npump p at 1,1")
+
+
+def test_size_argument_replaces_the_size_of_the_source():
+    text = "hydraulic\nsize small\npump p at 1,1\n"
+    assert render(text, size="large").scene.size == "large"
+    assert render(text).scene.size == "small"
+    with pytest.raises(MultigramError, match="unknown size 'huge'"):
+        render(text, size="huge")

@@ -28,8 +28,9 @@ Use another type when:
 
 The type has no placer and no positions. The order of the participants in
 the source sets the columns, and the order of the messages sets the rows. The
-width of each gap between two lifelines follows from the labels in it, so a
-label never crosses a lifeline and text is never scaled.
+width of each gap between two lifelines follows from the labels in it, so
+text is never scaled. The label of a message that spans several lifelines
+sits at the middle of its arrow, or at the free place nearest to it.
 
 Examples
 --------
@@ -96,8 +97,9 @@ Typical mistakes:
 - A ``call`` without a ``reply``: the receiver stays active to the end. Use
   ``send`` for a message that expects no answer, such as a notification or an
   interrupt. The ``no-reply`` check reports it.
-- A reply in only one branch of an ``alt``: each branch starts with the calls
-  that are open before the fragment, so each branch needs its own reply.
+- A reply in only one branch of an ``alt``, or after the fragment: each
+  branch starts with the calls that are open before the fragment, so each
+  branch needs its own reply, as in UML, where each operand is complete.
 - Long labels on messages between neighbours: each label widens its gap.
   Name the message (``write chunk``), and put details in a note.
 - Each step as a self-message: show the work that another participant sees,

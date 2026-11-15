@@ -83,6 +83,7 @@ class Model:
     size: str = "medium"
     size_line: int = 1
     allows: dict = field(default_factory=dict)  # check -> (reason, line)
+    duplicates: list = field(default_factory=list)  # (element, line of the first use of its id)
 
 
 def split_label(s):
@@ -131,7 +132,7 @@ def anonymous(unit):
 
 
 def parse(text):
-    """Parse the shared syntax. Kinds and options are checked later by `validate`."""
+    """Parse the shared syntax. Kinds, options and ids used twice are checked later by `validate`."""
     rows = []
     for n, r in enumerate(text.splitlines(), 1):
         r = r.strip()
@@ -212,6 +213,9 @@ def parse(text):
         else:
             eid, rest = unit_id(toks, n)
             at, opts = options(rest, n)
+            if eid in ids:
+                model.duplicates.append((Element(word, eid, at, opts, label, n, parent), ids[eid]))
+                continue
             claim(eid, n)
             model.elements[eid] = Element(word, eid, at, opts, label, n, parent)
             if parent:
@@ -223,6 +227,13 @@ def parse(text):
 
 def validate(model, dtype, checks):
     """Reject kinds, options, flags and allows that the diagram type does not register."""
+    for e, first in model.duplicates:
+        k = dtype.elements.get(e.kind)
+        use = f"id '{e.id}' already used in line {first}"
+        if k and k.anonymous and k.options:
+            label = f" : {' | '.join(e.label)}" if e.label else ""
+            use += f"; {e.kind} takes no id: write " + " or ".join(f"'{e.kind} {o}={e.id}{label}'" for o in k.options)
+        raise MultigramError(use, e.line)
     bad = model.flags - set(dtype.flags)
     if bad:
         raise MultigramError(f"{dtype.name} has no flag {', '.join(sorted(bad))} "

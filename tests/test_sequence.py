@@ -77,6 +77,34 @@ def test_self_call_nests_a_short_bar():
     assert d.findings == []
 
 
+def test_self_call_on_an_idle_lifeline_starts_and_ends_on_one_bar():
+    d = render("send a -> b : x\ncall b -> b : work\nsend b -> c : y\n")
+    bar = d.layout.bars[0]
+    pts = wire(d, 6).pts
+    assert bar.level == 0 and bar.y0 < pts[0][1] and bar.y1 > pts[-1][1]
+    assert pts[0][0] == pts[-1][0] == d.layout.lanes[1].x + 5
+    assert d.findings == []
+
+
+def label_of(d, text):
+    return next(l for l in d.scene.labels if l.lines == [text])
+
+
+def test_label_of_a_long_message_sits_at_the_middle_of_its_arrow():
+    d = render("send a -> c : across\nsend b -> a : x\n")
+    box, xs = label_of(d, "across").box, [l.x for l in d.layout.lanes]
+    assert abs((box[0] + box[2]) / 2 - (xs[0] + xs[2]) / 2) < 3
+    assert d.findings == []
+
+
+def test_label_of_a_long_message_keeps_clear_of_a_bar():
+    d = render("call a -> b : x\nsend a -> c : a long label over b\nreply b -> a\n")
+    box, bar = label_of(d, "a long label over b").box, d.layout.bars[0]
+    x = d.layout.lanes[1].x
+    assert box[2] < x - 5 or box[0] > x + 5
+    assert d.findings == []
+
+
 def test_alt_branches_reply_to_the_same_call():
     d = render("call a -> b : x\nalt : ok {\n  reply b -> a : yes\nelse\n  reply b -> a : no\n}\n"
                "send b -> c : y\n")
@@ -142,11 +170,17 @@ def test_semantic_checks(body, check):
     assert check in checks(body)
 
 
+def test_no_reply_in_a_branch_says_where_the_reply_goes():
+    f = render("alt : x {\n  call a -> b : x\nelse\n  send a -> c : y\n}\nreply b -> a").findings
+    msg = next(f for f in f if f.check == "no-reply")
+    assert "no reply in its alt branch" in msg.message and "answers no call" in msg.fix
+
+
 @pytest.mark.parametrize("body, msg", [
     ("send a -> d : x", "unknown element 'd'"),
     ("else : x", "directly inside alt"),
     ("opt {\n  and\n}", "directly inside par"),
-    ("note a : x", "already used"),
+    ("note a : x", "already used in line 2; note takes no id: write 'note over=a : x' or 'note left=a : x'"),
     ("note over=a", "needs a label"),
     ("note left=a,b : x", "takes one participant"),
     ("note over=d : x", "'d' is not a participant"),
