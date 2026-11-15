@@ -17,6 +17,8 @@ Domain rules for the type `dfd`, after Shostack, *Threat Modeling*.
 - A store sits inside the boundary of the process that owns it.
 - The flow label names the data, and the protocol when it matters for a
   threat (`readings | MQTT/TLS`). Two directions with different data are two
-  flows.
+  flows. The flows between two elements share one line with a head at each
+  receiving end and a label row per flow; the flag `separate` draws a line
+  per flow.
 - Draw what the system does, not what it should do: a flow that exists but
   is unwanted is a finding of the threat model, not something to leave out.

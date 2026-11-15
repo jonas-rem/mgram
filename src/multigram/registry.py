@@ -17,6 +17,7 @@ GRID_ELEMENT_OPTIONS = {
     "mirror": "mirror the symbol (west <-> east) before rotating",
     "label": "label side: n, s, e, w, ne, nw, se or sw (default: a free side)",
 }
+SEPARATE = {"separate": "a line per connection, also between the same two elements (default: they share one)"}
 GRID_CONNECTION_OPTIONS = {"flow": "draw a flow arrow on the longest segment"}
 DETAIL = {"detail": "file of a detail diagram, relative to this file: marks the element; in Sphinx HTML "
                     "the element links to it"}
@@ -98,6 +99,7 @@ class ConnectionKind:
     label_on_line: bool = False  # the label sits on the line, which it interrupts, instead of beside it
     reverse: bool = False  # the placer puts b before a, e.g. a parent class above its subclass
     to_groups: bool = False  # a or b may name a group: the line ends on its frame
+    merge: bool = False  # lines between the same two elements share one line, with a head at each end they reach
 
     def __post_init__(self):
         for h in (self.head, self.tail):
@@ -166,6 +168,8 @@ class DiagramType:
         if self.placer:
             flag = "horizontal" if self.down else "vertical"
             self.flags = {**self.flags, flag: PLACER_FLAGS[flag]}
+        if any(k.merge for k in self.connections.values()):
+            self.flags = {**self.flags, **SEPARATE}
 
     @property
     def hint_options(self):

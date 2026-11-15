@@ -22,7 +22,7 @@ boundary cloud : Cloud backend {
   process ota : OTA
   process prov : Provision
   store fleet w=4 : Device DB
-  store images w=4 : Images
+  store images col=1 w=4 : Images
   store certs w=4 : Certs
 }
 boundary vendor : Vendor {

@@ -9,7 +9,7 @@ from .dsl import MultigramError
 from .geometry import lbox, num, rect_ov, trim, union
 from .labels import (SIDES as LABEL_SIDES, Label, block_size, label_size, place_element_labels, place_end_labels,
                      place_line_labels)
-from .place import Placement, chain, downward, parent
+from .place import MARKS, Placement, chain, downward, parent, rows, shared_lines
 from .registry import BALL, HEADS, Symbol
 from .route import SIDES, attach, route_all
 from .text import width
@@ -87,6 +87,7 @@ class Routed:
     b: End
     vias: list
     pts: list = field(default_factory=list)
+    parts: list = field(default_factory=list)  # the connections that share this line, itself first
 
     @property
     def kind(self):
@@ -97,13 +98,41 @@ class Routed:
         return self.conn.line
 
     @property
+    def both(self):
+        """A shared line that carries connections in both directions."""
+        return any(p.a.el is not self.a.el for p in self.parts)
+
+    @property
+    def id(self):
+        return f"{self.kind} {self.a} {'<->' if self.both else '->'} {self.b}"
+
+    @property
     def name(self):
-        return f"{self.kind} {self.a} -> {self.b} (line {self.line})"
+        return f"{self.id} (line {self.line})"
+
+    @property
+    def tail(self):
+        return self.ck.head if self.both else self.ck.tail
+
+    @property
+    def head(self):
+        return self.ck.head
 
     @property
     def heads(self):
         """Lengths of the shapes at the start and the end, 0 for none."""
-        return tuple(HEADS[s][0] if s else 0 for s in (self.ck.tail, self.ck.head))
+        return tuple(HEADS[s][0] if s else 0 for s in (self.tail, self.head))
+
+    def text(self, seg):
+        """Label lines; a shared line has a row per connection, which carries the direction of its
+        connection along the segment seg when the line carries both."""
+        if not self.parts:
+            return self.conn.label
+
+        def mark(p):
+            (x0, y0), (x1, y1) = seg if p.a.el is self.a.el else seg[::-1]
+            return MARKS[((x1 > x0) - (x1 < x0), (y1 > y0) - (y1 < y0))] if self.both else None
+        return rows([(p.conn.label, mark(p)) for p in self.parts])
 
 
 @dataclass
@@ -117,6 +146,11 @@ class Layout:
     labels: list = field(default_factory=list)
     frames: list = field(default_factory=list)  # (box, dsl.Group, Label or None)
     scene: sc.Scene | None = None
+
+    @property
+    def statements(self):
+        """One Routed per connection statement; the parts of a shared line share its points."""
+        return sorted((p for r in self.connections for p in (r.parts or [r])), key=lambda p: p.line)
 
     def u(self, x, y):
         return f"{num(x / self.theme.grid)},{num(y / self.theme.grid)}"
@@ -218,6 +252,12 @@ def end(ref, ck, elements, dtype, line):
     if fam not in ck.families:
         raise MultigramError(f"{ck.name} cannot connect to {dtype.families.get(fam, fam)} port {p.id}.{port}", line)
     return End(p, port)
+
+
+def share(rs):
+    if len(rs) > 1:
+        rs[0].parts = rs
+    return rs[0]
 
 
 def connect(c, dtype, elements, grid):
@@ -385,16 +425,16 @@ def emit(layout, title, show_legend, marks=()):
     scene = sc.Scene(title, model.size, model.size_line)
     for r in sorted(layout.connections, key=lambda r: r.ck.layer):
         ck = r.ck
-        line = trim(r.pts, HEADS[ck.tail][1] if ck.tail else 0, HEADS[ck.head][1] if ck.head else 0)
+        line = trim(r.pts, HEADS[r.tail][1] if r.tail else 0, HEADS[r.head][1] if r.head else 0)
         scene.add(sc.Polyline(r.pts, "gap", r.line), sc.Polyline(line, ck.style, r.line))
         if "flow" in r.conn.opts:
             a, b = max(zip(r.pts, r.pts[1:]), key=lambda s: math.dist(*s))
             scene.add(arrow(a, b, ck.arrow_style))
-        if ck.head:
-            scene.add(head(ck.head, r.pts[-2], r.pts[-1], ck.arrow_style))
-        if ck.tail:
-            scene.add(head(ck.tail, r.pts[1], r.pts[0], ck.arrow_style))
-        scene.lines.append(sc.Wire(f"{r.kind} {r.a} -> {r.b}", r.kind, r.pts, r.line, (r.a.el.id, r.b.el.id),
+        if r.head:
+            scene.add(head(r.head, r.pts[-2], r.pts[-1], ck.arrow_style))
+        if r.tail:
+            scene.add(head(r.tail, r.pts[1], r.pts[0], ck.arrow_style))
+        scene.lines.append(sc.Wire(r.id, r.kind, r.pts, r.line, (r.a.el.id, r.b.el.id),
                                    r.heads))
     for box, g, _ in layout.frames:
         scene.add(sc.Rect(*box, dtype.groups[g.kind].style, rx=6, line=g.line))
@@ -419,7 +459,8 @@ def build(model, dtype, theme, title="diagram"):
     layout = Layout(model, dtype, theme, elements, [])
     layout.frames = frames(layout)
     ends = {gr.id: FrameEnd(gr, dtype.groups[gr.kind], box) for box, gr, _ in layout.frames}
-    layout.connections = [connect(c, dtype, {**ends, **elements}, g) for c in model.connections]
+    conns = [connect(c, dtype, {**ends, **elements}, g) for c in model.connections]
+    layout.connections = [share([conns[i] for i in line]) for line in shared_lines(model, dtype)]
     attach(layout.connections, g, "v" if downward(model, dtype) else "h")
     layout.frames = frames(layout)
     route_all(layout)

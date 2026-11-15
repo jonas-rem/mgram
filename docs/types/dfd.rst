@@ -26,6 +26,14 @@ The type has a placer: a source without ``at`` gets a layout in columns
 along the flow. ``col`` and ``row`` on an element move it to another cell,
 and the placer computes all gaps and routes again.
 
+Write one ``flow`` statement per data flow. All flows between two elements
+share one line, with an arrow head at each end that receives data. The
+label of the line has a row per flow. When the flows run both ways, each row
+shows the direction of its flow along the labelled segment: ``notify →``,
+``← firmware``, ``↑ pub key``. Flows that name other sides (``gw.n``) or
+have ``via`` get a line of their own. The flag ``separate`` on the first line
+draws a line per flow.
+
 Examples
 --------
 

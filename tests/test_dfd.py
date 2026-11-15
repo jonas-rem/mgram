@@ -56,7 +56,7 @@ def test_placer_vertical_flag():
     d = render(SENSOR.replace("dfd\n", "dfd vertical\n", 1))
     y = {i: p.y for i, p in d.layout.elements.items()}
     assert y["phone"] < y["fw"] < y["broker"] < y["api"]
-    assert {r.a.side for r in d.layout.connections[:4]} <= {"n", "s"}
+    assert {r.a.side for r in d.layout.connections[:3]} <= {"n", "s"}
 
 
 def test_stores_sit_beside_their_only_process():
@@ -77,7 +77,7 @@ def test_placer_reverses_the_later_flow_of_a_cycle():
 
 
 def test_auto_ports_spread_opposite_flows():
-    d = render(SENSOR)
+    d = render(SENSOR.replace("dfd\n", "dfd separate\n", 1))
     there, back = d.layout.connections[:2]
     assert (there.a.side, there.b.side, back.a.side, back.b.side) == ("e", "w", "w", "e")
     assert len(there.pts) == len(back.pts) == 2  # straight
@@ -227,3 +227,79 @@ def test_svg_draws_detail_links_from_a_mapping():
     out = svg_render(d.scene, d.theme, links={"sub.mgram": "sub.html#x"})
     assert '<a href="sub.html#x"><title>detail: sub.mgram</title><rect' in out and ".mg-link{" in out
     assert svg_render(d.scene, d.theme, links={}) == d.svg
+
+
+PAIR = "external a : A\nprocess b : B\nexternal c : C\nflow b -> c : out\n"
+
+
+def line_labels(d):
+    return {l.owner: l.lines for l in d.scene.labels if not l.inside}
+
+
+def test_opposite_flows_share_one_line_with_two_heads():
+    d = render("dfd\n" + PAIR + "flow a -> b : x\nflow b -> a : y\n")
+    (w,) = [w for w in d.scene.lines if "a" in w.ends]
+    assert w.id == "flow a <-> b" and w.heads == (10, 10) and w.line == 6
+    assert w.pts[0][0] < w.pts[-1][0] and len(w.pts) == 2
+    assert line_labels(d)[w.name] == ["x →", "← y"] and d.findings == []
+    assert sum(isinstance(p, sc.Polygon) and p.cls == "arrow-flow" for p in d.scene.items) == 3
+    assert "← y" in d.svg
+
+
+def test_flows_in_one_direction_share_one_line_with_one_head():
+    d = render("dfd\n" + PAIR + "flow a -> b : x\nflow a -> b : y\n")
+    (w,) = [w for w in d.scene.lines if "a" in w.ends]
+    assert w.id == "flow a -> b" and w.heads == (0, 10)
+    assert line_labels(d)[w.name] == ["x", "y"] and d.findings == []
+
+
+def test_three_flows_and_the_first_sets_the_direction():
+    d = render("dfd\n" + PAIR + "flow b -> a : x\nflow a -> b : y\nflow b -> a : z\n")
+    (r,) = [r for r in d.layout.connections if r.a.el.id != "b" or r.b.el.id != "c"]
+    assert (r.a.el.id, r.b.el.id, len(r.parts), r.heads) == ("b", "a", 3, (10, 10))
+    assert r.pts[0][0] < r.pts[-1][0] and len(r.pts) == 2  # the placer puts b first
+    assert line_labels(d)[r.name] == ["x →", "← y", "z →"]
+
+
+def test_direction_marks_on_a_vertical_segment():
+    d = render("dfd vertical\n" + PAIR + "flow a -> b : x\nflow b -> a : y\n")
+    (r,) = [r for r in d.layout.connections if r.a.el.id == "a"]
+    assert r.pts[0][0] == r.pts[-1][0] and r.pts[0][1] < r.pts[-1][1]
+    assert line_labels(d)[r.name] == ["↓ x", "↑ y"]
+
+
+def test_marks_follow_the_segment_that_carries_the_label():
+    d = render("dfd\n" + PAIR + "flow a -> b : a long label\nflow b -> a : y\n")
+    (r,) = [r for r in d.layout.connections if r.a.el.id == "a"]
+    lab = next(l for l in d.layout.labels if l.owner == r.name)
+    seg = next((p, q) for p, q in zip(r.pts, r.pts[1:])
+               if min(p[0], q[0]) - 1 <= (lab.box[0] + lab.box[2]) / 2 <= max(p[0], q[0]) + 1
+               and min(p[1], q[1]) - 1 <= (lab.box[1] + lab.box[3]) / 2 <= max(p[1], q[1]) + 1)
+    assert lab.lines == r.text(seg)
+
+
+def test_checks_report_each_statement_of_a_shared_line():
+    found = render("dfd\nexternal a : A\nstore s : S\nflow a -> s : x\nflow s -> a\n").findings
+    assert sorted((f.check, f.line) for f in found) == [("flow-label", 5), ("flow-process", 4),
+                                                       ("flow-process", 5)]
+    found = render("dfd\nexternal a : A\nprocess b : B\nflow a -> b : x\nflow a -> b : y\n").findings
+    assert [(f.check, f.line) for f in found] == [("flow-process", 3)]
+
+
+def test_flag_separate_draws_a_line_per_flow():
+    text = "dfd separate\n" + PAIR + "flow a -> b : x\nflow b -> a : y\n"
+    d = render(text)
+    assert len(d.layout.connections) == 3 and all(w.heads == (0, 10) for w in d.scene.lines)
+    assert sorted(map(tuple, line_labels(d).values())) == [("out",), ("x",), ("y",)]
+    assert render(multigram.freeze(text)).svg == d.svg
+
+
+def test_ports_and_via_keep_a_line_of_their_own():
+    d = render("dfd\nexternal a at 2,2 : A\nprocess b at 14,2 : B\nflow a.s -> b : x\nflow b -> a : y\n"
+               "flow b -> a.s : z\nflow a -> b via 8,8 : w\n")
+    assert [[p.line for p in r.parts or [r]] for r in d.layout.connections] == [[4, 6], [5], [7]]
+
+
+def test_freeze_keeps_a_shared_line():
+    text = "dfd\n" + PAIR + "flow a -> b : x\nflow b -> a : y\n"
+    assert render(multigram.freeze(text)).svg == render(text).svg

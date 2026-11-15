@@ -48,7 +48,7 @@ ELEMENTS = [
 ]
 
 CONNECTIONS = [ConnectionKind("flow", "data flow from a to b; the label names the data", head="arrow",
-                              label_on_line=True)]
+                              label_on_line=True, merge=True)]
 
 GROUPS = [GroupKind("boundary", "trust boundary: a dashed red frame around the elements that trust each other",
                     style="boundary")]
@@ -61,20 +61,20 @@ STYLES = {"boundary": "fill:none;stroke:{boundary};stroke-width:1.5;stroke-dasha
 # ---------------------------------------------------------------- semantic checks
 
 def flows(layout, p):
-    ins = [r for r in layout.connections if r.b.el is p]
-    outs = [r for r in layout.connections if r.a.el is p]
+    ins = [r for r in layout.statements if r.b.el is p]
+    outs = [r for r in layout.statements if r.a.el is p]
     return ins, outs
 
 
 def check_label(layout):
-    for r in layout.connections:
+    for r in layout.statements:
         if not r.conn.label:
             yield r.line, f"{r.name} has no label", "name the data after ':'"
 
 
 def check_process(layout):
     procs = {"process", "multiprocess"}
-    for r in layout.connections:
+    for r in layout.statements:
         a, b = r.a.el, r.b.el
         if a is b:
             yield r.line, f"{r.name} starts and ends at {a.id}", "remove the flow"
@@ -123,8 +123,16 @@ Data flow diagrams for threat modelling (Shostack): external entities,
 processes, data stores, data flows and trust boundaries. Labels sit inside
 the elements; w and h set the size, and label-fit reports a label that does
 not fit. A flow that names the bare id attaches to the side that faces the
-other end; .n, .e, .s or .w (`web.n`) select a side. Write the main
-direction of a pair of flows first: `a -> b` before `b -> a`."""
+other end; .n, .e, .s or .w (`web.n`) select a side.
+
+All flows between two elements share one line, with an arrow head at each
+end that receives data. Its label has a row per flow; when the flows run
+both ways, each row carries the direction of its flow along the labelled
+segment (`notify →`, `← firmware`, `↓ record`). Only flows that name the
+same sides (or none) and have no via share a line; the flag separate draws
+a line per flow. The first flow between two
+elements sets their order: write the main direction first, `a -> b` before
+`b -> a`."""
 
 TYPE = DiagramType(
     "dfd", DOC, ELEMENTS, CONNECTIONS, GROUPS, CHECKS, placer=layered, example=EXAMPLE,

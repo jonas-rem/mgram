@@ -105,7 +105,7 @@ def place_end_labels(layout):
     """The texts from= and to= of a line beside its start and end, past a head, on the freer side."""
     theme, obs = layout.theme, Obstacles(layout)
     for r in layout.connections:
-        for opt, pq, shape in (("from", r.pts[:2], r.ck.tail), ("to", r.pts[:-3:-1], r.ck.head)):
+        for opt, pq, shape in (("from", r.pts[:2], r.tail), ("to", r.pts[:-3:-1], r.head)):
             if opt not in r.conn.opts:
                 continue
             p, q = pq
@@ -131,23 +131,23 @@ def slide(a, b, w):
 
 
 def candidates(r, w, h):
-    """(x, y, penalty, on the line) for the label of r. A label on the line keeps clear of bends and
-    arrow heads; a label beside it is the fallback."""
+    """(x, y, penalty, on the line, segment) for the label of r. A label on the line keeps clear of
+    bends and arrow heads; a label beside it is the fallback."""
     on, out = r.ck.label_on_line, []
-    room = [max(0, HEADS[h][0] - 10) if h else 0 for h in (r.ck.tail, r.ck.head)]  # 10 px are kept anyway
+    room = [max(0, HEADS[h][0] - 10) if h else 0 for h in (r.tail, r.head)]  # 10 px are kept anyway
     pts = trim(r.pts, *room)
-    for a, b in sorted(zip(pts, pts[1:]), key=lambda s: (-math.dist(*s), s)):
-        (x0, y0), (x1, y1) = sorted((a, b))
+    for s in sorted(zip(pts, pts[1:]), key=lambda s: (-math.dist(*s), s)):
+        (x0, y0), (x1, y1) = sorted(s)
         if abs(y0 - y1) < 0.5:
             if on:
-                out += [(x, y0 - h / 2, 0.5 * (x1 - x0 < w + 20), True) for x in slide(x0 + 10, x1 - 10, w)]
+                out += [(x, y0 - h / 2, 0.5 * (x1 - x0 < w + 20), True, s) for x in slide(x0 + 10, x1 - 10, w)]
             for x in slide(x0 + 6, x1 - 6, w):
-                out += [(x, y0 - 5 - h, 0.25 * on, False), (x, y0 + 5, 0.25 * on, False)]
+                out += [(x, y0 - 5 - h, 0.25 * on, False, s), (x, y0 + 5, 0.25 * on, False, s)]
         else:
             if on:
-                out += [(x0 - w / 2, y, 0.5 * (y1 - y0 < h + 20), True) for y in slide(y0 + 10, y1 - 10, h)]
+                out += [(x0 - w / 2, y, 0.5 * (y1 - y0 < h + 20), True, s) for y in slide(y0 + 10, y1 - 10, h)]
             for y in slide(y0 + 6, y1 - 6, h):
-                out += [(x0 + 6, y, 0.25 * on, False), (x0 - 6 - w, y, 0.25 * on, False)]
+                out += [(x0 + 6, y, 0.25 * on, False, s), (x0 - 6 - w, y, 0.25 * on, False, s)]
     return out
 
 
@@ -172,18 +172,19 @@ def place_line_labels(layout, inside):
     lines, so that it is not squeezed between two. A label without a free place is tried in two lines."""
     theme, obs = layout.theme, Obstacles(layout, frames=not inside)
     for r in layout.connections:
-        if not r.conn.label or inner(r) != inside:
+        label = r.text(r.pts[:2])
+        if not label or inner(r) != inside:
             continue
         own, best = set(zip(r.pts, r.pts[1:])), None
-        for lines, cost in ((r.conn.label, 0), (wrap(r.conn.label), 0.6)):
+        for lines, cost in ((label, 0), (None if r.parts else wrap(label), 0.6)):
             if lines is None or best and best[0] == 0:
                 continue
             w, h = label_size(lines, theme, False)
-            for x, y, penalty, at in candidates(r, w, h):
+            for x, y, penalty, at, seg in candidates(r, w, h):
                 box = lbox(x, y, w, h)
                 score = cost + penalty + 2 * obs.hits(box, 2 if at else 3, own, at)
                 if best is None or score < best[0]:
-                    best = (score, box, lines, at)
+                    best = (score, box, r.text(seg) if r.parts else lines, at)
         _, box, lines, at = best
         layout.labels.append(Label(box, lines, "middle" if at else "start", "muted", False, r.name, r.line,
                                    on_line=at, ends=(r.a.el.id, r.b.el.id)))

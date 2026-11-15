@@ -33,6 +33,7 @@ OPTIONS = {
 }
 FLAGS = {"vertical": "the placer lays the flow out from top to bottom (default: left to right)",
          "horizontal": "the placer lays the flow out from left to right (default: top to bottom)"}
+MARKS = {(1, 0): "→", (-1, 0): "←", (0, 1): "↓", (0, -1): "↑"}
 
 HELP = """\
 Layout (placer)
@@ -385,11 +386,11 @@ def across(b, seq, kids, nodes, nbrs, room, gspan, glabel):
             {v: a + c - low for a, u in zip(at, units) for v, c in u.rel.items()})
 
 
-def along(layers, nodes, paths, pairs, model, gspan, label_ext, glabel, down):
+def along(layers, nodes, paths, pairs, label_of, gspan, label_ext, glabel, down):
     """Start and width of each layer: a gap leaves room for the labels of the lines that cross it and
     for the frame borders that close and open there; a layer is as wide as the label of a frame
-    around it alone. glabel(group): room for the frame label along the flow (extent at the start,
-    minimum extent)."""
+    around it alone. label_of(lines): (their labels, margin along the flow); glabel(group): room for
+    the frame label along the flow (extent at the start, minimum extent)."""
     n = len(layers)
     widths = [max((nodes[v].along for v in row), default=0) for row in layers]
     for g, (lo, hi) in gspan.items():
@@ -397,10 +398,10 @@ def along(layers, nodes, paths, pairs, model, gspan, label_ext, glabel, down):
             widths[lo] = max(widths[lo], glabel(g)[1] - 2 * PAD)
     need = [0.0] * n
     for pair, path in paths.items():
-        labels = [model.connections[i].label for i in pairs[pair] if model.connections[i].label]
+        labels, margin = label_of(pairs[pair])
         k = nodes[path[0]].layer
         if len(path) == 2 and labels and k != nodes[path[1]].layer:
-            need[k] = max(need[k], max(label_ext(lab)[0] for lab in labels) + 1.2)
+            need[k] = max(need[k], max(label_ext(lab)[0] for lab in labels) + margin)
         elif k == nodes[path[1]].layer and flat_room(labels, label_ext, down)[1]:
             widths[k] = max(widths[k], flat_room(labels, label_ext, down)[1])
     start = [0.0]
@@ -410,6 +411,39 @@ def along(layers, nodes, paths, pairs, model, gspan, label_ext, glabel, down):
                        for v in layers[k + 1]), default=0)
         start.append(start[k] + widths[k] + max(GAP, need[k]) + closing + opening)
     return start, widths
+
+
+# ---------------------------------------------------------------- shared lines
+
+def shared_lines(model, dtype):
+    """Connection indices per drawn line. Connections of a kind with `merge` between the same two
+    elements share one line when they name the same sides (or none) and have no via, unless the flag
+    separate is set."""
+    out, at = [], {}
+    for i, c in enumerate(model.connections):
+        key = (c.kind, frozenset({(c.a.id, c.a.port), (c.b.id, c.b.port)}))
+        if not dtype.connections[c.kind].merge or "separate" in model.flags or c.vias or c.a.id == c.b.id:
+            key = None
+        if key in at:
+            out[at[key]].append(i)
+            continue
+        if key:
+            at[key] = len(out)
+        out.append([i])
+    return out
+
+
+def rows(parts):
+    """Label of a shared line, a row per (label lines, direction mark or None): → after the label,
+    the others before it."""
+    out = []
+    for lines, mark in parts:
+        lines = list(lines)
+        if lines and mark:
+            k = -1 if mark == "→" else 0
+            lines[k] = f"{mark} {lines[k]}" if k == 0 else f"{lines[k]} {mark}"
+        out += lines
+    return out
 
 
 # ---------------------------------------------------------------- the placer
@@ -468,21 +502,24 @@ def layer_starts(kids, col, span, groups):
     return start, {g: (start[g], start[g] + span[g] - 1) for g in groups}
 
 
-def slots(model, nodes, gspan, slot_size):
+def slots(model, lines, nodes, gspan, slot_size):
     """Lines between the same two elements form a pair, which takes a slot node in each layer between
-    its ends: inside the frame of an end's group where that spans the layer. Adds the slots to nodes;
-    -> ({pair: [connection index]}, {pair: node ids from the lower layer to the higher})."""
+    its ends: inside the frame of an end's group where that spans the layer. lines: connection indices
+    per line. Adds the slots to nodes; -> ({pair: [line]}, {pair: node ids from the lower layer to the
+    higher})."""
     groups, pairs, paths = model.groups, {}, {}
-    for i, c in enumerate(model.connections):
+    for line in lines:
+        c = model.connections[line[0]]
         if c.a.id != c.b.id and c.a.id in nodes and c.b.id in nodes:  # not a loop, not to a frame
-            pairs.setdefault(next((p for p in pairs if set(p) == {c.a.id, c.b.id}), (c.a.id, c.b.id)), []).append(i)
+            pairs.setdefault(next((p for p in pairs if set(p) == {c.a.id, c.b.id}), (c.a.id, c.b.id)), []).append(
+                line)
     for pair, idx in pairs.items():
         a, b = sorted(pair, key=lambda v: nodes[v].layer)
         path, common = [a], tuple(x for x, y in zip(nodes[a].chain, nodes[b].chain) if x == y)
         for k in range(nodes[a].layer + 1, nodes[b].layer):
             inner = [x for x in nodes[a].chain + nodes[b].chain if gspan[x][0] <= k <= gspan[x][1]]
             deepest = max(inner, key=lambda x: len(chain(groups, x)), default=None)
-            path.append(f"~{idx[0]}.{k}")
+            path.append(f"~{idx[0][0]}.{k}")
             nodes[path[-1]] = Node(path[-1], k, 0, slot_size(idx), tuple(chain(groups, deepest)) if deepest
                                    else common, len(nodes))
         paths[pair] = path + [b]
@@ -509,8 +546,14 @@ def layered(model, dtype, boxes, theme):
         return ((max((width(s, theme.font_size, i == 0) for i, s in enumerate(lines)), default=-12) + 12) / g,
                 len(lines) * theme.line_height / g)
 
-    def labels(idx):
-        return [model.connections[i].label for i in idx if model.connections[i].label]
+    def both(line):  # a shared line in both directions
+        return len({model.connections[i].a.id for i in line}) > 1
+
+    def text(line):  # the label of a line, direction marks estimated
+        return rows([(model.connections[i].label, "→" if both(line) else None) for i in line])
+
+    def labels(lines):
+        return [lab for lab in map(text, lines) if lab]
 
     # 1. columns
     kids, hints = blocks(model), read_hints(model)
@@ -525,8 +568,8 @@ def layered(model, dtype, boxes, theme):
     for c in model.connections:  # a loop beside its element, across the flow; the element stays centred
         if c.a.id == c.b.id:
             nodes[c.a.id].across += 2 * (LOOP + 0.5 + (label_ext(c.label)[1] if c.label else 0))
-    pairs, paths = slots(model, nodes, gspan,
-                         lambda idx: sum(max(1, label_ext(model.connections[i].label)[1]) if down else 1 for i in idx))
+    pairs, paths = slots(model, shared_lines(model, dtype), nodes, gspan,
+                         lambda lines: sum(max(1, label_ext(text(line))[1]) if down else 1 for line in lines))
     links = [(u, w) for p in paths.values() for u, w in zip(p, p[1:])]
     layers, pos = sweep(nodes, links, groups, {s: p for s, p in attached.items() if nodes[s].layer == nodes[p].layer})
 
@@ -555,7 +598,10 @@ def layered(model, dtype, boxes, theme):
         return 0, flabel(gid)[0]
 
     cross = across(None, seq, kids, nodes, nbrs, room, gspan, wide if down else top)[1]
-    lstart, widths = along(layers, nodes, paths, pairs, model, gspan, label_ext, top if down else wide, down)
+    def label_of(lines):  # a line with two heads leaves more room
+        return labels(lines), 1.2 + 0.4 * any(map(both, lines))
+
+    lstart, widths = along(layers, nodes, paths, pairs, label_of, gspan, label_ext, top if down else wide, down)
 
     # positions on the half grid, the outline starting at 2,2
     mid = [s + w / 2 for s, w in zip(lstart, widths)]
