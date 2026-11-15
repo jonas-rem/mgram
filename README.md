@@ -83,10 +83,20 @@ d.png("plan.png")
 multigram.freeze(text)              # source with the placer's cells
 ```
 
+## Sphinx
+
+Add `"multigram.sphinx"` to `extensions` in `conf.py`, then include a diagram
+with `.. multigram:: path/to/file.mgram` and the symbols of a type with
+`.. multigram-catalog:: dfd`. `docs/usage.rst` lists the options.
+
 ## Development
 
 `uv run pytest --update-golden` rewrites the golden SVG files in
 `tests/golden/`. Review the diff before you commit it.
+
+The showcase in `docs/` shows each diagram type and helps select one. Build
+it with `uv run sphinx-build -W -b html docs docs/_build/html`; the tests
+build it too.
 
 ## License
 
