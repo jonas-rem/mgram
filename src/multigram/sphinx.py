@@ -21,6 +21,7 @@ warning at the line of the source, so sphinx-build -W fails on it.
 """
 from __future__ import annotations
 
+import functools
 import hashlib
 import re
 from pathlib import Path
@@ -64,6 +65,7 @@ class MultigramDirective(SphinxDirective):
 
     def run(self):
         self.path = None
+        diagrams(self.env).add(self.env.docname)
         try:
             text = self.source()
         except (OSError, ValueError) as e:
@@ -176,21 +178,46 @@ def linkers(env):
     return env.multigram_linkers
 
 
+def diagrams(env):
+    """Documents with a multigram directive."""
+    if not hasattr(env, "multigram_docs"):
+        env.multigram_docs = set()
+    return env.multigram_docs
+
+
+@functools.cache
+def fingerprint():
+    """Hash of the package sources: Sphinx does not see a change of the renderer."""
+    root = Path(multigram.__file__).parent
+    h = hashlib.sha1()
+    for f in sorted(root.rglob("*.py")):
+        h.update(f.relative_to(root).as_posix().encode() + b"\0" + f.read_bytes())
+    return h.hexdigest()
+
+
 def purge(app, env, docname):
     for v in figures(env).values():
         v[:] = [f for f in v if f[1] != docname]
     linkers(env).discard(docname)
+    diagrams(env).discard(docname)
 
 
 def merge(app, env, docnames, other):
     for k, v in figures(other).items():
         figures(env).setdefault(k, []).extend(f for f in v if f[1] in docnames)
     linkers(env).update(linkers(other))
+    diagrams(env).update(diagrams(other))
 
 
 def outdated(app, env, added, changed, removed):
-    """A link target can appear or vanish in any document."""
-    return sorted(linkers(env)) if added or changed or removed else []
+    """A renderer change outdates every diagram; a link target can appear or vanish in any document."""
+    stale = set()
+    if getattr(env, "multigram_fingerprint", None) != fingerprint():
+        env.multigram_fingerprint = fingerprint()
+        stale |= diagrams(env)
+    if added or changed or removed:
+        stale |= linkers(env)
+    return sorted(stale)
 
 
 def resolve(app, doctree, docname):
@@ -246,4 +273,4 @@ def setup(app):
     app.connect("env-merge-info", merge)
     app.connect("env-get-outdated", outdated)
     app.connect("doctree-resolved", resolve)
-    return {"version": "0.1", "env_version": 2, "parallel_read_safe": True, "parallel_write_safe": True}
+    return {"version": "0.1", "env_version": 3, "parallel_read_safe": True, "parallel_write_safe": True}

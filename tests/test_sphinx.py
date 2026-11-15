@@ -1,4 +1,5 @@
 import io
+import os
 from pathlib import Path
 
 import pytest
@@ -142,3 +143,63 @@ def test_text_builder_fallback(tmp_path):
     src = project(tmp_path, {"d.mgram": OK, "index.rst": "T\n=\n\n.. multigram:: d.mgram\n"})
     assert build(src, tmp_path / "out", "text") == ""
     assert "[diagram: d]" in (tmp_path / "out/text/index.txt").read_text()
+
+
+def reread(src, out):
+    """Build incrementally; return the documents that were read."""
+    app = SphinxTestApp("html", srcdir=src, builddir=out, freshenv=False, warning=io.StringIO())
+    read = set()
+    app.connect("env-before-read-docs", lambda app, env, docs: read.update(docs))
+    try:
+        app.build()
+    finally:
+        app.cleanup()
+    return read
+
+
+def touch(path, text):
+    path.write_text(text)
+    t = path.stat().st_mtime + 10
+    os.utime(path, (t, t))
+
+
+INCREMENTAL = {"d.mgram": OK, "t.toml": '[palette]\nfg = "#000001"\n',
+               "index.rst": "T\n=\n\n.. toctree::\n\n   themed\n   plain\n\n.. multigram:: d.mgram\n",
+               "themed.rst": "S\n=\n\n.. multigram-catalog:: dfd\n   :theme: t.toml\n",
+               "plain.rst": "P\n=\n\nNo diagram.\n"}
+
+
+def test_incremental_build_without_change_reads_nothing(tmp_path):
+    src = project(tmp_path, INCREMENTAL)
+    reread(src, tmp_path / "out")
+    assert reread(src, tmp_path / "out") == set()
+
+
+def test_renderer_change_rereads_documents_with_a_diagram(tmp_path, monkeypatch):
+    src = project(tmp_path, INCREMENTAL)
+    reread(src, tmp_path / "out")
+    monkeypatch.setattr("multigram.sphinx.fingerprint", lambda: "changed")
+    assert reread(src, tmp_path / "out") == {"index", "themed"}
+    assert reread(src, tmp_path / "out") == set()
+
+
+def test_theme_file_change_rereads_its_documents(tmp_path):
+    src = project(tmp_path, INCREMENTAL)
+    reread(src, tmp_path / "out")
+    touch(src / "t.toml", '[palette]\nfg = "#000002"\n')
+    assert reread(src, tmp_path / "out") == {"themed"}
+
+
+def test_conf_theme_file_change_rereads_documents_with_a_diagram(tmp_path):
+    src = project(tmp_path, INCREMENTAL)
+    (src / "conf.py").write_text('extensions = ["multigram.sphinx"]\nmultigram_theme = "t.toml"\n')
+    reread(src, tmp_path / "out")
+    touch(src / "t.toml", '[palette]\nfg = "#000002"\n')
+    assert reread(src, tmp_path / "out") == {"index", "themed"}
+
+
+def test_mgram_change_rereads_its_document(tmp_path):
+    src = project(tmp_path, INCREMENTAL)
+    reread(src, tmp_path / "out")
+    touch(src / "d.mgram", OK + "process q : Q\nflow p -> q : more\n")
+    assert reread(src, tmp_path / "out") == {"index"}
