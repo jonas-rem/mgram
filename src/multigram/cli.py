@@ -13,7 +13,7 @@ from . import catalog, check, diagram_types, freeze, get_type, grid, render
 from .dsl import MultigramError
 from .place import HELP as PLACER_HELP
 from .registry import DETAIL, SIDES
-from .theme import DEFAULT, THEMES, load
+from .theme import DEFAULT, load
 
 
 def write_outputs(d, a):
@@ -205,7 +205,7 @@ def main(argv=None):
     c = sub.add_parser("catalog", help="image of all symbols of a type with port names (or its example)")
     c.add_argument("type")
     for p in (r, c):
-        p.add_argument("--theme", help=f"theme: {', '.join(THEMES)} or a .toml file (default: default)")
+        p.add_argument("--theme", help="theme file (.toml); default: the default theme")
         p.add_argument("-o", "--out", help="SVG file, - for stdout (default: stdout)")
         p.add_argument("--png", help="PNG file (needs cairosvg)")
         p.add_argument("--pdf", help="PDF file (needs cairosvg)")

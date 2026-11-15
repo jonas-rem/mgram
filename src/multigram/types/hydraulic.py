@@ -195,7 +195,6 @@ CONNECTIONS = [
 ]
 
 PALETTE = dict(vl="#C62828", rl="#1565C0", kw="#2E7D32", ww="#EF6C00", zirk="#7B1FA2", el="#3B3B3B")
-DARK = dict(vl="#EF5350", rl="#64B5F6", kw="#81C784", ww="#FFB74D", zirk="#CE93D8", el="#DADCDE")
 STYLES = {}
 for _k, _w, _d in (("vl", 2.5, ""), ("rl", 2.5, ""), ("kw", 2.5, ""), ("ww", 2.5, ""), ("zirk", 2.5, "7 4"),
                    ("el", 1, "4 3")):
@@ -342,4 +341,4 @@ TYPE = DiagramType(
     "hydraulic", DOC, ELEMENTS, CONNECTIONS,
     groups=[GroupKind("area", "a room or site (boiler room, outdoors): a dashed frame around its members")],
     checks=CHECKS, example=EXAMPLE, flags={"legend": "add a legend of the pipe kinds"},
-    palette=PALETTE, palettes={"dark": DARK}, styles=STYLES, families={"": "hydraulic", "el": "electrical"})
+    palette=PALETTE, styles=STYLES, families={"": "hydraulic", "el": "electrical"})

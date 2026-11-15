@@ -54,7 +54,6 @@ GROUPS = [GroupKind("boundary", "trust boundary: a dashed red frame around the e
                     style="boundary")]
 
 PALETTE = dict(boundary="#C62828")
-DARK = dict(boundary="#EF5350")
 STYLES = {"boundary": "fill:none;stroke:{boundary};stroke-width:1.5;stroke-dasharray:7 4",
           "fill": "fill:{bg};stroke:none", **line_styles("flow", "fg", 1.3)}
 
@@ -129,4 +128,4 @@ direction of a pair of flows first: `a -> b` before `b -> a`."""
 
 TYPE = DiagramType(
     "dfd", DOC, ELEMENTS, CONNECTIONS, GROUPS, CHECKS, placer=layered, example=EXAMPLE,
-    flags={}, palette=PALETTE, palettes={"dark": DARK}, styles=STYLES, element_options={}, connection_options={})
+    flags={}, palette=PALETTE, styles=STYLES, element_options={}, connection_options={})

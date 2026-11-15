@@ -5,12 +5,12 @@
      :name: label for :ref:
      :size: small, medium, large or tall; overrides the size statement of the source
      :align: left, center or right
-     :theme: default, dark or a .toml theme file relative to the document; overrides multigram_theme
+     :theme: a .toml theme file relative to the document; overrides multigram_theme
 
   .. multigram-catalog:: TYPE            all element kinds of a diagram type
      :caption: / :name: / :align: / :theme: as above
 
-conf.py: multigram_theme, a multigram.Theme, a built-in name or a .toml file relative to the conf
+conf.py: multigram_theme, a multigram.Theme or a .toml file relative to the conf
 directory (default: the default theme).
 
 HTML gets inline SVG; an element with detail=<file> links to the figure that includes that file: of
@@ -34,7 +34,6 @@ from sphinx.util.nodes import make_id
 import multigram
 from multigram.dsl import SIZES
 from multigram.svg import pdf, render, viewbox
-from multigram.theme import THEMES
 
 logger = logging.getLogger(__name__)
 
@@ -106,7 +105,7 @@ class MultigramDirective(SphinxDirective):
     def theme(self):
         """The theme of the option or of conf.py; a file is a dependency of the document."""
         value = self.options.get("theme", self.config.multigram_theme)
-        if isinstance(value, (str, Path)) and value not in THEMES:
+        if isinstance(value, (str, Path)) and value != "default":
             value = Path(self.env.doc2path(self.env.docname)).parent / value
             self.env.note_dependency(str(value))
         return multigram.load_theme(value)
@@ -233,7 +232,7 @@ def latex_visit(self, node):
 def config_inited(app, config):
     """A theme file in conf.py is relative to the conf directory."""
     value = config.multigram_theme
-    if isinstance(value, (str, Path)) and value not in THEMES:
+    if isinstance(value, (str, Path)) and value != "default":
         config.multigram_theme = str(Path(app.confdir) / value)
 
 

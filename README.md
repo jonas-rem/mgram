@@ -17,7 +17,7 @@ diagram types are:
 uv sync
 uv run multigram render examples/hydraulic/wp_fbh_tww.mgram > plan.svg
 uv run multigram render plan.mgram --png plan.png   # PNG, no SVG
-uv run multigram render plan.mgram --theme dark --png plan.png
+uv run multigram render plan.mgram --theme theme.toml --png plan.png
 uv run multigram render - < plan.mgram > plan.svg    # source from stdin
 uv run multigram help hydraulic      # syntax, kinds, ports, checks
 uv run multigram freeze - < examples/dfd/sensor_context.mgram  # placer cells as col/row
@@ -101,17 +101,15 @@ with `.. multigram:: path/to/file.mgram` and the symbols of a type with
 
 ## Themes
 
-The built-in themes are `default` and `dark`. A theme file in TOML extends
-one of them and changes colours, fonts, font sizes or the CSS of a style
-class:
+The default theme is the only built-in one. A theme file in TOML changes its
+colours, fonts, font sizes or the CSS of a style class:
 
 ```toml
-extends = "dark"
 [palette]
 boundary = "#FF8A80"
 ```
 
-Set the theme with `--theme NAME|FILE` on `render` and `catalog`, with
+Select the file with `--theme FILE` on `render` and `catalog`, with
 `multigram.render(text, theme=...)`, or with `multigram_theme` in `conf.py`.
 The source of a diagram never names a theme. `docs/usage.rst` describes the
 format.

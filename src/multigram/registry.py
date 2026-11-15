@@ -152,7 +152,6 @@ class DiagramType:
     example: str = ""
     flags: dict = field(default_factory=lambda: {"legend": "add a legend of the connection kinds"})
     palette: dict = field(default_factory=dict)
-    palettes: dict = field(default_factory=dict)  # theme base (e.g. "dark") -> colours that replace palette
     styles: dict = field(default_factory=dict)
     families: dict = field(default_factory=lambda: {"": "plain"})  # port family -> name in messages
     element_options: dict = field(default_factory=lambda: dict(GRID_ELEMENT_OPTIONS))

@@ -1,8 +1,7 @@
 """Themes: style classes to CSS, plus the layout and check constants.
 
-Built-in themes are `default` and `dark`. A theme file in TOML extends one of them:
+The default theme is the only built-in. A theme file in TOML overrides parts of it:
 
-  extends = "dark"          # default or dark (default: default)
   font_size = 13            # also small_size, big_size, line_height
   [palette]                 # colour keys of the core and of the diagram types
   boundary = "#FF8A80"
@@ -22,7 +21,6 @@ from .dsl import MultigramError
 from .geometry import num
 
 PALETTE = dict(fg="#3B3B3B", muted="#5C5F62", bg="#FFFFFF", surface="#F6F6F4", line="#B4B6B8")
-DARK = dict(fg="#DADCDE", muted="#A9ADB2", bg="#1E1F22", surface="#2B2D31", line="#6E7379")
 FONTS = {"html": "Lato, 'IBM Plex Sans', 'DejaVu Sans', Arial, sans-serif",
          "file": "'DejaVu Sans', Arial, sans-serif"}
 
@@ -64,7 +62,6 @@ class Theme:
     palette: dict = field(default_factory=lambda: dict(PALETTE))
     styles: dict = field(default_factory=lambda: dict(STYLES))
     fonts: dict = field(default_factory=lambda: dict(FONTS))
-    base: str = "default"  # built-in theme it extends; selects the palette variant of a diagram type
     grid: float = 20
     line_height: float = 15
     font_size: float = 12
@@ -77,7 +74,7 @@ class Theme:
 
     def for_type(self, dtype):
         """Add the defaults of a diagram type; the theme's own entries win."""
-        palette = {**dtype.palette, **dtype.palettes.get(self.base, {}), **self.palette}
+        palette = {**dtype.palette, **self.palette}
         return replace(self, palette=palette, styles={**self.styles, **{
             k: v for k, v in dtype.styles.items() if k not in self.styles}})
 
@@ -93,19 +90,18 @@ class Theme:
 
 
 DEFAULT = Theme()
-THEMES = {"default": DEFAULT, "dark": Theme(palette=dict(DARK), base="dark")}
 
 
 def load(theme=None):
-    """A Theme from a Theme, a built-in name, or a path to a .toml file; None gives the default."""
-    if theme is None or isinstance(theme, Theme):
-        return theme or DEFAULT
-    if isinstance(theme, str) and theme in THEMES:
-        return THEMES[theme]
+    """A Theme from a Theme, the name default, or a path to a .toml file; None gives the default."""
+    if theme is None or theme == "default":
+        return DEFAULT
+    if isinstance(theme, Theme):
+        return theme
     try:
         data = tomllib.loads(Path(theme).read_text(encoding="utf-8"))
     except (OSError, tomllib.TOMLDecodeError) as e:
-        raise MultigramError(f"theme '{theme}': {e} (built-in themes: {', '.join(THEMES)})") from e
+        raise MultigramError(f"theme '{theme}': {e} (give default or a .toml file)") from e
     try:
         return parse(data)
     except ValueError as e:
@@ -129,10 +125,7 @@ def parse(data):
             raise ValueError(f"unknown {where} {', '.join(bad)} (valid: {', '.join(valid)})")
 
     tables = ("palette", "fonts", "styles")
-    check("key", data, ("extends",) + tables + CONSTANTS)
-    base = data.get("extends", "default")
-    if base not in THEMES:
-        raise ValueError(f"extends = '{base}': not a built-in theme ({', '.join(THEMES)})")
+    check("key", data, tables + CONSTANTS)
     for t, valid in (("palette", known("palette")), ("fonts", FONTS), ("styles", known("styles"))):
         if not isinstance(data.get(t, {}), dict):
             raise ValueError(f"{t} must be a table")
@@ -142,9 +135,9 @@ def parse(data):
     for k in CONSTANTS:
         if k in data and (not isinstance(data[k], (int, float)) or data[k] <= 0):
             raise ValueError(f"{k} must be a positive number")
-    b = THEMES[base]
-    theme = replace(b, base=base, palette={**b.palette, **data.get("palette", {})},
-                    fonts={**b.fonts, **data.get("fonts", {})}, styles={**b.styles, **data.get("styles", {})},
+    d = DEFAULT
+    theme = replace(d, palette={**d.palette, **data.get("palette", {})},
+                    fonts={**d.fonts, **data.get("fonts", {})}, styles={**d.styles, **data.get("styles", {})},
                     **{k: data[k] for k in CONSTANTS if k in data})
     fields = set(theme.values()) | set(known("palette"))
     for k, v in data.get("styles", {}).items():

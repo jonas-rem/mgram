@@ -64,5 +64,5 @@ directory; generated images do not go into the repository.
    `multigram freeze FILE` writes the placer's `col` and `row` on each
    element and group. Then change single values.
 
-The theme (`--theme dark`, `multigram_theme` in `conf.py`) is presentation;
+The theme (`--theme theme.toml`, `multigram_theme` in `conf.py`) is presentation;
 never put it into the source.

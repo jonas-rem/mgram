@@ -42,7 +42,7 @@ class Diagram:
 def build(model, theme=None, title="diagram", base=None, size=None):
     """Model -> Diagram: build the scene with the type's build (default: grid pipeline) and run all checks.
 
-    theme: a Theme, a built-in name (default, dark) or the path of a .toml theme file.
+    theme: a Theme, the name default or the path of a .toml theme file.
     size: small, medium, large or tall; replaces the size setting of the source."""
     if size is not None:
         if size not in SIZES:

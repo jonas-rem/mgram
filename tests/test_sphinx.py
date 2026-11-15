@@ -94,7 +94,8 @@ def test_detail_links_across_documents(tmp_path):
 def test_detail_links_to_the_figure_without_overrides(tmp_path):
     src = project(tmp_path, {"top.mgram": DETAIL, "sub.mgram": OK,
                              "index.rst": "T\n=\n\n.. toctree::\n\n   sub\n\n.. multigram:: top.mgram\n\n"
-                                          ".. multigram:: sub.mgram\n   :name: fig-dark\n   :theme: dark\n",
+                                          ".. multigram:: sub.mgram\n   :name: fig-themed\n   :theme: t.toml\n",
+                             "t.toml": '[palette]\nfg = "#000001"\n',
                              "sub.rst": "S\n=\n\n.. multigram:: sub.mgram\n   :name: fig-sub\n"})
     assert build(src, tmp_path / "out") == ""
     assert '<a href="sub.html#fig-sub">' in (tmp_path / "out/html/index.html").read_text()
