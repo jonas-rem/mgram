@@ -1,5 +1,5 @@
 from multigram import scene as sc
-from multigram.check import geometric
+from multigram.check import geometric, size
 from multigram.theme import DEFAULT
 
 
@@ -85,8 +85,35 @@ def test_label_fit():
 
 def test_size_proposes_next_setting():
     s = sc.Scene(size="small", size_line=4, elements=[shape("a", (0, 0, 500, 100))])
-    (f,) = found(s, "size")
-    assert f.line == 4 and "528 x 128" in f.message and "size medium" in f.fix
+    (f,) = size(s, DEFAULT)
+    assert f.line == 4 and "528 x 128" in f.message and "size medium" in f.fix and "shorten" not in f.fix
     s.size = "large"
     s.elements = [shape("a", (0, 0, 2000, 100))]
-    assert "split" in found(s, "size")[0].fix
+    assert "split" in size(s, DEFAULT)[0].fix
+
+
+def test_size_tolerance_and_shorter_labels_first():
+    s = sc.Scene(elements=[shape("a", (0, 0, 712, 100))], lines=[wire("x", [(0, 120), (200, 120)])],
+                 labels=[sc.LabelBox((50, 112, 150, 127), ["long label"], "x (line 1)", 1)])
+    assert size(s, DEFAULT) == []  # 740 px, within 3 % of 720
+    s.elements[0].box = (0, 0, 760, 100)
+    (f,) = size(s, DEFAULT, vertical=True)
+    assert f.fix.startswith("shorten the longest labels ('long label'), or try the flag vertical")
+
+
+def test_label_between_two_parallel_lines():
+    lines = [wire("x", [(0, 0), (200, 0)]), wire("y", [(0, 26), (200, 26)], 2)]
+    label = sc.LabelBox((80, 6, 120, 21), ["data"], "x (line 1)", 1)
+    (f,) = found(sc.Scene(lines=lines, labels=[label]), "label-between")
+    assert "label 'data' of x (line 1) lies as close to y (line 2)" in f.message
+    lines[1].pts = [(0, 60), (200, 60)]
+    assert found(sc.Scene(lines=lines, labels=[label]), "label-between") == []
+
+
+def test_label_fix_names_a_crowded_side():
+    box = shape("f", (100, 0, 140, 40))
+    lines = [sc.Wire(f"w{i}", "l", [(100, 5 + 10 * i), (0, 5 + 10 * i)], 1, ("f", "x")) for i in range(4)]
+    labels = [sc.LabelBox((20, 0, 60, 15), ["a"], "w0 (line 1)", 1), sc.LabelBox((30, 5, 70, 20), ["b"],
+                                                                                  "w1 (line 1)", 1)]
+    fixes = {f.fix for f in found(sc.Scene(elements=[box], lines=lines, labels=labels), "label-overlap")}
+    assert "4 lines on the west side of f; make f taller or attach one of them to another side (f.n)" in fixes

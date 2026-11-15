@@ -1,0 +1,543 @@
+"""Layered placer for box-and-arrow diagrams (D3), after Sugiyama.
+
+A block is the diagram or a group; its units are its elements and its direct subgroups. Steps:
+
+1. columns: per block, inner blocks first, cycles are broken by a greedy order and each unit takes
+   the column after its predecessors (longest path); a `col` hint replaces the computed value;
+2. order: barycentre sweeps order each layer; a group stays contiguous; a line that spans several
+   layers takes a slot in each layer it passes;
+3. rows: the order of the units of a block, from the sweeps; a `row` hint replaces the computed one;
+4. coordinates: along the flow one column per layer, with gaps wide enough for line labels and
+   frames; across the flow each block stacks its units in row order and pulls each towards its
+   neighbours;
+5. the router finds the lines' paths; the slots keep room for them.
+
+All values are grid units."""
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass, field
+
+from .dsl import MultigramError
+from .text import width
+
+GAP = 2.5  # minimum gap between two columns
+SPACE = 1.5  # minimum gap between neighbours across the flow
+PAD = 0.5  # frame padding, as in grid.frames
+SWEEPS = 8
+
+OPTIONS = {
+    "col": "placer hint: column in the layout of its block (the diagram or its group), 0 first",
+    "row": "placer hint: order across the flow in its block, smaller first; any number, e.g. 1.5",
+}
+FLAGS = {"vertical": "the placer lays the flow out from top to bottom (default: left to right)"}
+
+HELP = """\
+Layout (placer)
+  Without `at`, the placer lays the diagram out; each render recomputes it.
+  The flow runs left to right, or top to bottom with the flag `vertical`.
+  A block is the diagram or a group; each element and each group sits in a
+  cell of the block around it: `col` counts columns along the flow from 0,
+  `row` orders the units across it (with `vertical`: col counts rows from the
+  top, row orders left to right).
+
+  Direction: an element sits in the column after the elements that send to
+  it, a source just before its first receiver. Where lines form a cycle, the
+  placer reverses as few as it can; among equal choices the line written
+  first keeps its direction. {sinks}Statement order only breaks ties.
+
+  Hints: `col=N` and `row=N` on an element or a group replace the value that
+  the placer computes; it computes the others, and always the gaps, frame
+  sizes and routes. Empty columns close up, and a group spans as many
+  columns of its block as it holds. A row only orders the units that share a
+  column (row=0 first, row=1.5 between 1 and 2); across columns the lines
+  decide, as the placer aligns each unit with a neighbour where it can.
+  Common hints: row=0 on the element that should be on top, col=N+1 to move
+  a unit after the unit in column N.
+
+  Freeze: `multigram freeze FILE` writes col and row on each element and
+  group and leaves the render as it is; then change single values, and the
+  spacing follows. `at X,Y` on every element is the manual mode. `via` fixes
+  a route that the router cannot find and stays the exception.
+
+  Room for labels: the gap between two columns grows with the longest label
+  of a line that crosses it, so a long label widens the diagram; a label sits
+  on its line. Two lines between units of one column carry their labels
+  beside them, which widens the column.
+
+  Units: w, h and `at` use grid units of {grid} px. Findings give px of the
+  SVG; --png scales by 1.5, so measure in the SVG or divide by 1.5.
+
+  Findings: size: shorten the labels it names, try the flag vertical, or use
+  a larger size or a split. label-overlap, label-between: the fix names the
+  crowded side; enlarge that element (h=, w=) or attach a line to another
+  side (id.n). border, frame, crossings or a detour: freeze, then change the
+  row or col of one element and render again."""
+
+
+@dataclass
+class Placement:
+    """What a placer proposes, in grid units."""
+    positions: dict  # element id -> (x, y)
+    cells: dict = field(default_factory=dict)  # element or group id -> (col, row), for freeze
+
+
+@dataclass
+class Node:
+    """An element, or the slot of a line in a layer it passes."""
+    id: str
+    layer: int
+    along: float  # extent along the flow
+    across: float
+    chain: tuple  # enclosing groups, outermost first
+    idx: int  # tie-break
+
+
+@dataclass
+class Unit:
+    """A unit of a block while it is packed across the flow."""
+    lo: int  # first and last layer
+    hi: int
+    extent: float
+    rel: dict = field(default_factory=dict)  # node id -> centre relative to the unit's start
+
+
+def median(xs):
+    xs = sorted(xs)
+    return (xs[(len(xs) - 1) // 2] + xs[len(xs) // 2]) / 2
+
+
+def unit_of(chain, v, block):
+    """The unit of `block` that holds node v with enclosing groups `chain`, None if v lies outside."""
+    if block is None:
+        return chain[0] if chain else v
+    if block not in chain:
+        return None
+    i = chain.index(block) + 1
+    return chain[i] if i < len(chain) else v
+
+
+# ---------------------------------------------------------------- 1. columns
+
+def greedy_order(units, edges):
+    """Order with few edges against it (Eades): sinks go last, sources first, else the unit with the
+    largest surplus of outgoing edges; ties go to the source of the first edge, then to the first
+    unit."""
+    left, head, tail = list(units), [], []
+    edges = [(a, b) for a, b in edges if a != b]
+
+    def deg(u, end):
+        return sum(e[end] == u and e[1 - end] in left for e in edges)
+
+    while left:
+        sinks = [u for u in left if deg(u, 0) == 0]
+        sources = [u for u in left if deg(u, 1) == 0 and u not in sinks]
+        if sinks or sources:
+            for u in sinks:
+                left.remove(u)
+            tail[:0] = sinks[::-1]
+            for u in sources:
+                left.remove(u)
+            head += sources
+            continue
+        best = max(deg(u, 0) - deg(u, 1) for u in left)
+        cands = [u for u in left if deg(u, 0) - deg(u, 1) == best]
+        u = next((a for a, b in edges if a in cands and b in left), cands[0])
+        left.remove(u)
+        head.append(u)
+    return head + tail
+
+
+def layer_block(units, edges, span, hints, attached=None):
+    """Local columns of the units of one block. A unit takes the column after its predecessors, a
+    source the column before its first successor, an attached unit the column of its partner, a hint
+    its own; then empty columns close up."""
+    attached = {u: p for u, p in (attached or {}).items() if u in units and u not in hints}
+    edges = [(a, b) for a, b in edges if a not in attached and b not in attached]
+    order = greedy_order([u for u in units if u not in attached], edges)
+    rank = {u: n for n, u in enumerate(order)}
+    preds, succs = {u: [] for u in units}, {u: [] for u in units}
+    for a, b in edges:
+        if a != b:
+            a, b = (a, b) if rank[a] < rank[b] else (b, a)
+            preds[b].append(a)
+            succs[a].append(b)
+    col = {}
+    for u in order:
+        col[u] = hints[u] if u in hints else max((col[p] + span[p] for p in preds[u]), default=0)
+    for u in order:
+        if u not in hints and not preds[u] and succs[u]:
+            col[u] = min(col[s] for s in succs[u]) - span[u]
+    col.update({u: col[p] for u, p in attached.items()})
+    used = sorted({c for u in units for c in range(col[u], col[u] + span[u])})
+    new = {c: n for n, c in enumerate(used)}
+    return {u: new[col[u]] for u in units}
+
+
+def columns(model, kids, sinks, hints):
+    """{unit: local column}, {unit: number of columns}, {attached sink: partner}, inner blocks first.
+    A sink sits after the elements it exchanges flows with, or, when that is one element of its group,
+    beside it."""
+    col, span = {}, {}
+    edges = [(c.a.id, c.b.id) for c in model.connections]
+    attached = {}
+    for s in sinks:
+        group = model.elements[s].group
+        partners = {a if z == s else z for a, z in edges if s in (a, z)} - {s}
+        if len(partners) == 1 and not partners & sinks and model.elements[min(partners)].group == group:
+            attached[s] = partners.pop()
+
+    def block(b):
+        for u in kids[b]:
+            span[u] = 1
+            if u in model.groups:
+                block(u)
+        es = []
+        for a, z in edges:
+            ua, uz = (unit_of(chain(model.groups, model.elements[v].group), v, b) for v in (a, z))
+            if ua and uz and ua != uz:
+                es.append((uz, ua) if a in sinks and z not in sinks else (ua, uz))
+        col.update(layer_block(kids[b], es, span, {u: hints[u][0] for u in kids[b] if hints[u][0] is not None},
+                               attached))
+        if b is not None:
+            span[b] = max((col[u] + span[u] for u in kids[b]), default=1)
+
+    block(None)
+    return col, span, attached
+
+
+# ---------------------------------------------------------------- 2. order
+
+def sweep(nodes, links, groups, follow):
+    """Per layer, the node ids in order: barycentre sweeps, alternately down and up, keep the order
+    with the fewest crossings; then neighbours of one block swap while that removes crossings. A node
+    sorts by the keys of its groups first, so that each group stays contiguous; follow: {node: node
+    that it follows directly}."""
+    n = max((v.layer for v in nodes.values()), default=-1) + 1
+    links = [(a, b) for a, b in links if nodes[a].layer != nodes[b].layer]
+    up = {v: [a for a, b in links if b == v] for v in nodes}
+    dn = {v: [b for a, b in links if a == v] for v in nodes}
+    layers = [[v for v in nodes if nodes[v].layer == k] for k in range(n)]
+    pos = {}
+
+    def reindex(row):
+        for i, v in enumerate(row):
+            pos[v] = i - (len(row) - 1) / 2
+
+    def crossings(k):  # between layer k and k + 1
+        es = [(pos[a], pos[b]) for a, b in links if nodes[a].layer == k]
+        return sum((a - c) * (b - d) < 0 for i, (a, b) in enumerate(es) for c, d in es[i + 1:])
+
+    for row in layers:
+        reindex(row)
+    best = (sum(map(crossings, range(n))), [list(row) for row in layers])
+    for it in range(SWEEPS):
+        gkey = group_keys(nodes, pos, groups)
+        near, far = (up, dn) if it % 2 == 0 else (dn, up)
+        for k in range(1, n) if it % 2 == 0 else range(n - 2, -1, -1):
+            def key(v):
+                bary = sum(pos[u] for u in near[v]) / len(near[v]) if near[v] else pos[v]
+                tie = sum(pos[u] for u in far[v]) / len(far[v]) if far[v] else pos[v]
+                return tuple(gkey[g] for g in nodes[v].chain) + ((bary, tie, nodes[v].idx),)
+            row = sorted((v for v in layers[k] if v not in follow), key=key)
+            for v in layers[k]:
+                if v in follow:
+                    row.insert(row.index(follow[v]) + 1, v)
+            layers[k][:] = row
+            reindex(layers[k])
+        total = sum(map(crossings, range(n)))
+        if total <= best[0]:
+            best = (total, [list(row) for row in layers])
+    layers = best[1]
+    for row in layers:
+        reindex(row)
+    for _ in range(4):
+        better = False
+        for k, row in enumerate(layers):
+            for i in range(len(row) - 1):
+                if nodes[row[i]].chain != nodes[row[i + 1]].chain or row[i] in follow or row[i + 1] in follow:
+                    continue
+                before = crossings(k - 1) + crossings(k)
+                row[i], row[i + 1] = row[i + 1], row[i]
+                reindex(row)
+                if crossings(k - 1) + crossings(k) < before:
+                    better = True
+                else:
+                    row[i], row[i + 1] = row[i + 1], row[i]
+                    reindex(row)
+        if not better:
+            break
+    return layers, pos
+
+
+def group_keys(nodes, pos, groups):
+    """{group: (mean position of its nodes, statement line)}."""
+    out = {}
+    for g, grp in groups.items():
+        ps = [pos[v] for v in nodes if g in nodes[v].chain]
+        out[g] = (sum(ps) / len(ps) if ps else 0, grp.line)
+    return out
+
+
+# ---------------------------------------------------------------- 3. rows
+
+def block_order(b, kids, nodes, layers, pos, gkey, rows):
+    """Units of block b across the flow: its elements and groups sorted by row (a hint first, then
+    the computed rank), each followed by the slots that followed it in the sweeps."""
+    reals = kids[b]
+    key = {u: gkey[u] if u in gkey else (pos[u], nodes[u].idx) for u in reals}
+    rank = {u: n for n, u in enumerate(sorted(reals, key=key.get))}
+    final = sorted(reals, key=lambda u: (rank[u] if rows.get(u) is None else rows[u], rows.get(u) is None,
+                                         rank[u]))
+    after = {}
+    for row in layers:
+        prev = None
+        for v in row:
+            u = unit_of(nodes[v].chain, v, b)
+            if u is None:
+                continue
+            if u in kids[b]:
+                prev = u
+            elif u not in after.get(prev, []):
+                after.setdefault(prev, []).append(u)
+    out = after.get(None, [])
+    for u in final:
+        out += [u] + after.get(u, [])
+    return out, {u: n for n, u in enumerate(final)}
+
+
+# ---------------------------------------------------------------- 4. coordinates
+
+def flat_room(labels, label_ext, down):
+    """(gap, column width or 0) for the labelled lines between two units of one layer. A label sits on
+    its line; the labels of two vertical lines sit beside them, one each side, which widens the
+    column."""
+    ext = [label_ext(lab) for lab in labels]
+    gap = max(e[1] for e in ext) + 1.2
+    return gap, 2 * max(e[0] for e in ext) + 1.6 if len(ext) > 1 and not down else 0
+
+def pack(units, targets, sep):
+    """Start of each unit across the flow. Units that share a layer keep their order with sep(k, m)
+    between them: first stacked, then each moved in turn to the median of its targets as far as the
+    others allow; last, for straight lines, the units with most lines first align with the nearest
+    target that the others allow, preferring units already aligned, slots and neighbours with many
+    lines. targets(k, at) -> [(wanted start, index of the neighbour's unit, the neighbour is a slot,
+    number of the neighbour's lines)]."""
+    n = len(units)
+    meets = [[m for m in range(n) if units[m].lo <= units[k].hi and units[k].lo <= units[m].hi] for k in range(n)]
+    at = []
+    for k, u in enumerate(units):
+        at.append(max((at[m] + units[m].extent + sep(m, k) for m in meets[k] if m < k), default=0))
+
+    def bounds(k):
+        lo = max((at[m] + units[m].extent + sep(m, k) for m in meets[k] if m < k), default=-math.inf)
+        return lo, min((at[m] - sep(k, m) - units[k].extent for m in meets[k] if m > k), default=math.inf)
+
+    for it in range(10):
+        for k in range(n) if it % 2 == 0 else range(n - 1, -1, -1):
+            ts = [t[0] for t in targets(k, at)]
+            if ts:
+                lo, hi = bounds(k)
+                at[k] = max(lo, min(hi, median(ts)))
+    fixed = set()
+    for k in sorted(range(n), key=lambda k: (-len(targets(k, at)), k)):
+        lo, hi = bounds(k)
+        fits = [(m not in fixed, not slot, -deg, abs(t - at[k]), t) for t, m, slot, deg in targets(k, at)
+                if lo - 0.01 <= t <= hi + 0.01]
+        if fits:
+            at[k] = min(fits)[-1]
+        fixed.add(k)
+    return at
+
+
+def across(b, seq, kids, nodes, nbrs, room, gspan, glabel):
+    """Pack block b and its subgroups: (extent, {node id: centre relative to the block's start}).
+    room: {(node, node): gap} for nodes in one layer joined by a labelled line; glabel(group): room
+    for the frame label across the flow (extent at the start, minimum extent)."""
+    units = []
+    for u in seq[b]:
+        if u in kids:  # a group
+            h, rel = across(u, seq, kids, nodes, nbrs, room, gspan, glabel)
+            if rel:
+                top, least = glabel(u)
+                top += PAD + max(0, least - h - 2 * PAD) / 2
+                units.append(Unit(*gspan[u], max(top + h + PAD, least), {v: top + c for v, c in rel.items()}))
+        else:
+            v = nodes[u]
+            units.append(Unit(v.layer, v.layer, v.across, {u: v.across / 2}))
+    owner = {v: m for m, w in enumerate(units) for v in w.rel}
+
+    def targets(k, at):
+        return [(at[owner[x]] + units[owner[x]].rel[x] - c, owner[x], x.startswith("~"), len(set(nbrs[x])))
+                for v, c in units[k].rel.items() for x in nbrs[v] if x in owner and owner[x] != k]
+
+    def sep(k, m):
+        return max([SPACE] + [room.get((v, w), 0) for v in units[k].rel for w in units[m].rel])
+
+    at = pack(units, targets, sep)
+    if not units:
+        return 0, {}
+    low = min(at)
+    return (max(a + u.extent for a, u in zip(at, units)) - low,
+            {v: a + c - low for a, u in zip(at, units) for v, c in u.rel.items()})
+
+
+def along(layers, nodes, paths, pairs, model, gspan, label_ext, glabel, down):
+    """Start and width of each layer: a gap leaves room for the labels of the lines that cross it and
+    for the frame borders that close and open there; a layer is as wide as the label of a frame
+    around it alone. glabel(group): room for the frame label along the flow (extent at the start,
+    minimum extent)."""
+    n = len(layers)
+    widths = [max((nodes[v].along for v in row), default=0) for row in layers]
+    for g, (lo, hi) in gspan.items():
+        if lo == hi:
+            widths[lo] = max(widths[lo], glabel(g)[1] - 2 * PAD)
+    need = [0.0] * n
+    for pair, path in paths.items():
+        labels = [model.connections[i].label for i in pairs[pair] if model.connections[i].label]
+        k = nodes[path[0]].layer
+        if len(path) == 2 and labels and k != nodes[path[1]].layer:
+            need[k] = max(need[k], max(label_ext(lab)[0] for lab in labels) + 1.2)
+        elif k == nodes[path[1]].layer and flat_room(labels, label_ext, down)[1]:
+            widths[k] = max(widths[k], flat_room(labels, label_ext, down)[1])
+    start = [0.0]
+    for k in range(n - 1):
+        closing = max((sum(PAD for g in nodes[v].chain if gspan[g][1] == k) for v in layers[k]), default=0)
+        opening = max((sum(PAD + glabel(g)[0] for g in nodes[v].chain if gspan[g][0] == k + 1)
+                       for v in layers[k + 1]), default=0)
+        start.append(start[k] + widths[k] + max(GAP, need[k]) + closing + opening)
+    return start, widths
+
+
+# ---------------------------------------------------------------- the placer
+
+def chain(groups, gid):
+    """gid and the groups around it, outermost first."""
+    out = []
+    while gid:
+        out.insert(0, gid)
+        gid = groups[gid].parent
+    return out
+
+
+def blocks(model):
+    """{block: [units in statement order]}; block None is the diagram."""
+    kids = {None: [], **{g: [] for g in model.groups}}
+    items = [(g.line, g.parent, g.id) for g in model.groups.values()]
+    items += [(e.line, e.group, e.id) for e in model.elements.values()]
+    for _, b, u in sorted(items):
+        kids[b].append(u)
+    return kids
+
+
+def read_hints(model):
+    """{unit: (col or None, row or None)}."""
+    out = {}
+    for u in list(model.elements.values()) + list(model.groups.values()):
+        col, row = u.opts.get("col"), u.opts.get("row")
+        try:
+            col = None if col is None else int(col)
+            row = None if row is None else float(row)
+        except (TypeError, ValueError):
+            col = -1
+        if col is not None and col < 0:
+            raise MultigramError(f"{u.kind} {u.id}: col must be an integer >= 0 and row a number", u.line)
+        out[u.id] = (col, row)
+    return out
+
+
+def layer_starts(kids, col, span, groups):
+    """Global layer of each unit, and the first and last layer of each group."""
+    start = {}
+
+    def walk(b, s):
+        for u in kids[b]:
+            start[u] = s + col[u]
+            if u in groups:
+                walk(u, start[u])
+
+    walk(None, 0)
+    return start, {g: (start[g], start[g] + span[g] - 1) for g in groups}
+
+
+def slots(model, nodes, gspan, slot_size):
+    """Lines between the same two elements form a pair, which takes a slot node in each layer between
+    its ends: inside the frame of an end's group where that spans the layer. Adds the slots to nodes;
+    -> ({pair: [connection index]}, {pair: node ids from the lower layer to the higher})."""
+    groups, pairs, paths = model.groups, {}, {}
+    for i, c in enumerate(model.connections):
+        if c.a.id != c.b.id:
+            pairs.setdefault(next((p for p in pairs if set(p) == {c.a.id, c.b.id}), (c.a.id, c.b.id)), []).append(i)
+    for pair, idx in pairs.items():
+        a, b = sorted(pair, key=lambda v: nodes[v].layer)
+        path, common = [a], tuple(x for x, y in zip(nodes[a].chain, nodes[b].chain) if x == y)
+        for k in range(nodes[a].layer + 1, nodes[b].layer):
+            inner = [x for x in nodes[a].chain + nodes[b].chain if gspan[x][0] <= k <= gspan[x][1]]
+            deepest = max(inner, key=lambda x: len(chain(groups, x)), default=None)
+            path.append(f"~{idx[0]}.{k}")
+            nodes[path[-1]] = Node(path[-1], k, 0, slot_size(idx), tuple(chain(groups, deepest)) if deepest
+                                   else common, len(nodes))
+        paths[pair] = path + [b]
+    return pairs, paths
+
+
+def layered(model, dtype, boxes, theme):
+    """-> Placement. boxes: {element id: outline (x0, y0, x1, y1) around its anchor} in grid units."""
+    g, down, groups = theme.grid, "vertical" in model.flags, model.groups
+
+    def ext(w, h):  # (along the flow, across it)
+        return (h, w) if down else (w, h)
+
+    def label_ext(lines):
+        return ext(max((width(s, theme.font_size) for s in lines), default=0) / g, len(lines) * theme.line_height / g)
+
+    def flabel(gid):  # (width, height) of a frame label with its margins
+        lines = groups[gid].label
+        return ((max((width(s, theme.font_size, i == 0) for i, s in enumerate(lines)), default=-12) + 12) / g,
+                len(lines) * theme.line_height / g)
+
+    def labels(idx):
+        return [model.connections[i].label for i in idx if model.connections[i].label]
+
+    # 1. columns
+    kids, hints = blocks(model), read_hints(model)
+    sinks = {e.id for e in model.elements.values() if dtype.elements[e.kind].sink}
+    col, span, attached = columns(model, kids, sinks, hints)
+    start, gspan = layer_starts(kids, col, span, groups)
+
+    # 2. order
+    nodes = {v: Node(v, start[v], *ext(boxes[v][2] - boxes[v][0], boxes[v][3] - boxes[v][1]),
+                     tuple(chain(groups, e.group)), n) for n, (v, e) in enumerate(model.elements.items())}
+    pairs, paths = slots(model, nodes, gspan,
+                         lambda idx: sum(max(1, label_ext(model.connections[i].label)[1]) if down else 1 for i in idx))
+    links = [(u, w) for p in paths.values() for u, w in zip(p, p[1:])]
+    layers, pos = sweep(nodes, links, groups, {s: p for s, p in attached.items() if nodes[s].layer == nodes[p].layer})
+
+    # 3. rows
+    gkey, seq, rank = group_keys(nodes, pos, groups), {}, {}
+    for b in kids:
+        seq[b], r = block_order(b, kids, nodes, layers, pos, gkey, {u: hints[u][1] for u in kids[b]})
+        rank.update(r)
+
+    # 4. coordinates
+    nbrs = {v: [a for a, b in links if b == v] + [b for a, b in links if a == v] for v in nodes}
+    room = {}  # a line within a layer needs room for its label on it
+    for (a, b), idx in pairs.items():
+        if nodes[a].layer == nodes[b].layer and labels(idx):
+            room[(a, b)] = room[(b, a)] = flat_room(labels(idx), label_ext, down)[0]
+    cross = across(None, seq, kids, nodes, nbrs, room, gspan,
+                   lambda gid: (flabel(gid)[0], 0) if down else (flabel(gid)[1], 0))[1]
+    lstart, widths = along(layers, nodes, paths, pairs, model, gspan, label_ext,
+                           lambda gid: (0, 0) if down else (0, flabel(gid)[0]), down)
+
+    # positions on the half grid, the outline starting at 2,2
+    mid = [s + w / 2 for s, w in zip(lstart, widths)]
+    lmin = min((mid[nodes[v].layer] - nodes[v].along / 2 for v in model.elements), default=0)
+    cmin = min((cross[v] - nodes[v].across / 2 for v in model.elements), default=0)
+    out = {}
+    for v in model.elements:
+        x0, y0, x1, y1 = boxes[v]
+        l, c = round((mid[nodes[v].layer] - lmin + 2) * 2) / 2, round((cross[v] - cmin + 2) * 2) / 2
+        x, y = (c, l) if down else (l, c)
+        out[v] = (x - (x0 + x1) / 2, y - (y0 + y1) / 2)
+    return Placement(out, {u: (col[u], rank[u]) for u in col})

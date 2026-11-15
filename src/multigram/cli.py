@@ -1,4 +1,4 @@
-"""Command line: render, types, help, catalog.
+"""Command line: render, freeze, types, help, catalog.
 
 Exit codes: 0 no finding, 1 findings, 2 syntax, usage or output error."""
 from __future__ import annotations
@@ -6,11 +6,13 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import textwrap
 from pathlib import Path
 
-from . import catalog, check, diagram_types, get_type, grid, render
+from . import catalog, check, diagram_types, freeze, get_type, grid, render
 from .dsl import MultigramError
-from .registry import SIDES
+from .place import HELP as PLACER_HELP
+from .registry import DETAIL, SIDES
 from .theme import DEFAULT
 
 
@@ -35,7 +37,8 @@ def cmd_render(a):
     name = "<stdin>" if a.file == "-" else a.file
     try:
         text = sys.stdin.read() if a.file == "-" else Path(a.file).read_text(encoding="utf-8")
-        d = render(text, title="diagram" if a.file == "-" else Path(a.file).stem)
+        d = render(text, title="diagram" if a.file == "-" else Path(a.file).stem,
+                   base=None if a.file == "-" else Path(a.file).parent)
     except MultigramError as e:
         if a.json:
             print(json.dumps({"file": name, "error": {"line": e.line, "message": e.message}, "findings": []}))
@@ -57,6 +60,24 @@ def cmd_render(a):
     return 1 if d.findings else 0
 
 
+def cmd_freeze(a):
+    name = "<stdin>" if a.file == "-" else a.file
+    try:
+        text = sys.stdin.read() if a.file == "-" else Path(a.file).read_text(encoding="utf-8")
+        out = freeze(text)
+        if a.file == "-":
+            sys.stdout.write(out)
+        elif out != text:
+            Path(a.file).write_text(out, encoding="utf-8")
+    except MultigramError as e:
+        print(f"{name}:{e.line or 1}: error: {e.message}", file=sys.stderr)
+        return 2
+    except OSError as e:
+        print(f"multigram: {e}", file=sys.stderr)
+        return 2
+    return 0
+
+
 def cmd_types(a):
     for name, t in diagram_types().items():
         print(f"{name:12} {t.doc.split(chr(10))[0]}")
@@ -68,47 +89,71 @@ def describe(dtype):
     out = [dtype.name, "", dtype.doc, "", "Syntax"]
     flags = " ".join(f"[{f}]" for f in dtype.flags)
     sizes = ", ".join(f"{k} {w}x{h}" for k, (w, h) in DEFAULT.sizes.items())
+    at = "[at X,Y]" if dtype.placer else "at X,Y"
     out += [f"  {dtype.name} {flags}".rstrip() + "    first line; # starts a comment line",
-            "  <kind> <id> at X,Y [options] [: label]",
+            f"  <kind> <id> {at} [options] [: label]",
             "  <kind> <a>[.port] -> <b>[.port] [via X,Y X,Y ...] [options] [: label]",
             "  <group> <id> [options] [: label] {     ... elements ...     }",
             "  text at X,Y : label",
             f"  size small|medium|large    maximum px: {sizes}; default medium",
             "  allow <check> : <reason>   accept the findings of one check",
-            f"  Grid units: 1 unit = {DEFAULT.grid:g} px, x to the right, y down. Labels: line 1 | line 2.",
+            f"  Grid units: 1 unit = {DEFAULT.grid:g} px, x to the right, y down; --png scales by 1.5.",
+            "  Labels: line 1 | line 2.",
             "  Options are key=value or bare flags. Source files end in .mgram."]
     for f, doc in dtype.flags.items():
         out.append(f"  flag {f}: {doc}")
-    out += ["", "Options of all elements"] + [f"  {k:8} {v}" for k, v in dtype.element_options.items()]
+    out += ["", "Options of all elements"] + [f"  {k:8} {v}" for k, v in {**dtype.element_options,
+                                                                         **dtype.hint_options, **DETAIL}.items()]
     out += ["", "Elements (ports at rot=0)"]
     for k in dtype.elements.values():
         out.append(f"  {k.name}: {k.doc}")
         for o, doc in k.options.items():
             out.append(f"      {o}: {doc}")
-        sym = grid.make_symbol(k, {}, 0)
+        sym = grid.make_symbol(k, {}, 0, DEFAULT.grid)
         ports = []
         for n, p in sym.ports.items():
             bits = [SIDES[(p.nx, p.ny)]] + [x for x in (p.role, p.kind and f"expects {p.kind}",
                                                          p.family and f"{p.family} only",
                                                          "required" if p.need else "") if x]
             ports.append(f"{n} ({', '.join(bits)})")
+        if k.auto_ports:
+            ports.append("bare id: the side facing the other end; .n .e .s .w: that side")
         out.append(f"      ports: {'; '.join(ports) or 'none'}")
         if k.default_port:
             out.append(f"      bare id means port {k.default_port}")
     out += ["", "Connections"]
     for c in dtype.connections.values():
         fams = ", ".join(dtype.families.get(f, f) for f in sorted(c.families))
-        out.append(f"  {c.name}: {c.doc}; attaches to {fams} ports")
+        out.append(f"  {c.name}: {c.doc}" + (f"; attaches to {fams} ports" if len(dtype.families) > 1 else ""))
         for o, doc in c.options.items():
             out.append(f"      {o}: {doc}")
-    out += ["  options of all connections: " + "; ".join(f"{k}: {v}" for k, v in dtype.connection_options.items())]
+    if dtype.connection_options:
+        out += ["  options of all connections: " + "; ".join(f"{k}: {v}" for k, v in dtype.connection_options.items())]
     if dtype.groups:
         out += ["", "Groups"] + [f"  {g.name}: {g.doc}" for g in dtype.groups.values()]
+        out += [f"      {o}: {doc}" for o, doc in {**dtype.hint_options}.items()]
     out += ["", "Checks (each finding gives exit code 1; 'allow <check> : reason' accepts one)"]
     out += [f"  {k:14} {v}" for k, v in check.check_names(dtype).items()]
+    if dtype.placer:
+        sinks = [k.name for k in dtype.elements.values() if k.sink]
+        text = (f"Elements of kind {', '.join(sinks)} sit after the elements they exchange lines with, or "
+                f"beside the one element of their group they exchange lines with. ") if sinks else ""
+        out += [""] + place_help(text, DEFAULT.grid)
     if dtype.example:
         out += ["", "Example", ""] + ["  " + line for line in dtype.example.splitlines()]
     return "\n".join(out)
+
+
+def place_help(sinks, grid):
+    """The placer section, with the sentence on sinks wrapped into its paragraph."""
+    text = PLACER_HELP.format(sinks=sinks, grid=f"{grid:g}")
+    out = []
+    for para in text.split("\n\n"):
+        lines = para.splitlines()
+        head = [lines.pop(0)] if not lines[0].startswith("  ") else []
+        out += head + textwrap.wrap(" ".join(s.strip() for s in lines), 78, initial_indent="  ",
+                                    subsequent_indent="  ") + [""]
+    return out[:-1]
 
 
 def cmd_help(a):
@@ -135,6 +180,8 @@ def main(argv=None):
     r = sub.add_parser("render", help="render a diagram and run its checks")
     r.add_argument("file", help="source file (.mgram), - for stdin")
     r.add_argument("--json", action="store_true", help="findings as JSON on stdout")
+    fr = sub.add_parser("freeze", help="write the placer's positions into the source as at and via")
+    fr.add_argument("file", help="source file (.mgram), changed in place; - for stdin to stdout")
     sub.add_parser("types", help="list the diagram types")
     h = sub.add_parser("help", help="kinds, options, ports, checks and an example of a type")
     h.add_argument("type")
@@ -145,7 +192,8 @@ def main(argv=None):
         p.add_argument("--png", help="PNG file (needs cairosvg)")
         p.add_argument("--pdf", help="PDF file (needs cairosvg)")
     a = ap.parse_args(argv)
-    sys.exit({"render": cmd_render, "types": cmd_types, "help": cmd_help, "catalog": cmd_catalog}[a.cmd](a))
+    sys.exit({"render": cmd_render, "freeze": cmd_freeze, "types": cmd_types, "help": cmd_help,
+              "catalog": cmd_catalog}[a.cmd](a))
 
 
 if __name__ == "__main__":

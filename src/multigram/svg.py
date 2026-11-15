@@ -4,10 +4,7 @@ from __future__ import annotations
 import html as _html
 
 from . import scene as sc
-
-
-def f(v):
-    return f"{v:.1f}".rstrip("0").rstrip(".")
+from .geometry import num as f
 
 
 def esc(s):

@@ -1,0 +1,371 @@
+"""Orthogonal routing between ports, and auto ports on the sides of an outline. Pixels."""
+from __future__ import annotations
+
+import math
+from bisect import bisect_left, bisect_right
+from heapq import heappop, heappush
+
+from .geometry import collinear, crossing, gap, horizontal, inset, overlap, seg_box, seg_hits, seg_hits_ellipse
+
+SIDES = ("n", "e", "s", "w")
+
+
+def centre(box):
+    return (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
+
+
+# ---------------------------------------------------------------- auto ports
+
+def facing(box, t, prefer):
+    """Side of box that faces point t; prefer "h" or "v" decides for a diagonal t."""
+    (x, y), (cx, cy) = t, centre(box)
+    out_x, out_y = not box[0] <= x <= box[2], not box[1] <= y <= box[3]
+    if out_x or out_y:
+        horiz = out_x and (prefer == "h" or not out_y)
+    else:
+        horiz = abs(x - cx) * (box[3] - box[1]) >= abs(y - cy) * (box[2] - box[0])
+    if horiz:
+        return "e" if x > cx else "w"
+    return "s" if y > cy else "n"
+
+
+def reach(p, side, grid):
+    """How far an auto port may move from the middle of a side."""
+    x0, y0, x1, y1 = p.box
+    half = (y1 - y0 if side in "ew" else x1 - x0) / 2
+    return 0.6 * half if p.sym.round else half - min(grid / 2, half / 3)
+
+
+def side_point(p, side, off):
+    x0, y0, x1, y1 = p.box
+    (cx, cy), hw, hh = centre(p.box), (x1 - x0) / 2, (y1 - y0) / 2
+    if side in "ew":
+        d = hw * math.sqrt(max(0, 1 - (off / hh) ** 2)) if p.sym.round else hw
+        return cx + (d if side == "e" else -d), cy + off
+    d = hh * math.sqrt(max(0, 1 - (off / hw) ** 2)) if p.sym.round else hh
+    return cx + off, cy + (d if side == "s" else -d)
+
+
+def spread(ideal, pitch, half, sep):
+    """Offsets near the sorted ideal offsets, within +-half, in the same order: ideals closer than sep
+    (room for a label between two lines) form a block, which spaces its offsets by pitch."""
+    blocks = []  # [sum of ideals, count]
+
+    def extent(b):
+        r = (b[1] - 1) * pitch / 2
+        c = max(-half + r, min(half - r, b[0] / b[1]))
+        return c - r, c + r
+
+    for x in ideal:
+        blocks.append([x, 1])
+        while len(blocks) > 1 and extent(blocks[-1])[0] < extent(blocks[-2])[1] + sep - 0.01:
+            s, n = blocks.pop()
+            blocks[-1][0] += s
+            blocks[-1][1] += n
+    return [extent(b)[0] + k * pitch for b in blocks for k in range(b[1])]
+
+
+def attach(conns, grid, prefer):
+    """Auto ports: each end takes the side that faces its first via or the other end. A side with less
+    than 3/4 grid unit per end hands those whose other end lies beyond a corner to the neighbouring
+    side. The ends on a side keep the order of the other ends, so that they do not cross, keep a pitch
+    that leaves room for a label between two lines, and move as close to the other end as that
+    allows, so that lines run straight. A second pass uses the ports of the first."""
+    sides = {}  # (element id, side) -> [(end, other end, via or None, free)]
+    for r in conns:
+        for e, o, via in ((r.a, r.b, r.vias[:1]), (r.b, r.a, r.vias[-1:])):
+            if e.auto:
+                free = e.side is None and not via
+                e.side = e.side or facing(e.el.box, via[0] if via else centre(o.el.box), prefer)
+                e.pt = None
+                sides.setdefault((e.el.id, e.side), []).append((e, o, via[0] if via else None, free))
+    for (_, side), ends in list(sides.items()):
+        p = ends[0][0].el
+        if len(ends) < 2 or 2 * reach(p, side, grid) / (len(ends) - 1) >= 0.75 * grid:
+            continue
+        ax = 1 if side in "ew" else 0
+        for q in [q for q in ends if q[3]]:
+            c = centre(q[1].el.box)[ax]
+            if not p.box[ax] <= c <= p.box[ax + 2]:
+                ends.remove(q)
+                q[0].side = ("n" if c < p.box[1] else "s") if ax else ("w" if c < p.box[0] else "e")
+                sides.setdefault((p.id, q[0].side), []).append(q)
+    for _ in range(2):
+        for (_, side), ends in sides.items():
+            if not ends:
+                continue
+            p, ax = ends[0][0].el, 1 if side in "ew" else 0
+            other = [endpoint(o)[0] if o.pt or o.port else centre(o.el.box) for _, o, _, _ in ends]
+            target = [(via or o)[ax] for (_, _, via, _), o in zip(ends, other)]
+            order = sorted(range(len(ends)), key=lambda k: (target[k], other[k][ax], k))
+            half = reach(p, side, grid)
+            pitch = min(1.5 * grid, 2 * half / max(1, len(ends) - 1))
+            c = centre(p.box)[ax]
+            offs = spread([target[k] - c for k in order], pitch, half, min(pitch, grid))
+            h = grid / 2  # on the half grid if the middle is, rounded towards the middle
+            snapped = [math.copysign(math.floor(abs(o) / h + 0.5 - 1e-6) * h, o) for o in offs]
+            if abs(c / h - round(c / h)) < 0.01 and all(b - a > min(pitch, grid) - 0.01
+                                                         for a, b in zip(snapped, snapped[1:])):
+                offs = snapped
+            for k, off in zip(order, offs):
+                ends[k][0].pt = side_point(p, side, off)
+
+
+# ---------------------------------------------------------------- routing
+
+def leg(cur, t, fa, la, grid, cost=lambda pts: 0):
+    """Orthogonal points from cur to t; fa/la: axis ('h'/'v') of the first/last segment or None.
+
+    A middle segment takes the grid line nearest the middle at the lowest cost(points from cur to t)."""
+    (x0, y0), (x1, y1) = cur, t
+    if abs(x0 - x1) < 0.5 or abs(y0 - y1) < 0.5:
+        return [t]
+    fa = fa or ({"h": "v", "v": "h"}[la] if la else "h")
+    la = la or ("v" if fa == "h" else "h")
+    if fa != la:
+        return [(x1, y0) if fa == "h" else (x0, y1), t]
+    if fa == "h":
+        m = middle(x0, x1, grid, lambda m: cost([cur, (m, y0), (m, y1), t]))
+        return [(m, y0), (m, y1), t]
+    m = middle(y0, y1, grid, lambda m: cost([cur, (x0, m), (x1, m), t]))
+    return [(x0, m), (x1, m), t]
+
+
+def middle(a, b, grid, cost):
+    m0 = round((a + b) / grid) * grid / 2
+    lo, hi = sorted((a, b))
+    cands = [m0 + k // 2 * grid / 2 * (1 if k % 2 else -1) for k in range(1, int((hi - lo) / grid) * 2 + 2)]
+    return min([m for m in cands if lo < m < hi] or [m0], key=cost)
+
+
+def to_box(cur, box, fa):
+    (x, y), (x0, y0, x1, y1) = cur, box
+    if x0 <= x <= x1 and not y0 <= y <= y1:
+        return [(x, y0 if y < y0 else y1)]
+    if y0 <= y <= y1 and not x0 <= x <= x1:
+        return [(x0 if x < x0 else x1, y)]
+    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+    if fa == "h":
+        return [(cx, y), (cx, y0 if y < y0 else y1)]
+    return [(x, cy), (x0 if x < x0 else x1, cy)]
+
+
+def endpoint(e):
+    """(point, axis of the line there or None) of a connection end."""
+    if e.auto:
+        return e.pt, ("h" if e.side in "ew" else "v")
+    if e.port is None:
+        return (e.el.x, e.el.y), None
+    x, y, nx, ny = e.el.port(e.port)
+    return (x, y), ("h" if nx else "v")
+
+
+def simplify(pts):
+    out = [pts[0]]
+    for q in pts[1:]:
+        if math.dist(q, out[-1]) < 0.5:
+            continue
+        if len(out) >= 2 and collinear(out[-2], out[-1], q):
+            out[-1] = q
+        else:
+            out.append(q)
+    return out
+
+
+def route(r, grid, cost=lambda pts: 0):
+    start, fa = endpoint(r.a)
+    pts = [start]
+    for v in r.vias:
+        pts += leg(pts[-1], v, fa if len(pts) == 1 else None, None, grid)
+    if r.b.edge:
+        last = None if len(pts) == 1 else ("h" if abs(pts[-1][1] - pts[-2][1]) < 0.5 else "v")
+        pts += to_box(pts[-1], r.b.el.box, fa if len(pts) == 1 else last)
+    else:
+        stop, la = endpoint(r.b)
+        pts += leg(pts[-1], stop, fa if len(pts) == 1 else None, la, grid, cost)
+    r.pts = simplify(pts)
+
+
+def route_ports(layout, routes):
+    """Lines between fixed ports: via points first. A free middle segment keeps clear of elements and
+    other lines and crosses as few lines as it can. If a line finds no free one, all lines are routed
+    again, now with all others known."""
+    g, space = layout.theme.grid, layout.theme.min_space
+    boxes = [(inset(p.box, 1.5), seg_hits_ellipse if p.sym.round else seg_hits) for p in layout.elements.values()]
+    routes = sorted(routes, key=lambda r: not r.vias)
+    taken = []
+
+    def near(a, b, c, d):  # on top, side by side or end to end (looks like a junction)
+        return overlap(a, b, c, d) or (horizontal(a, b) == horizontal(c, d) and not {a, b} & {c, d}
+                                       and gap(seg_box(a, b), seg_box(c, d)) < space)
+
+    def cost(pts):
+        segs = list(zip(pts, pts[1:]))
+        if any(hit(a, b, x) for a, b in segs for x, hit in boxes) or any(
+                near(a, b, c, d) for a, b in segs for c, d in taken):
+            return math.inf
+        return sum(bool(crossing(a, b, c, d)) for a, b in segs for c, d in taken)
+
+    for _ in range(3):
+        stuck = False
+        for r in routes:
+            taken[:] = [s for q in layout.connections if q is not r for s in zip(q.pts, q.pts[1:])]
+            route(r, g, cost)
+            stuck |= cost(r.pts) == math.inf
+        if not stuck:
+            break
+
+
+# ---------------------------------------------------------------- search on the half grid
+
+NORMAL = {"e": (1, 0), "s": (0, 1), "w": (-1, 0), "n": (0, -1)}
+DIRS = list(NORMAL.values())
+
+
+class Lattice:
+    """Half-grid lines plus the lines through ports and their stubs; points inside an element are
+    blocked. Lines that are already routed and frame borders are kept per point and axis."""
+
+    def __init__(self, layout, extra):
+        g, self.space = layout.theme.grid, layout.theme.min_space
+        boxes = [p.box for p in layout.elements.values()] + [f[0] for f in layout.frames]
+        x0, y0 = min(b[0] for b in boxes) - 2 * g, min(b[1] for b in boxes) - 2 * g
+        x1, y1 = max(b[2] for b in boxes) + 2 * g, max(b[3] for b in boxes) + 2 * g
+        half = g / 2
+        self.xs = sorted({k * half for k in range(math.floor(x0 / half), math.ceil(x1 / half) + 1)}
+                         | {round(x, 2) for x, _ in extra})
+        self.ys = sorted({k * half for k in range(math.floor(y0 / half), math.ceil(y1 / half) + 1)}
+                         | {round(y, 2) for _, y in extra})
+        self.ix = {x: i for i, x in enumerate(self.xs)}
+        self.iy = {y: i for i, y in enumerate(self.ys)}
+        self.blocked, self.snug = set(), set()  # inside an element; close to one
+        for p in layout.elements.values():
+            for m, out in ((5, self.blocked), (2 * g, self.snug)):
+                bx0, by0, bx1, by1 = p.box
+                cx, cy, a, b = (bx0 + bx1) / 2, (by0 + by1) / 2, (bx1 - bx0) / 2 + m, (by1 - by0) / 2 + m
+                for i in range(bisect_left(self.xs, cx - a), bisect_right(self.xs, cx + a)):
+                    for j in range(bisect_left(self.ys, cy - b), bisect_right(self.ys, cy + b)):
+                        if not p.sym.round or ((self.xs[i] - cx) / a) ** 2 + ((self.ys[j] - cy) / b) ** 2 < 1:
+                            out.add((i, j))
+        for _, _, lab in layout.frames:  # frame labels
+            if lab:
+                bx0, by0, bx1, by1 = inset(lab.box, -3)
+                self.blocked |= {(i, j) for i in range(bisect_left(self.xs, bx0), bisect_right(self.xs, bx1))
+                                 for j in range(bisect_left(self.ys, by0), bisect_right(self.ys, by1))}
+        self.border = ({}, {})  # axis 0 (horizontal), 1 (vertical): points near a frame border
+        for (fx0, fy0, fx1, fy1), *_ in layout.frames:
+            for a, b in (((fx0, fy0), (fx1, fy0)), ((fx0, fy1), (fx1, fy1)), ((fx0, fy0), (fx0, fy1)),
+                         ((fx1, fy0), (fx1, fy1))):
+                self.mark(self.border, a, b, self.space + 2)
+
+    def idx(self, pt):
+        return self.ix[round(pt[0], 2)], self.iy[round(pt[1], 2)]
+
+    def mark(self, maps, a, b, near):
+        """Points within `near` of segment a-b, in the map of its axis: value 1 on it, 2 beside it."""
+        h = abs(a[1] - b[1]) < 0.5
+        lo, hi = sorted((a[0], b[0]) if h else (a[1], b[1]))
+        c = a[1] if h else a[0]
+        along, across = (self.xs, self.ys) if h else (self.ys, self.xs)
+        for i in range(bisect_left(along, lo - 0.01), bisect_right(along, hi + 0.01)):
+            for j in range(bisect_left(across, c - near + 0.01), bisect_right(across, c + near - 0.01)):
+                key = (i, j) if h else (j, i)
+                if abs(across[j] - c) < 0.5:
+                    maps[0 if h else 1][key] = 1
+                else:
+                    maps[0 if h else 1].setdefault(key, 2)
+
+    def lines(self, routes):
+        maps = ({}, {})
+        for r in routes:
+            for a, b in zip(r.pts, r.pts[1:]):
+                self.mark(maps, a, b, self.space)
+        return maps
+
+
+def search(lat, taken, start, sdir, goal, gdir, grid):
+    """Cheapest orthogonal path on the lattice from start, leaving in direction sdir, to goal,
+    arriving in direction gdir. Cost: length, bends, crossings, running beside another line or along a
+    frame border, and a little for running close to an element, which keeps the middle of a passage
+    free for the next line."""
+    bend, cross, close = grid, 2 * grid, 10 * grid
+    (si, sj), goal_ij = lat.idx(start), lat.idx(goal)
+    gx, gy = goal
+    d0 = DIRS.index(sdir)
+    heap, best, prev = [(0, 0, si, sj, d0)], {(si, sj, d0): 0}, {}
+    while heap:
+        _, c, i, j, d = heappop(heap)
+        if (i, j) == goal_ij and DIRS[d] == gdir:
+            path, s = [], (i, j, d)
+            while s:
+                path.append((lat.xs[s[0]], lat.ys[s[1]]))
+                s = prev.get(s)
+            return path[::-1]
+        if c > best.get((i, j, d), math.inf):
+            continue
+        for nd, (dx, dy) in enumerate(DIRS):
+            if nd == (d + 2) % 4:
+                continue
+            ni, nj = i + dx, j + dy
+            if not (0 <= ni < len(lat.xs) and 0 <= nj < len(lat.ys)) or (ni, nj) in lat.blocked:
+                continue
+            ax = 0 if dx else 1
+            step = abs(lat.xs[ni] - lat.xs[i]) + abs(lat.ys[nj] - lat.ys[j])
+            cost = c + step + (bend if nd != d else 0)
+            if taken[ax].get((ni, nj)) and taken[ax].get((i, j)):
+                cost += close
+            if taken[1 - ax].get((ni, nj)) == 1:
+                cost += cross + (close if nd != d else 0)
+            if lat.border[ax].get((ni, nj)) and lat.border[ax].get((i, j)):
+                cost += grid
+            if (ni, nj) in lat.snug:
+                cost += step / 10
+            if cost < best.get((ni, nj, nd), math.inf):
+                best[(ni, nj, nd)] = cost
+                prev[(ni, nj, nd)] = (i, j, d)
+                heappush(heap, (cost + abs(lat.xs[ni] - gx) + abs(lat.ys[nj] - gy), cost, ni, nj, nd))
+    return None
+
+
+def stub(e, grid):
+    """Port point, the point where the line leaves the outline's neighbourhood, direction outwards."""
+    (x, y), (nx, ny) = e.pt, NORMAL[e.side]
+    return (x, y), (round(x + nx * grid / 2, 2), round(y + ny * grid / 2, 2)), (nx, ny)
+
+
+def route_free(layout, routes):
+    """Lines between auto ports: each takes the cheapest path on the lattice, through its via points;
+    shorter lines first, then all again with all others known."""
+    g = layout.theme.grid
+    ends = {id(r): (stub(r.a, g), stub(r.b, g)) for r in routes}
+    extra = [p for a, b in ends.values() for p in (a[0], a[1], b[0], b[1])] + [v for r in routes for v in r.vias]
+    lat = Lattice(layout, extra)
+    order = sorted(routes, key=lambda r: math.dist(r.a.pt, r.b.pt))
+    for _ in range(2):
+        for r in order:
+            (p, sa, da), (q, sb, db) = ends[id(r)]
+            taken = lat.lines(q2 for q2 in layout.connections if q2 is not r and q2.pts)
+            pts, cur, d = [p], sa, da
+            for t in r.vias + [sb]:
+                last = t is sb
+                seg = None
+                for nd in ([(-db[0], -db[1])] if last else DIRS):
+                    s = search(lat, taken, cur, d, t, nd, g)
+                    if s and (seg is None or len(s) < len(seg)):
+                        seg = s
+                    if last:
+                        break
+                if seg is None:
+                    seg = [cur, t]
+                pts += seg
+                cur = t
+                d = (0, 0) if len(seg) < 2 else ((seg[-1][0] > seg[-2][0]) - (seg[-1][0] < seg[-2][0]),
+                                                  (seg[-1][1] > seg[-2][1]) - (seg[-1][1] < seg[-2][1]))
+            r.pts = simplify(pts + [q])
+
+
+def route_all(layout):
+    free = [r for r in layout.connections if r.a.auto and r.b.auto]
+    route_ports(layout, [r for r in layout.connections if r not in free])
+    if free:
+        route_free(layout, free)

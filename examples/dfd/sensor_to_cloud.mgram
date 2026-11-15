@@ -1,0 +1,29 @@
+dfd
+size large
+# Climate sensor: BLE sensor node -> gateway -> cloud backend
+boundary device : Sensor node {
+  process fw : Firmware
+  store flash : Flash log
+}
+boundary radio : Local radio {
+  process gw : Gateway
+}
+boundary cloud : Cloud backend {
+  process broker : Broker
+  process ingest : Ingest
+  store tsdb : Time series
+  store registry : Registry
+}
+external user : Phone app
+flow fw -> flash : record
+flow flash -> fw : backlog
+flow fw -> gw : BLE notify
+flow gw -> fw : BLE ack
+flow gw -> broker : MQTT/TLS
+flow broker -> gw : config
+flow broker -> ingest : readings
+flow broker -> registry : online
+flow ingest -> tsdb : samples
+flow tsdb -> ingest : history
+flow user -> ingest : query
+flow ingest -> user : charts

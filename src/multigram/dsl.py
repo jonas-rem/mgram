@@ -229,9 +229,10 @@ def validate(model, dtype, checks):
         if not k:
             raise MultigramError(f"unknown group kind '{g.kind}' (groups: {', '.join(dtype.groups) or 'none'})",
                                 g.line)
-        unknown = set(g.opts) - set(k.options)
+        unknown = set(g.opts) - set(k.all_options(dtype))
         if unknown:
-            raise MultigramError(f"{g.kind} has no option {', '.join(sorted(unknown))}", g.line)
+            raise MultigramError(f"{g.kind} has no option {', '.join(sorted(unknown))} "
+                                f"(options: {', '.join(k.all_options(dtype)) or 'none'})", g.line)
     for name, (_, n) in model.allows.items():
         if name not in checks:
             raise MultigramError(f"allow: unknown check '{name}' (checks: {', '.join(checks)})", n)

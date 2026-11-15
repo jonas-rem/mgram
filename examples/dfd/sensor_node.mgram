@@ -1,0 +1,22 @@
+dfd
+# Climate sensor: detail of the sensor node (nRF52 MCU)
+external sht : SHT40
+external debug : SWD/UART
+external gw : Gateway
+boundary mcu : MCU {
+  process ble : BLE stack
+  process meas : Measure
+  process boot : Bootloader
+  store flash : Flash
+  store keys : Secure | element
+}
+flow sht -> meas : I2C sample
+flow meas -> flash : record
+flow flash -> ble : backlog
+flow ble -> gw : notify
+flow gw -> ble : firmware
+flow ble -> flash : image slot
+flow flash -> boot : image
+flow keys -> boot : pub key
+flow boot -> keys : boot hash
+flow debug -> boot : flash cmds

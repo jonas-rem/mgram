@@ -20,10 +20,11 @@ def compare(name, svg, update):
 
 @pytest.mark.parametrize("path", EXAMPLES, ids=lambda p: p.stem)
 def test_example(path, update_golden):
-    d = multigram.render(path.read_text(encoding="utf-8"), title=path.stem)
+    d = multigram.render(path.read_text(encoding="utf-8"), title=path.stem, base=path.parent)
     assert [str(f) for f in d.findings] == []
     compare(f"{path.parent.name}-{path.stem}.svg", d.svg, update_golden)
 
 
-def test_catalog(update_golden):
-    compare("hydraulic-catalog.svg", multigram.catalog("hydraulic").svg, update_golden)
+@pytest.mark.parametrize("name", ["hydraulic", "dfd"])
+def test_catalog(name, update_golden):
+    compare(f"{name}-catalog.svg", multigram.catalog(name).svg, update_golden)

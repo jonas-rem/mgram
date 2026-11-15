@@ -79,6 +79,8 @@ class Shape:
     kind: str
     box: tuple
     line: int
+    round: bool = False  # the outline is the ellipse inside box
+    link: str | None = None  # detail diagram (detail=), as written in the source
 
     @property
     def point(self):
@@ -109,6 +111,7 @@ class LabelBox:
     owner: str
     line: int
     inside: str | None = None  # element id when the label belongs inside its outline
+    on_line: bool = False  # sits on the line `owner`, which it interrupts
 
 
 @dataclass

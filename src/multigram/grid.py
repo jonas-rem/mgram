@@ -1,4 +1,4 @@
-"""Default build, the grid pipeline: symbols with ports, orthogonal routing, labels, group frames, legend."""
+"""Default build, the grid pipeline: positions, symbols with ports, routing, labels, group frames, legend."""
 from __future__ import annotations
 
 import math
@@ -6,10 +6,11 @@ from dataclasses import dataclass, field
 
 from . import scene as sc
 from .dsl import MultigramError
-from .geometry import collinear, lbox, rect_ov, seg_hits, union
+from .geometry import lbox, num, union
+from .labels import SIDES as LABEL_SIDES, Label, label_size, place_element_labels, place_line_labels
+from .place import Placement
+from .route import SIDES, attach, route_all
 from .text import width
-
-LABEL_SIDES = ("s", "n", "e", "w", "se", "ne", "sw", "nw")
 
 
 @dataclass
@@ -52,8 +53,11 @@ class Placed:
 @dataclass
 class End:
     el: Placed
-    port: str | None  # None: hub centre or outline
+    port: str | None  # None: hub centre, outline or auto port
     edge: bool = False  # ends on the outline
+    auto: bool = False  # auto port: `side` and `pt` are set by attach()
+    side: str | None = None
+    pt: tuple | None = None
 
     def __str__(self):
         return self.el.id + (f".{self.port}" if self.port else "")
@@ -82,18 +86,6 @@ class Routed:
 
 
 @dataclass
-class Label:
-    box: tuple
-    lines: list
-    anchor: str
-    cls: str
-    bold_first: bool
-    owner: str
-    line: int
-    inside: str | None = None
-
-
-@dataclass
 class Layout:
     """What the grid build knows; semantic checks read it."""
     model: object
@@ -102,42 +94,45 @@ class Layout:
     elements: dict
     connections: list
     labels: list = field(default_factory=list)
+    frames: list = field(default_factory=list)  # (box, dsl.Group, Label or None)
     scene: sc.Scene | None = None
 
     def u(self, x, y):
-        return f"{_f(x / self.theme.grid)},{_f(y / self.theme.grid)}"
-
-
-def _f(v):
-    return f"{v:.1f}".rstrip("0").rstrip(".")
+        return f"{num(x / self.theme.grid)},{num(y / self.theme.grid)}"
 
 
 # ---------------------------------------------------------------- positions and symbols
 
-def positions(model, dtype):
+def positions(model, dtype, theme):
+    """Placement in grid units: `at` of each element, or the placer's proposal."""
     els = list(model.elements.values())
     placed = [e for e in els if e.at is not None]
-    if len(placed) == len(els):
-        return {e.id: e.at for e in els}
+    if placed and len(placed) == len(els):
+        for u in els + list(model.groups.values()):
+            if "col" in u.opts or "row" in u.opts:
+                raise MultigramError(f"{u.kind} {u.id}: col and row are placer hints, which `at` on each "
+                                     f"element leaves without effect; remove them or the at", u.line)
+        return Placement({e.id: e.at for e in els})
     if placed:
         e = next(e for e in els if e.at is None)
         raise MultigramError(f"{e.kind} {e.id} has no 'at X,Y'; give each element a position or none "
                             f"(then the placer proposes all)", e.line)
     if dtype.placer is None:
         raise MultigramError(f"{els[0].kind} {els[0].id} needs 'at X,Y': {dtype.name} has no placer", els[0].line)
-    pos = dtype.placer(model)
-    return {e.id: pos[e.id] for e in els}
+    g = theme.grid
+    boxes = {e.id: tuple(v / g for v in place(e, dtype.elements[e.kind], (0, 0), g).box) for e in els}
+    return dtype.placer(model, dtype, boxes, theme)
 
 
-def make_symbol(kind, opts, line):
+def make_symbol(kind, opts, line, grid):
     try:
-        return kind.make(opts)
+        return kind.make(opts, grid)
     except (ValueError, KeyError) as e:
         raise MultigramError(f"{kind.name}: {e.args[0] if e.args else e}", line) from None
 
 
 def place(el, kind, at, grid):
-    sym = make_symbol(kind, el.opts, el.line)
+    sym = make_symbol(kind, el.opts, el.line, grid)
     rot = sym.rot if sym.rot is not None else el.opts.get("rot", 0)
     try:
         rot = int(rot)
@@ -154,6 +149,8 @@ def place(el, kind, at, grid):
 def end(ref, ck, elements, dtype, line):
     p = elements[ref.id]
     port = ref.port or p.kind.default_port
+    if p.kind.auto_ports and port not in p.sym.ports and (port is None or port in SIDES):
+        return End(p, None, auto=True, side=port)
     if port and port not in p.sym.ports:
         raise MultigramError(f"{p.kind.name} {p.id} has no port '{port}' "
                             f"(ports: {', '.join(p.sym.ports) or 'none'})", line)
@@ -180,124 +177,6 @@ def connect(c, dtype, elements, grid):
     return Routed(c, ck, a, b, [(x * grid, y * grid) for x, y in c.vias])
 
 
-# ---------------------------------------------------------------- routing
-
-def leg(cur, t, fa, la, grid):
-    """Orthogonal points from cur to t; fa/la: axis ('h'/'v') of the first/last segment or None."""
-    (x0, y0), (x1, y1) = cur, t
-    if abs(x0 - x1) < 0.5 or abs(y0 - y1) < 0.5:
-        return [t]
-    fa = fa or ({"h": "v", "v": "h"}[la] if la else "h")
-    la = la or ("v" if fa == "h" else "h")
-    if fa != la:
-        return [(x1, y0) if fa == "h" else (x0, y1), t]
-    if fa == "h":
-        m = round((x0 + x1) / grid) * grid / 2
-        return [(m, y0), (m, y1), t]
-    m = round((y0 + y1) / grid) * grid / 2
-    return [(x0, m), (x1, m), t]
-
-
-def to_box(cur, box, fa):
-    (x, y), (x0, y0, x1, y1) = cur, box
-    if x0 <= x <= x1 and not y0 <= y <= y1:
-        return [(x, y0 if y < y0 else y1)]
-    if y0 <= y <= y1 and not x0 <= x <= x1:
-        return [(x0 if x < x0 else x1, y)]
-    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
-    if fa == "h":
-        return [(cx, y), (cx, y0 if y < y0 else y1)]
-    return [(x, cy), (x0 if x < x0 else x1, cy)]
-
-
-def endpoint(e):
-    if e.port is None:
-        return (e.el.x, e.el.y), None
-    x, y, nx, ny = e.el.port(e.port)
-    return (x, y), ("h" if nx else "v")
-
-
-def route(r, grid):
-    start, fa = endpoint(r.a)
-    pts = [start]
-    for v in r.vias:
-        pts += leg(pts[-1], v, fa if len(pts) == 1 else None, None, grid)
-    if r.b.edge:
-        last = None if len(pts) == 1 else ("h" if abs(pts[-1][1] - pts[-2][1]) < 0.5 else "v")
-        pts += to_box(pts[-1], r.b.el.box, fa if len(pts) == 1 else last)
-    else:
-        stop, la = endpoint(r.b)
-        pts += leg(pts[-1], stop, fa if len(pts) == 1 else None, la, grid)
-    out = [pts[0]]
-    for q in pts[1:]:
-        if math.dist(q, out[-1]) < 0.5:
-            continue
-        if len(out) >= 2 and collinear(out[-2], out[-1], q):
-            out[-1] = q
-        else:
-            out.append(q)
-    r.pts = out
-
-
-# ---------------------------------------------------------------- labels
-
-def label_size(lines, theme, bold_first):
-    w = max((width(s, theme.font_size, True) if bold_first and i == 0
-             else width(s, theme.small_size if bold_first else theme.font_size)
-             for i, s in enumerate(lines)), default=0)
-    return w, len(lines) * theme.line_height
-
-
-def place_labels(layout):
-    theme, labels = layout.theme, layout.labels
-    segs = [(a, b) for r in layout.connections for a, b in zip(r.pts, r.pts[1:])]
-    boxes = [p.box for p in layout.elements.values() if not p.kind.hub]
-
-    def hits(box, others):
-        return (sum(rect_ov(box, b, 1) for b in others) + sum(rect_ov(box, l.box, 1) for l in labels)
-                + sum(seg_hits(a, b, box) for a, b in segs))
-
-    for p in layout.elements.values():
-        if not p.el.label:
-            continue
-        w, h = label_size(p.el.label, theme, True)
-        x0, y0, x1, y1 = p.box
-        cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
-        if p.kind.label_inside:
-            labels.append(Label(lbox(cx - w / 2, cy - h / 2, w, h), p.el.label, "middle", "", True, p.id,
-                                p.line, p.id))
-            continue
-        d = 5
-        cand = {"s": ((cx - w / 2, y1 + d), "middle"), "n": ((cx - w / 2, y0 - d - h), "middle"),
-                "e": ((x1 + d + 2, cy - h / 2), "start"), "w": ((x0 - d - 2 - w, cy - h / 2), "end"),
-                "se": ((x1 + d, y1 + d), "start"), "ne": ((x1 + d, y0 - d - h), "start"),
-                "sw": ((x0 - d - w, y1 + d), "end"), "nw": ((x0 - d - w, y0 - d - h), "end")}
-        side = p.el.opts.get("label")
-        order = [side] if side else list(p.kind.label_order or cand)
-        others = [b for b in boxes if b != p.box]
-        pick = min(order, key=lambda k: hits(lbox(*cand[k][0], w, h), others))
-        (lx, ly), anchor = cand[pick]
-        labels.append(Label(lbox(lx, ly, w, h), p.el.label, anchor, "", True, p.id, p.line))
-    for r in layout.connections:
-        if not r.conn.label:
-            continue
-        w, h = label_size(r.conn.label, theme, False)
-        cands = []
-        for a, b in sorted(zip(r.pts, r.pts[1:]), key=lambda s: -math.dist(*s)):
-            mx, my = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
-            if abs(a[1] - b[1]) < 0.5:
-                cands += [(mx - w / 2, my - 5 - h), (mx - w / 2, my + 5)]
-            else:
-                cands += [(mx + 6, my - h / 2), (mx - 6 - w, my - h / 2)]
-        pick = min(cands, key=lambda q: hits(lbox(*q, w, h), boxes))
-        labels.append(Label(lbox(*pick, w, h), r.conn.label, "start", "muted", False, r.name, r.line))
-    g = theme.grid
-    for t in layout.model.texts:
-        w, h = label_size(t.label, theme, False)
-        labels.append(Label(lbox(t.at[0] * g, t.at[1] * g - h / 2, w, h), t.label, "start", "muted", False,
-                            "text", t.line))
-
-
 # ---------------------------------------------------------------- scene
 
 def arrow(a, b, cls, at_end=False):
@@ -310,13 +189,15 @@ def arrow(a, b, cls, at_end=False):
 
 
 def draw_label(scene, l, theme):
+    if l.on_line:
+        scene.add(sc.Rect(*l.box, "halo"))
     x = {"start": l.box[0], "middle": (l.box[0] + l.box[2]) / 2, "end": l.box[2]}[l.anchor]
     for i, s in enumerate(l.lines):
         cls = " ".join(filter(None, ["t", "b" if l.bold_first and i == 0 else "", l.cls,
                                      "small" if l.bold_first and i else ""]))
         y = l.box[1] + theme.font_size - 1 + i * theme.line_height
         scene.add(sc.Text(x, y, s, cls + " halo", l.anchor, l.line), sc.Text(x, y, s, cls, l.anchor, l.line))
-    scene.labels.append(sc.LabelBox(l.box, l.lines, l.owner, l.line, l.inside))
+    scene.labels.append(sc.LabelBox(l.box, l.lines, l.owner, l.line, l.inside, l.on_line))
 
 
 def draw_element(scene, p):
@@ -325,11 +206,23 @@ def draw_element(scene, p):
         x, y = p.tf(gl.x, gl.y)
         k = 5.5 if "big" in gl.cls else 4
         scene.add(sc.Text(x, y + k, gl.text, gl.cls, "middle", p.line))
-    scene.elements.append(sc.Shape(p.id, p.kind.name, p.box, p.line))
+    link = p.el.opts.get("detail")
+    if link:
+        scene.add(*detail_marker(p))
+    scene.elements.append(sc.Shape(p.id, p.kind.name, p.box, p.line, p.sym.round, link))
+
+
+def detail_marker(p):
+    """Two stacked sheets inside the outline at the bottom, clear of lines: there is a detail diagram."""
+    x0, y0, x1, y1 = p.box
+    x, y = ((x0 + x1) / 2, y1 - 9) if p.sym.round else (x1 - 10, y1 - 7)
+    return [sc.Rect(x - 3, y - 7, x + 7, y + 1, "sym", 1), sc.Rect(x - 6, y - 4, x + 4, y + 4, "sym", 1)]
 
 
 def frames(layout):
-    """Group frames, inner groups first: members' outlines and labels plus padding."""
+    """Group frames, inner groups first: members' outlines and labels, the labels of lines between
+    members, plus padding. The frame label sits above the members, or beside them with the flag
+    vertical, where lines enter from above."""
     model, theme = layout.model, layout.theme
     pad, out = theme.grid / 2, {}
 
@@ -344,15 +237,18 @@ def frames(layout):
             elif m in layout.elements:
                 boxes.append(layout.elements[m].box)
                 boxes += [l.box for l in layout.labels if l.owner == m]
+        boxes += [l.box for l in layout.labels if l.ends and {layout.elements[e].el.group for e in l.ends} == {g.id}]
         if not boxes:
             raise MultigramError(f"group '{g.id}' has no members", g.line)
         x0, y0, x1, y1 = union(boxes)
-        top = pad + (len(g.label) * theme.line_height if g.label else 0)
-        box = (x0 - pad, y0 - top, x1 + pad, y1 + pad)
-        lab = None
-        if g.label:
-            w, h = label_size(g.label, theme, True)
-            lab = Label(lbox(box[0] + 6, box[1] + 4, w, h), g.label, "start", "muted", True, g.id, g.line)
+        w, h = label_size(g.label, theme, True) if g.label else (-12, 0)
+        if "vertical" in model.flags:
+            box = (x0 - pad - w - 12, y0 - pad, x1 + pad, max(y1 + pad, y0 - pad + h + 8))
+        else:
+            wide = max(0, w + 12 - (x1 - x0 + 2 * pad)) / 2
+            box = (x0 - pad - wide, y0 - pad - h, x1 + pad + wide, y1 + pad)
+        lab = Label(lbox(box[0] + 6, box[1] + 4, w, h), g.label, "start", "muted", True, g.id, g.line) \
+            if g.label else None
         out[g.id] = (box, g, lab)
     return [out[g] for g in model.groups if g in out]
 
@@ -374,11 +270,9 @@ def legend(scene, dtype, kinds, theme):
 def emit(layout, title, show_legend, marks=()):
     model, theme, dtype = layout.model, layout.theme, layout.dtype
     scene = sc.Scene(title, model.size, model.size_line)
-    for box, g, lab in frames(layout):
+    for box, g, _ in layout.frames:
         scene.add(sc.Rect(*box, dtype.groups[g.kind].style, rx=6, line=g.line))
         scene.frames.append(sc.Frame(g.id, g.kind, box, g.line, list(g.members)))
-        if lab:
-            layout.labels.append(lab)
     for r in sorted(layout.connections, key=lambda r: r.ck.layer):
         scene.add(sc.Polyline(r.pts, "gap", r.line), sc.Polyline(r.pts, r.ck.style, r.line))
         if "flow" in r.conn.opts:
@@ -402,12 +296,17 @@ def emit(layout, title, show_legend, marks=()):
 
 def build(model, dtype, theme, title="diagram"):
     g = theme.grid
-    pos = positions(model, dtype)
-    elements = {i: place(e, dtype.elements[e.kind], pos[i], g) for i, e in model.elements.items()}
+    p = positions(model, dtype, theme)
+    elements = {i: place(e, dtype.elements[e.kind], p.positions[i], g) for i, e in model.elements.items()}
     layout = Layout(model, dtype, theme, elements, [connect(c, dtype, elements, g) for c in model.connections])
-    for r in layout.connections:
-        route(r, g)
-    place_labels(layout)
+    attach(layout.connections, g, "v" if "vertical" in model.flags else "h")
+    layout.frames = frames(layout)
+    route_all(layout)
+    place_element_labels(layout)
+    place_line_labels(layout, inside=True)
+    layout.frames = frames(layout)
+    layout.labels += [lab for _, _, lab in layout.frames if lab]
+    place_line_labels(layout, inside=False)
     return emit(layout, title, "legend" in model.flags), layout
 
 
@@ -416,7 +315,7 @@ def catalog(dtype, theme, cols=5):
     from .dsl import Element, Model
     g, kinds = theme.grid, list(dtype.elements.values())
     model = Model(dtype.name, {"legend"})
-    boxes = [make_symbol(k, {}, 0).box for k in kinds]
+    boxes = [make_symbol(k, {}, 0, g).box for k in kinds]
     rows = [boxes[r:r + cols] for r in range(0, len(boxes), cols)]
     heights = [max(b[3] - b[1] for b in row) for row in rows]
     layout = Layout(model, dtype, theme, {}, [])

@@ -5,20 +5,15 @@ import math
 
 from ..geometry import on_box, on_seg
 from ..registry import (Check, ConnectionKind, DiagramType, E, ElementKind, GroupKind, N, Port, S, Symbol,
-                        W)
+                        W, half_size)
 from ..scene import Circle, Path, Polygon, Polyline, Rect, Text
 from ..theme import line_styles
 
-G = 20
 SIDES = {"n": 0, "e": 90, "s": 180, "w": 270}
 
 
 def el(x, y, d):
     return Port(x, y, *d, family="el")
-
-
-def size(o, w, h):
-    return float(o.get("w", w)) * G / 2, float(o.get("h", h)) * G / 2
 
 
 def tank(hw, hh):
@@ -30,9 +25,9 @@ def pump_prims(x, y, r):
     return [Circle(x, y, r), Polyline([(x + r, y), (x - a, y - b), (x - a, y + b), (x + r, y)])]
 
 
-def heatpump(o):
-    hw, hh = size(o, 4, 4)
-    yp, xc = hh - G, -hw + 12
+def heatpump(o, g):
+    hw, hh = half_size(o, 4, 4, g)
+    yp, xc = hh - g, -hw + 12
     n = 2 * max(2, round(yp / 8))
     cond = [(xc, -yp)] + [(xc + (5 if i % 2 else -5), -yp + 2 * yp * i / n) for i in range(1, n)] + [(xc, yp)]
     return Symbol([Rect(-hw, -hh, hw, hh, "sym-s"), Polyline([(xc, -yp), (hw, -yp)]),
@@ -42,14 +37,14 @@ def heatpump(o):
                   (-hw, -hh, hw, hh), [Text(xc + 10 + (hw - 16 - 8 - xc - 10) / 2, 0, "WP", "t big")])
 
 
-def pump(o):
+def pump(o, g):
     r = 12
     return Symbol(pump_prims(0, 0, r),
                   {"in": Port(-r, 0, *W, role="in", need=True), "out": Port(r, 0, *E, role="out", need=True),
                    "el": el(0, -r, N)}, (-r, -r, r, r))
 
 
-def valve3(o):
+def valve3(o, g):
     t, s = 14, 8
     tri = {"ab": [(0, 0), (-t, -s), (-t, s)], "a": [(0, 0), (t, -s), (t, s)], "b": [(0, 0), (-s, t), (s, t)]}
     closed = o.get("closed")
@@ -63,65 +58,65 @@ def valve3(o):
                   (-t, -32, t, t), [Text(0, -24, "M", "t small b")])
 
 
-def sensor(o):
+def sensor(o, g):
     side = o.get("side")
     if side is not None and side not in SIDES:
         raise ValueError(f"side={side}, expected n, e, s or w")
-    st, r = float(o.get("stem", 1)) * G, 9
+    st, r = float(o.get("stem", 1)) * g, 9
     cy = -st - r if st else 0
     prims = ([Polyline([(0, 0), (0, -st)]), Circle(0, 0, 2.5, "sym-f")] if st else []) + [Circle(0, cy, r)]
     return Symbol(prims, {"el": el(0, cy - r, N)}, (-r, cy - r, r, 0 if st else r),
                   [Text(0, cy, str(o.get("text", "T")), "t small b")], SIDES.get(side))
 
 
-def buffer(o):
-    hw, hh = size(o, 3, 6)
+def buffer(o, g):
+    hw, hh = half_size(o, 3, 6, g)
     ports = {"top": Port(0, -hh, *N), "bottom": Port(0, hh, *S)}
-    for i, y in enumerate((-(hh - G), 0, hh - G), 1):
+    for i, y in enumerate((-(hh - g), 0, hh - g), 1):
         ports[f"w{i}"], ports[f"e{i}"] = Port(-hw, y, *W), Port(hw, y, *E)
     return Symbol([tank(hw, hh)], ports, (-hw, -hh, hw, hh))
 
 
-def lance(prims, ports, hh, top):
+def lance(prims, ports, hh, top, g):
     """Zirkulationslanze: enters through the ww connection into the upper coil."""
-    prims.append(Polyline([(G, -hh), (G, top + G), (0, top + G)]))
-    ports["zirk"] = Port(G, -hh, *N, "zirk", "in", True)
+    prims.append(Polyline([(g, -hh), (g, top + g), (0, top + g)]))
+    ports["zirk"] = Port(g, -hh, *N, "zirk", "in", True)
 
 
-def hygiene(o):
-    hw, hh = size(o, 3, 6)
-    yp, xl, xr, top, n = hh - G, -hw + 9, hw - 9, -hh + 18, 10
+def hygiene(o, g):
+    hw, hh = half_size(o, 3, 6, g)
+    yp, xl, xr, top, n = hh - g, -hw + 9, hw - 9, -hh + 18, 10
     coil = [(hw, yp), (xr, yp)] + [(xl if i % 2 else xr, yp + (top - yp) * i / n) for i in range(1, n + 1)]
     coil += [(0, top), (0, -hh)]
     prims = [tank(hw, hh), Polyline(coil)]
     ports = {"vl": Port(-hw, -yp, *W, "vl", "in", True), "rl": Port(-hw, yp, *W, "rl", "out", True),
              "kw": Port(hw, yp, *E, "kw", "in", True), "ww": Port(0, -hh, *N, "ww", "out", True)}
     if "zirk" in o:
-        lance(prims, ports, hh, top)
+        lance(prims, ports, hh, top, g)
     return Symbol(prims, ports, (-hw, -hh, hw, hh))
 
 
-def combi(o):
-    hw, hh = size(o, 3, 10)
-    yp, xl, xr, top, bot, n = hh - G, -hw + 9, hw - 9, -hh + 18, hh - 14, 16
+def combi(o, g):
+    hw, hh = half_size(o, 3, 10, g)
+    yp, xl, xr, top, bot, n = hh - g, -hw + 9, hw - 9, -hh + 18, hh - 14, 16
     coil = [(0, hh), (0, bot)] + [(xl if i % 2 else xr, bot + (top - bot) * i / n) for i in range(1, n + 1)]
     coil += [(0, top), (0, -hh)]
-    ys, yh = hh / 3, yp - 2 * G  # lower third heating water, upper two thirds hot water
+    ys, yh = hh / 3, yp - 2 * g  # lower third heating water, upper two thirds hot water
     if yh <= ys:
         raise ValueError("h too small for the heating zone ports below the stratification line")
     prims = [tank(hw, hh), Polyline([(-hw, ys), (hw, ys)], "strat"), Polyline(coil)]
-    ports = {"ww_vl": Port(-hw, -yp, *W, "vl", "in"), "ww_rl": Port(-hw, yh - G, *W, "rl", "out"),
+    ports = {"ww_vl": Port(-hw, -yp, *W, "vl", "in"), "ww_rl": Port(-hw, yh - g, *W, "rl", "out"),
              "hz_vl": Port(-hw, yh, *W, "vl", "in"), "rl": Port(-hw, yp, *W, "rl", "out", True),
              "hk_vl": Port(hw, yh, *E, "vl", "out"), "hk_rl": Port(hw, yp, *E, "rl", "in"),
              "kw": Port(0, hh, *S, "kw", "in", True), "ww": Port(0, -hh, *N, "ww", "out", True)}
     if "zirk" in o:
-        lance(prims, ports, hh, top)
+        lance(prims, ports, hh, top, g)
     return Symbol(prims, ports, (-hw, -hh, hw, hh))
 
 
-def ufh(o):
-    hw, hh = size(o, 4, 3)
-    xl, xr, yp = -hw + 8, hw - 8, hh - G
+def ufh(o, g):
+    hw, hh = half_size(o, 4, 3, g)
+    xl, xr, yp = -hw + 8, hw - 8, hh - g
     n = 2 * max(3, round(yp / 8))
     m = []
     for i in range(n):
@@ -133,14 +128,14 @@ def ufh(o):
                   (-hw, -hh, hw, hh))
 
 
-def expansion(o):
+def expansion(o, g):
     hw, hh, ry = 12, 15, 9
     water = Path(f"M{-hw},0 V{hh - ry} A{hw},{ry} 0 0 0 {hw},{hh - ry} V0 Z", "sym-s")
-    return Symbol([Polyline([(0, hh), (0, G)]), Rect(-hw, -hh, hw, hh, "sym", rx=hw, ry=ry), water,
-                   Polyline([(-hw, 0), (hw, 0)])], {"p": Port(0, G, *S, need=True)}, (-hw, -hh, hw, G))
+    return Symbol([Polyline([(0, hh), (0, g)]), Rect(-hw, -hh, hw, hh, "sym", rx=hw, ry=ry), water,
+                   Polyline([(-hw, 0), (hw, 0)])], {"p": Port(0, g, *S, need=True)}, (-hw, -hh, hw, g))
 
 
-def separator(o):
+def separator(o, g):
     r, top, mid, bot = 12, -10, 5, 14
     return Symbol([Polygon([(-r, top), (r, top), (r, mid), (3, bot), (-3, bot), (-r, mid)]),
                    Polygon([(-6, mid + 4), (6, mid + 4), (3, bot), (-3, bot)], "sym-f"),
@@ -149,11 +144,11 @@ def separator(o):
                   (-r, top, r, bot))
 
 
-def conn(o):
+def conn(o, g):
     return Symbol([Circle(0, 0, 4.5)], {"p": Port(4.5, 0, *E)}, (-4.5, -4.5, 4.5, 4.5))
 
 
-def tee(o):
+def tee(o, g):
     return Symbol([Circle(0, 0, 4.5, "sym-f")], {k: Port(0, 0, *d) for k, d in (("n", N), ("e", E), ("s", S),
                                                                                 ("w", W))}, (0, 0, 0, 0))
 

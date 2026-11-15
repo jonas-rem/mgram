@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
 
+from .geometry import num
+
 PALETTE = dict(fg="#3B3B3B", muted="#5C5F62", bg="#FFFFFF", surface="#F6F6F4", line="#B4B6B8")
 FONTS = {"html": "Lato, 'IBM Plex Sans', 'DejaVu Sans', Arial, sans-serif",
          "file": "'DejaVu Sans', Arial, sans-serif"}
@@ -57,13 +59,9 @@ class Theme:
             k: v for k, v in dtype.styles.items() if k not in self.styles}})
 
     def css(self, html=False):
-        values = dict(self.palette, sans=self.fonts["html" if html else "file"], font_size=_n(self.font_size),
-                      small_size=_n(self.small_size), big_size=_n(self.big_size))
+        values = dict(self.palette, sans=self.fonts["html" if html else "file"], font_size=num(self.font_size),
+                      small_size=num(self.small_size), big_size=num(self.big_size))
         return "".join(f".mg .{k}{{{v.format(**values)}}}\n" for k, v in self.styles.items())
-
-
-def _n(v):
-    return f"{v:g}"
 
 
 DEFAULT = Theme()

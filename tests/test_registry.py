@@ -1,18 +1,19 @@
 import pytest
 
 import multigram
-from multigram import MultigramError, grid, registry
+from multigram import MultigramError, registry, route
+from multigram.place import Placement
 from multigram.registry import E, W, ConnectionKind, DiagramType, ElementKind, GroupKind, Port, Symbol
 from multigram.scene import Rect
 
 
-def box(o):
+def box(o, g):
     w = float(o.get("w", 4)) * 10
     return Symbol([Rect(-w, -20, w, 20)], {"in": Port(-w, 0, *W), "out": Port(w, 0, *E)}, (-w, -20, w, 20))
 
 
-def placer(model):
-    return {i: (n * 8, 2) for n, i in enumerate(model.elements)}
+def placer(model, dtype, boxes, theme):
+    return Placement({i: (n * 8, 2) for n, i in enumerate(model.elements)})
 
 
 DEMO = DiagramType("demo", "test type", [ElementKind("box", box, "a box", options={"w": "width"},
@@ -74,11 +75,11 @@ def test_empty_group_is_an_error():
 
 def test_routing_legs():
     g = 20
-    assert grid.leg((0, 0), (100, 0), "h", "h", g) == [(100, 0)]
-    assert grid.leg((0, 0), (100, 60), "h", "v", g) == [(100, 0), (100, 60)]
-    assert grid.leg((0, 0), (100, 60), "h", "h", g) == [(50, 0), (50, 60), (100, 60)]
-    assert grid.leg((0, 0), (100, 60), "v", None, g) == [(0, 60), (100, 60)]
-    assert grid.to_box((0, 0), (40, -20, 80, 20), "h") == [(40, 0)]
+    assert route.leg((0, 0), (100, 0), "h", "h", g) == [(100, 0)]
+    assert route.leg((0, 0), (100, 60), "h", "v", g) == [(100, 0), (100, 60)]
+    assert route.leg((0, 0), (100, 60), "h", "h", g) == [(50, 0), (50, 60), (100, 60)]
+    assert route.leg((0, 0), (100, 60), "v", None, g) == [(0, 60), (100, 60)]
+    assert route.to_box((0, 0), (40, -20, 80, 20), "h") == [(40, 0)]
 
 
 def test_via_points_and_simplification():

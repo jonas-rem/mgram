@@ -7,6 +7,7 @@ from importlib.metadata import entry_points
 from typing import Callable
 
 from .dsl import MultigramError
+from .place import FLAGS as PLACER_FLAGS, OPTIONS as PLACER_OPTIONS
 
 E, W, N, S = (1, 0), (-1, 0), (0, -1), (0, 1)
 SIDES = {(1, 0): "east", (-1, 0): "west", (0, -1): "north", (0, 1): "south"}
@@ -17,6 +18,16 @@ GRID_ELEMENT_OPTIONS = {
     "label": "label side: n, s, e, w, ne, nw, se or sw (default: a free side)",
 }
 GRID_CONNECTION_OPTIONS = {"flow": "draw a flow arrow on the longest segment"}
+DETAIL = {"detail": "file of a detail diagram, relative to this file: marks the element; in Sphinx HTML "
+                    "the element links to it"}
+
+
+def half_size(opts, w, h, grid):
+    """Half width and height in px from the options w and h in grid units (defaults w, h)."""
+    hw, hh = float(opts.get("w", w)) * grid / 2, float(opts.get("h", h)) * grid / 2
+    if hw <= 0 or hh <= 0:
+        raise ValueError("w and h must be positive")
+    return hw, hh
 
 
 @dataclass
@@ -39,12 +50,13 @@ class Symbol:
     box: tuple  # outline x0, y0, x1, y1
     glyphs: list = field(default_factory=list)  # scene.Text in symbol coordinates, drawn upright
     rot: int | None = None  # rotation set by the symbol's own options; overrides `rot`
+    round: bool = False  # the outline is the ellipse inside `box`
 
 
 @dataclass
 class ElementKind:
     name: str
-    make: Callable[[dict], Symbol]
+    make: Callable[[dict, float], Symbol]  # (options, grid unit in px) -> Symbol
     doc: str
     title: str = ""  # short caption in the catalog
     options: dict = field(default_factory=dict)  # name -> doc
@@ -53,9 +65,11 @@ class ElementKind:
     edge_ends: tuple = ()  # connection kinds that end on the outline when they name the bare id
     label_order: tuple | None = None  # preferred label sides
     label_inside: bool = False
+    auto_ports: bool = False  # bare id or .n/.e/.s/.w: a point on the side facing the other end
+    sink: bool = False  # the placer puts it after the elements it exchanges flows with
 
     def all_options(self, dtype):
-        return {**dtype.element_options, **self.options}
+        return {**DETAIL, **dtype.element_options, **dtype.hint_options, **self.options}
 
 
 @dataclass
@@ -68,6 +82,7 @@ class ConnectionKind:
     families: frozenset = frozenset({""})
     options: dict = field(default_factory=dict)
     layer: int = 1  # lower layers are drawn first
+    label_on_line: bool = False  # the label sits on the line, which it interrupts, instead of beside it
 
     def __post_init__(self):
         self.style = self.style or f"line-{self.name}"
@@ -87,6 +102,9 @@ class GroupKind:
     style: str = "frame"
     options: dict = field(default_factory=dict)
 
+    def all_options(self, dtype):
+        return {**dtype.hint_options, **self.options}
+
 
 @dataclass
 class Check:
@@ -104,7 +122,9 @@ class DiagramType:
     connections: list | dict
     groups: list | dict = field(default_factory=dict)
     checks: list = field(default_factory=list)
-    placer: Callable | None = None  # model -> {element id: (x, y)} in grid units
+    # (model, dtype, boxes, theme) -> place.Placement; boxes: {element id: outline (x0, y0, x1, y1)
+    # around its anchor} in grid units
+    placer: Callable | None = None
     build: Callable | None = None  # (model, dtype, theme) -> (scene, layout); replaces the grid pipeline
     example: str = ""
     flags: dict = field(default_factory=lambda: {"legend": "add a legend of the connection kinds"})
@@ -119,6 +139,12 @@ class DiagramType:
             v = getattr(self, a)
             if not isinstance(v, dict):
                 setattr(self, a, {k.name: k for k in v})
+        if self.placer:
+            self.flags = {**self.flags, **PLACER_FLAGS}
+
+    @property
+    def hint_options(self):
+        return PLACER_OPTIONS if self.placer else {}
 
     def vocabulary(self):
         parts = [f"elements: {', '.join(self.elements)}", f"connections: {', '.join(self.connections)}"]
@@ -127,7 +153,7 @@ class DiagramType:
         return "; ".join(parts + ["text, size, allow"])
 
 
-BUILTIN = ("multigram.types.hydraulic:TYPE",)
+BUILTIN = ("multigram.types.hydraulic:TYPE", "multigram.types.dfd:TYPE")
 _types: dict = {}
 _loaded = False
 

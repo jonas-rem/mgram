@@ -1,0 +1,11 @@
+dfd
+# Climate sensor: context diagram of the sensor node
+external phone : Phone app
+external tech : Technician
+process sensor w=5 h=5 : Sensor node
+external gateway : Gateway
+flow phone -> sensor : BLE config
+flow sensor -> phone : readings
+flow tech -> sensor : SWD flash
+flow sensor -> gateway : notify
+flow gateway -> sensor : firmware

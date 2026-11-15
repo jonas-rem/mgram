@@ -1,0 +1,56 @@
+dfd
+size large
+# Climate sensor: full system from sensor firmware to cloud and app
+external sht : SHT40
+external user : User
+boundary node : Sensor node {
+  process meas : Measure
+  process ble row=0 : BLE stack
+  process boot : Bootloader
+  store flash : Flash
+  store keys : Secure | element
+}
+boundary lan : Local radio {
+  process gw : Gateway
+}
+boundary phone : Phone {
+  process app : App
+}
+boundary cloud : Cloud backend {
+  process broker : Broker
+  process devmgmt : Devices
+  process ota : OTA
+  process prov : Provision
+  store fleet w=4 : Device DB
+  store images w=4 : Images
+  store certs w=4 : Certs
+}
+boundary vendor : Vendor {
+  process sign : Signing
+  store hsm : HSM keys
+}
+flow sht -> meas : I2C
+flow meas -> flash : record
+flow flash -> ble : backlog
+flow ble -> gw : notify
+flow gw -> ble : firmware
+flow ble -> flash : image
+flow flash -> boot : image
+flow keys -> boot : pub key
+flow boot -> flash : boot log
+flow gw -> broker : MQTT/TLS
+flow broker -> gw : config
+flow broker -> devmgmt : telemetry
+flow devmgmt -> broker : config
+flow broker -> ota : version
+flow ota -> broker : firmware
+flow broker -> prov : CSR
+flow prov -> broker : cert
+flow devmgmt -> fleet : state
+flow images -> ota : image
+flow prov -> certs : issued
+flow sign -> images : signed
+flow hsm -> sign : key
+flow user -> app : settings
+flow app -> devmgmt : request
+flow devmgmt -> app : status

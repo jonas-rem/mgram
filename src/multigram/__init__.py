@@ -1,6 +1,7 @@
 """multigram: diagrams from text files on a grid, with readability checks."""
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 
 from . import check, grid, svg as _svg
@@ -9,8 +10,8 @@ from .registry import DiagramType, get as get_type, register, types as diagram_t
 from .scene import Scene
 from .theme import DEFAULT as DEFAULT_THEME, Theme
 
-__all__ = ["Diagram", "DiagramType", "MultigramError", "Theme", "catalog", "get_type", "parse", "register",
-           "render", "diagram_types"]
+__all__ = ["Diagram", "DiagramType", "MultigramError", "Theme", "catalog", "freeze", "get_type", "parse",
+           "register", "render", "diagram_types"]
 
 
 @dataclass
@@ -38,21 +39,42 @@ class Diagram:
         return _svg.pdf(self.svg, path)
 
 
-def build(model, theme=None, title="diagram"):
+def build(model, theme=None, title="diagram", base=None):
     """Model -> Diagram: build the scene with the type's build (default: grid pipeline) and run all checks."""
     dtype = get_type(model.type)
     validate(model, dtype, check.check_names(dtype))
     theme = (theme or DEFAULT_THEME).for_type(dtype)
     scene, layout = (dtype.build or grid.build)(model, dtype, theme, title)
-    findings = check.run(scene, layout, dtype, theme, model.allows)
+    findings = check.run(scene, layout, dtype, theme, model.allows, base)
     return Diagram(scene, theme, findings, model, layout)
 
 
-def render(text, theme=None, title="diagram"):
+def render(text, theme=None, title="diagram", base=None):
     """Source text -> Diagram with .svg, .svg_inline, .findings, .png(), .pdf().
 
+    base: directory of the source file, for detail= (default: the current directory).
     Raises MultigramError (with .line) on a syntax error."""
-    return build(parse(text), theme, title)
+    return build(parse(text), theme, title, base)
+
+
+def freeze(text):
+    """Write the placer's cells into the source as `col` and `row` on each element and group, in place
+    of the hints there; all other text stays as it is, and the render stays the same. A source in
+    which each element has `at` comes back unchanged."""
+    model = parse(text)
+    dtype = get_type(model.type)
+    validate(model, dtype, check.check_names(dtype))
+    if all(e.at is not None for e in model.elements.values()):
+        return text
+    cells = grid.positions(model, dtype, DEFAULT_THEME.for_type(dtype)).cells
+    rows = text.splitlines(keepends=True)
+    for u in list(model.elements.values()) + list(model.groups.values()):
+        head, colon, rest = rows[u.line - 1].partition(":")
+        head = re.sub(r"\s+(?:col|row)=\S+", "", head)
+        m = re.match(r"\s*\S+\s+\w+", head)
+        col, row = cells[u.id]
+        rows[u.line - 1] = f"{head[:m.end()]} col={col} row={row}{head[m.end():]}{colon}{rest}"
+    return "".join(rows)
 
 
 def catalog(type_name, theme=None):

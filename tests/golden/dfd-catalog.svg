@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="mg" viewBox="41 16 718 146" width="718" height="146" role="img" aria-label="dfd catalog"><style>
+.mg .t{font-family:'DejaVu Sans', Arial, sans-serif;font-size:12px;fill:#3B3B3B}
+.mg .b{font-weight:600}
+.mg .small{font-size:10.5px}
+.mg .big{font-size:15px;font-weight:700}
+.mg .muted{fill:#5C5F62}
+.mg .halo{stroke:#FFFFFF;stroke-width:4px;stroke-linejoin:round;fill:#FFFFFF}
+.mg .sym{fill:#FFFFFF;stroke:#3B3B3B;stroke-width:1.5}
+.mg .sym-s{fill:#F6F6F4;stroke:#3B3B3B;stroke-width:1.5}
+.mg .sym-f{fill:#3B3B3B;stroke:#3B3B3B;stroke-width:1.5}
+.mg .ln{fill:none;stroke:#3B3B3B;stroke-width:1.5;stroke-linejoin:round}
+.mg .ln-thick{fill:none;stroke:#3B3B3B;stroke-width:3;stroke-linejoin:round}
+.mg .strat{fill:none;stroke:#5C5F62;stroke-width:1.2;stroke-dasharray:5 4}
+.mg .gap{fill:none;stroke:#FFFFFF;stroke-width:8}
+.mg .frame{fill:none;stroke:#B4B6B8;stroke-width:1.2;stroke-dasharray:6 4}
+.mg .line{fill:none;stroke:#3B3B3B;stroke-width:1.5}
+.mg .arrow{fill:#3B3B3B;stroke:none}
+.mg .boundary{fill:none;stroke:#C62828;stroke-width:1.5;stroke-dasharray:7 4}
+.mg .fill{fill:#FFFFFF;stroke:none}
+.mg .line-flow{fill:none;stroke:#3B3B3B;stroke-width:1.3}
+.mg .arrow-flow{fill:#3B3B3B;stroke:none}
+</style><rect x="41" y="16" width="718" height="146" fill="#FFFFFF"/><g transform="translate(100 70)"><rect x="-45" y="-25" width="90" height="50" rx="0" ry="0" class="sym-s"/></g><g transform="translate(300 70)"><path d="M-40,0 A40,40 0 1 0 40,0 A40,40 0 1 0 -40,0 Z" class="sym"/></g><g transform="translate(500 70)"><path d="M-40,0 A40,40 0 1 0 40,0 A40,40 0 1 0 -40,0 Z" class="sym"/><path d="M-36,0 A36,36 0 1 0 36,0 A36,36 0 1 0 -36,0 Z" class="sym"/></g><g transform="translate(700 70)"><rect x="-45" y="-20" width="90" height="40" rx="0" ry="0" class="fill"/><polyline points="-45,-20 45,-20" class="line"/><polyline points="-45,20 45,20" class="line"/></g><text x="100" y="114" text-anchor="middle" class="t b halo">external</text><text x="100" y="114" text-anchor="middle" class="t b">external</text><text x="100" y="129" text-anchor="middle" class="t small halo">external entity</text><text x="100" y="129" text-anchor="middle" class="t small">external entity</text><text x="300" y="129" text-anchor="middle" class="t b halo">process</text><text x="300" y="129" text-anchor="middle" class="t b">process</text><text x="300" y="144" text-anchor="middle" class="t small halo">process</text><text x="300" y="144" text-anchor="middle" class="t small">process</text><text x="500" y="129" text-anchor="middle" class="t b halo">multiprocess</text><text x="500" y="129" text-anchor="middle" class="t b">multiprocess</text><text x="500" y="144" text-anchor="middle" class="t small halo">complex process</text><text x="500" y="144" text-anchor="middle" class="t small">complex process</text><text x="700" y="109" text-anchor="middle" class="t b halo">store</text><text x="700" y="109" text-anchor="middle" class="t b">store</text><text x="700" y="124" text-anchor="middle" class="t small halo">data store</text><text x="700" y="124" text-anchor="middle" class="t small">data store</text></svg>

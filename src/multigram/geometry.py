@@ -2,8 +2,17 @@
 import math
 
 
+def num(v, digits=1):
+    """Shortest decimal text of v with at most `digits` decimals."""
+    return f"{v:.{digits}f}".rstrip("0").rstrip(".")
+
+
 def lbox(x, y, w, h):
     return x, y, x + w, y + h
+
+
+def seg_box(a, b):
+    return min(a[0], b[0]), min(a[1], b[1]), max(a[0], b[0]), max(a[1], b[1])
 
 
 def union(boxes):
@@ -17,6 +26,16 @@ def inset(box, m):
 
 def rect_ov(a, b, m):
     return min(a[2], b[2]) - max(a[0], b[0]) > m and min(a[3], b[3]) - max(a[1], b[1]) > m
+
+
+def ellipse_ov(r, e, m):
+    """Rectangle r overlaps the ellipse inside box e by more than m px."""
+    a, b = (e[2] - e[0]) / 2 - m, (e[3] - e[1]) / 2 - m
+    if a <= 0 or b <= 0:
+        return False
+    cx, cy = (e[0] + e[2]) / 2, (e[1] + e[3]) / 2
+    dx, dy = max(r[0] - cx, 0, cx - r[2]), max(r[1] - cy, 0, cy - r[3])
+    return (dx / a) ** 2 + (dy / b) ** 2 < 1
 
 
 def gap(a, b):
@@ -48,6 +67,22 @@ def seg_hits(a, b, r):
     return sx0 < x1 and sx1 > x0 and sy0 < y1 and sy1 > y0
 
 
+def seg_hits_ellipse(a, b, r):
+    """Axis-parallel segment a-b enters the open ellipse inside rectangle r."""
+    rx, ry = (r[2] - r[0]) / 2, (r[3] - r[1]) / 2
+    if rx <= 0 or ry <= 0:
+        return False
+    cx, cy = r[0] + rx, r[1] + ry
+    i = 0 if horizontal(a, b) else 1  # axis along the segment
+    c, rc, rd = (cy, ry, rx) if i == 0 else (cx, rx, ry)
+    q = (a[1 - i] - c) / rc
+    if abs(q) >= 1:
+        return False
+    half = rd * math.sqrt(1 - q * q)
+    mid = cx if i == 0 else cy
+    return min(a[i], b[i]) < mid + half and max(a[i], b[i]) > mid - half
+
+
 def shared(a, b, c, d, axis):
     """Length of the common extent of segments a-b and c-d along axis 0 (x) or 1 (y)."""
     lo = max(min(a[axis], b[axis]), min(c[axis], d[axis]))
@@ -64,11 +99,11 @@ def overlap(a, b, c, d):
     return False
 
 
-def parallel_gap(a, b, c, d):
-    """Distance of two parallel segments that run side by side, else None."""
-    if horizontal(a, b) and horizontal(c, d) and shared(a, b, c, d, 0) > 1:
+def parallel_gap(a, b, c, d, length=1):
+    """Distance of two parallel segments that run side by side for more than `length`, else None."""
+    if horizontal(a, b) and horizontal(c, d) and shared(a, b, c, d, 0) > length:
         return abs(a[1] - c[1])
-    if vertical(a, b) and vertical(c, d) and shared(a, b, c, d, 1) > 1:
+    if vertical(a, b) and vertical(c, d) and shared(a, b, c, d, 1) > length:
         return abs(a[0] - c[0])
     return None
 

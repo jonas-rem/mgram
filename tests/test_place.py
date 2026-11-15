@@ -1,0 +1,56 @@
+import pytest
+
+from multigram import MultigramError, parse, place
+
+
+def test_greedy_order_keeps_the_first_flow_of_a_cycle():
+    assert place.greedy_order(["a", "b"], [("b", "a"), ("a", "b")]) == ["b", "a"]
+    assert place.greedy_order(["a", "b", "c"], [("a", "b"), ("b", "c"), ("c", "a")]) == ["a", "b", "c"]
+
+
+def test_greedy_order_sources_first_sinks_last():
+    assert place.greedy_order(["s", "x", "t"], [("x", "t"), ("s", "x")]) == ["s", "x", "t"]
+
+
+def test_layer_block_longest_path_and_sources_before_their_receiver():
+    span = dict.fromkeys("abcd", 1)
+    col = place.layer_block(list("abcd"), [("a", "b"), ("b", "c"), ("d", "c")], span, {})
+    assert col == {"a": 0, "b": 1, "c": 2, "d": 1}
+
+
+def test_layer_block_hint_replaces_the_value_and_columns_close_up():
+    span = dict.fromkeys("abc", 1)
+    col = place.layer_block(list("abc"), [("a", "b"), ("b", "c")], span, {"b": 5})
+    assert col == {"a": 0, "b": 1, "c": 2}  # b keeps its place after a; the empty columns close up
+    col = place.layer_block(list("abc"), [("a", "b"), ("b", "c")], span, {"c": 0})
+    assert col["c"] == col["a"] == 0 and col["b"] == 1
+
+
+def test_layer_block_attached_unit_shares_the_column_of_its_partner():
+    span = dict.fromkeys("abs", 1)
+    col = place.layer_block(list("abs"), [("a", "b"), ("b", "s"), ("s", "b")], span, {}, {"s": "b"})
+    assert col == {"a": 0, "b": 1, "s": 1}
+
+
+def test_columns_of_groups_and_attached_stores():
+    m = parse("dfd\nexternal e : E\nboundary g : G {\n process p : P\n store s : S\n}\nflow e -> p : x\n"
+              "flow p -> s : y\n")
+    kids = place.blocks(m)
+    assert kids == {None: ["e", "g"], "g": ["p", "s"]}
+    col, span, attached = place.columns(m, kids, {"s"}, place.read_hints(m))
+    assert attached == {"s": "p"} and col["g"] == 1 and span["g"] == 1
+
+
+def test_pack_keeps_order_and_aligns_with_a_neighbour():
+    units = [place.Unit(0, 0, 2), place.Unit(0, 0, 2), place.Unit(1, 1, 2)]
+
+    def targets(k, at):  # the third unit wants to line up with the second
+        return [(at[1], 1, False, 1)] if k == 2 else []
+
+    at = place.pack(units, targets, lambda k, m: place.SPACE)
+    assert at[0] == 0 and at[1] == 2 + place.SPACE and at[2] == at[1]
+
+
+def test_read_hints_rejects_a_bad_col():
+    with pytest.raises(MultigramError, match="col must be an integer"):
+        place.read_hints(parse("dfd\nprocess p col=x : P\n"))
