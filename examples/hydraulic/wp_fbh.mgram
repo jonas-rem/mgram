@@ -1,0 +1,7 @@
+hydraulic legend
+size small
+# Kleinste Anlage: Luft/Wasser-WP versorgt die Fußbodenheizung direkt
+heatpump wp at 3,6 h=6 : WP1 | Luft/Wasser-WP
+ufh fbh at 13,6 h=6 : FBH | Fußbodenheizung
+vl wp.vl -> fbh.vl flow : VL
+rl fbh.rl -> wp.rl : RL
