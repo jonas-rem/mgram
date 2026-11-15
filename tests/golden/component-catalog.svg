@@ -4,10 +4,10 @@
 .mg .small{font-size:10.5px}
 .mg .halo{stroke:#FFFFFF;stroke-width:4px;stroke-linejoin:round;fill:#FFFFFF}
 .mg .sym{fill:#FFFFFF;stroke:#3B3B3B;stroke-width:1.5}
-.mg .sym-s{fill:#F6F6F4;stroke:#3B3B3B;stroke-width:1.5}
+.mg .sym-s{fill:#F8F8F7;stroke:#3B3B3B;stroke-width:1.5}
 .mg .head-open{fill:none;stroke:#3B3B3B;stroke-width:1.3;stroke-linejoin:miter}
 .mg .line-attach{fill:none;stroke:#5C5F62;stroke-width:1.2;stroke-dasharray:2 3}
-.mg .note{fill:#F6F6F4;stroke:#5C5F62;stroke-width:1.2;stroke-linejoin:round}
+.mg .note{fill:#F8F8F7;stroke:#5C5F62;stroke-width:1.2;stroke-linejoin:round}
 .mg .line-uses{fill:none;stroke:#3B3B3B;stroke-width:1.3;stroke-dasharray:6 4}
 .mg .line-link{fill:none;stroke:#3B3B3B;stroke-width:1.3}
 .mg .line-provides{fill:none;stroke:#3B3B3B;stroke-width:1.3}

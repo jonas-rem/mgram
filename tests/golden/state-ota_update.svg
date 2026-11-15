@@ -4,7 +4,7 @@
 .mg .muted{fill:#5C5F62}
 .mg .halo{stroke:#FFFFFF;stroke-width:4px;stroke-linejoin:round;fill:#FFFFFF}
 .mg .sym{fill:#FFFFFF;stroke:#3B3B3B;stroke-width:1.5}
-.mg .sym-s{fill:#F6F6F4;stroke:#3B3B3B;stroke-width:1.5}
+.mg .sym-s{fill:#F8F8F7;stroke:#3B3B3B;stroke-width:1.5}
 .mg .sym-f{fill:#3B3B3B;stroke:#3B3B3B;stroke-width:1.5}
 .mg .gap{fill:none;stroke:#FFFFFF;stroke-width:8}
 .mg .line{fill:none;stroke:#3B3B3B;stroke-width:1.5}

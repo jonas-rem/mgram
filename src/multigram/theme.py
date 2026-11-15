@@ -23,7 +23,7 @@ from pathlib import Path
 from .dsl import MultigramError
 from .geometry import num
 
-PALETTE = dict(fg="#3B3B3B", muted="#5C5F62", bg="#FFFFFF", surface="#F6F6F4", line="#B4B6B8")
+PALETTE = dict(fg="#3B3B3B", muted="#5C5F62", bg="#FFFFFF", surface="#F8F8F7", line="#B4B6B8")
 FONTS = {"html": "Lato, 'IBM Plex Sans', 'DejaVu Sans', Arial, sans-serif",
          "file": "'DejaVu Sans', Arial, sans-serif"}
 
@@ -49,7 +49,7 @@ STYLES = {
     "head-filled": "fill:{fg};stroke:{fg};stroke-width:1.3;stroke-linejoin:miter",
 }
 
-MIX = dict(surface=("bg", 0.12), line=("bg", 0.5), muted=("fg", 0.5))  # key: (mixed with, share of accent)
+MIX = dict(surface=("bg", 0.09), line=("bg", 0.5), muted=("fg", 0.5))  # key: (mixed with, share of accent)
 ROUND = 8  # corner radius of the lines in the types that round them
 SIZES = {"small": (360, 300), "medium": (720, 540), "large": (1100, 720), "tall": (720, 1000)}
 CONSTANTS = ("font_size", "small_size", "big_size", "line_height")

@@ -130,7 +130,7 @@ def test_sharp_types(path):
 def test_accent_tints_the_greys(tmp_path):
     t = th.load(toml(tmp_path, '[palette]\naccent = "#3A6EA5"\n'))
     p = t.palette
-    assert p == dict(th.PALETTE, accent="#3A6EA5", surface="#E7EEF4", line="#9CB6D2", muted="#3A5470")
+    assert p == dict(th.PALETTE, accent="#3A6EA5", surface="#EDF2F7", line="#9CB6D2", muted="#3A5470")
     assert t.for_type(multigram.registry.types()["hydraulic"]).palette["rl"] == "#1565C0"
     assert ".mg .boundary{fill:none;stroke:#C62828" in multigram.render(DFD, theme=t).svg
     assert th.parse({}).palette == th.DEFAULT.palette == th.PALETTE
@@ -138,7 +138,7 @@ def test_accent_tints_the_greys(tmp_path):
 
 def test_accent_explicit_keys_win(tmp_path):
     t = th.load(toml(tmp_path, '[palette]\naccent = "#3A6EA5"\nline = "#000002"\nbg = "#000000"\n'))
-    assert t.palette["line"] == "#000002" and t.palette["surface"] == "#070D14"
+    assert t.palette["line"] == "#000002" and t.palette["surface"] == "#050A0F"
 
 
 @pytest.mark.parametrize("text, msg", [
