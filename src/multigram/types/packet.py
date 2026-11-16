@@ -262,7 +262,7 @@ def build(model, dtype, theme, title="diagram"):
             link = f.el.opts.get("detail")
             scene.elements.append(sc.Shape(f.el.id + (f" #{k + 1}" if k else ""), f.el.kind, s.box, f.el.line, link=link))
             if link and not k and x1 - x0 >= 60:
-                scene.add(*detail_marker(s.box))
+                scene.add(*detail_marker(s.box, line=f.el.line))
     edges = sorted({tuple(e) for e in edges if tuple(e[0]) != tuple(e[1])})
     scene.add(*(sc.Polyline(list(e), "cut") for e in cuts), *(sc.Polyline(list(e), "edge") for e in edges),
               *(zigzag(*z) for z in zigs))

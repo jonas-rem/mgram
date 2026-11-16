@@ -12,17 +12,25 @@ from pathlib import Path
 from . import catalog, check, diagram_types, freeze, get_type, grid, render
 from .dsl import MultigramError
 from .place import HELP as PLACER_HELP
+from .refs import REF
 from .registry import DETAIL, SIDES
 from .theme import DEFAULT, load
 
 
 def write_outputs(d, a):
-    """SVG to -o (stdout by default or with -o -); stdout stays free for --json."""
-    if a.out == "-" or not (a.out or a.png or a.pdf or getattr(a, "json", False)):
+    """SVG to -o (stdout by default or with -o -); stdout stays free for --json and --map -."""
+    stdout = getattr(a, "json", False) or getattr(a, "map", None) == "-"
+    if a.out == "-" or not (a.out or a.png or a.pdf or stdout):
         sys.stdout.write(d.svg)
     elif a.out:
         Path(a.out).write_text(d.svg, encoding="utf-8")
     try:
+        if getattr(a, "map", None):
+            text = json.dumps(d.elements, ensure_ascii=False, indent=1) + "\n"
+            if a.map == "-":
+                sys.stdout.write(text)
+            else:
+                Path(a.map).write_text(text, encoding="utf-8")
         if a.png:
             d.png(a.png)
         if a.pdf:
@@ -35,6 +43,9 @@ def write_outputs(d, a):
 
 def cmd_render(a):
     name = "<stdin>" if a.file == "-" else a.file
+    if a.map == "-" and (a.json or a.out == "-"):
+        print("multigram: --map - takes stdout; write the SVG with -o FILE and drop --json", file=sys.stderr)
+        return 2
     try:
         theme = load(a.theme)
     except MultigramError as e:
@@ -111,6 +122,7 @@ def describe(dtype):
         out.append(f"  flag {f}: {doc}")
     out += ["", "Options of all elements"] + [f"  {k:8} {v}" for k, v in {**dtype.element_options,
                                                                          **dtype.hint_options, **DETAIL}.items()]
+    out.append(f"  ref      also on groups and connections: {REF['ref']}")
     out += ["", "Elements" if dtype.build else "Elements (ports at rot=0)"]
     for k in dtype.elements.values():
         out.append(f"  {k.name}: {k.doc}")
@@ -202,6 +214,7 @@ def main(argv=None):
     r = sub.add_parser("render", help="render a diagram and run its checks")
     r.add_argument("file", help="source file (.mgram), - for stdin")
     r.add_argument("--json", action="store_true", help="findings as JSON on stdout")
+    r.add_argument("--map", help="element map as JSON: id, refs, kind, bbox of each statement; - for stdout")
     fr = sub.add_parser("freeze", help="write the placer's cells into the source as col and row")
     fr.add_argument("file", help="source file (.mgram), changed in place; - for stdin to stdout")
     sub.add_parser("types", help="list the diagram types")

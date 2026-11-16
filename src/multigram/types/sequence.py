@@ -8,6 +8,7 @@ from ..dsl import Connection, Group, MultigramError
 from ..geometry import inset, lbox, rect_ov
 from ..grid import arrow, detail_marker, draw_label, open_arrow
 from ..labels import Label, label_size, slide
+from ..refs import claim
 from ..registry import HIGHLIGHT, Check, ConnectionKind, DiagramType, ElementKind, GroupKind, highlight
 from ..text import width
 from ..theme import line_styles
@@ -386,7 +387,7 @@ def head(scene, lane, top, theme, labels):
 def shape(scene, e, box):
     link = e.opts.get("detail")
     if link:
-        scene.add(*detail_marker(box))
+        scene.add(*detail_marker(box, line=e.line))
     scene.elements.append(sc.Shape(e.id, e.kind, box, e.line, link=link))
 
 
@@ -522,15 +523,21 @@ def build(model, dtype, theme, title="diagram", prepare=None, under=None):
         under(scene, lay, labels)
     lifelines(scene, lay, top)
     for f in reversed(lay.frags):
+        n = len(scene.items)
         frame(scene, lay, f, labels)
+        claim(scene.items[n:], f.group.line)
     for b in sorted(lay.bars, key=lambda b: b.level):
         x = lay.lanes[b.lane].x + STEP * b.level
         scene.add(sc.Rect(x - BAR / 2, b.y0, x + BAR / 2, b.y1, "bar", line=b.line))
         scene.extents.append((x - BAR / 2, b.y0, x + BAR / 2, b.y1))
     for r in lay.rows:
+        n = len(scene.items)
         {"note": note, "ref": note, "divider": rule, "delay": rule}.get(r.kind, message)(scene, lay, r, labels)
+        claim(scene.items[n:], r.src.line)
     for lane in lay.lanes:
+        n = len(scene.items)
         head(scene, lane, top, theme, labels)
+        claim(scene.items[n:], lane.el.line)
     for l in labels:
         draw_label(scene, l, theme)
     lay.scene = scene

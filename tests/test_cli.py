@@ -63,3 +63,16 @@ def test_png(tmp_path, capsys):
     assert code == 0 and out == ""
     assert (tmp_path / "x.png").read_bytes()[:4] == b"\x89PNG"
     assert (tmp_path / "x.pdf").read_bytes()[:4] == b"%PDF"
+
+
+def test_render_map(tmp_path, capsys):
+    src = tmp_path / "x.mgram"
+    src.write_text(GOOD.replace("vl a.p -> b.p", "vl a.p -> b.p ref=PIPE_1"))
+    code, out, err = run(capsys, "render", str(src), "--map", str(tmp_path / "x.json"))
+    assert code == 0 and out.startswith("<svg") and err == ""
+    els = json.loads((tmp_path / "x.json").read_text())
+    assert [(e["id"], e["refs"]) for e in els] == [("a", []), ("b", []), ("a.p->b.p", ["PIPE_1"])]
+    code, out, err = run(capsys, "render", str(src), "--map", "-", "-o", str(tmp_path / "x.svg"))
+    assert code == 0 and json.loads(out) == els
+    code, out, err = run(capsys, "render", str(src), "--map", "-", "--json")
+    assert code == 2 and out == "" and "--map -" in err

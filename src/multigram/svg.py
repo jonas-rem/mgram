@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import html as _html
+from itertools import groupby
 
 from . import scene as sc
 from .geometry import num as f
@@ -62,10 +63,41 @@ def link(s, href):
             f'width="{f(x1 - x0)}" height="{f(y1 - y0)}" class="mg-link"/></a>')
 
 
-def render(scene, theme, html=False, links=None):
+HIT_CSS = ".mg .mg-hit{fill:none;stroke:transparent;stroke-width:10}\n"
+REF_CSS = (".mg a.mg-ref{cursor:pointer}\n"
+           ".mg a.mg-ref:is(:hover,.mg-hover) :is(path,polyline,polygon,rect,circle):not(.halo,.gap,.mg-hit)"
+           "{stroke-width:2.5}\n.mg a.mg-ref:is(:hover,.mg-hover) text:not(.halo){text-decoration:underline}\n")
+
+
+def body(scene, refs):
+    """Primitives; each run of one statement in <g data-id data-refs>, a linked one in <a class="mg-ref">.
+    A connection with refs gets an invisible wide stroke (mg-hit) along its line as its hit area."""
+    out, hit, seen = [], False, set()
+    for line, run in groupby(scene.items, key=lambda p: p.line):
+        s = "".join(prim(p) for p in run)
+        u = scene.units.get(line)
+        if u is None:
+            out.append(s)
+            continue
+        r = " ".join(u.refs)
+        g = f'<g data-id="{esc(u.id)}"' + (f' data-refs="{esc(r)}">' if r else ">")
+        wire = next((w for w in scene.lines if w.line == line), None) if r and line not in seen else None
+        if wire:
+            g, hit = g + f'<polyline points="{pts(wire.pts)}" class="mg-hit"/>', True
+        seen.add(line)
+        g += s + "</g>"
+        if u.id in refs:
+            g = f'<a href="{esc(refs[u.id])}" class="mg-ref"><title>{esc(r)}</title>{g}</a>'
+        out.append(g)
+    return "".join(out), hit
+
+
+def render(scene, theme, html=False, links=None, refs=None):
     """html: scales to the page width and leaves the background to the page when it is the default.
-    links: {detail= file as written in the source: href} of the elements that link to it."""
+    links: {detail= file as written in the source: href} of the elements that link to it.
+    refs: {element id: href} of the elements, groups and connections that link by their references."""
     x0, y0, w, h = viewbox(scene, theme)
+    items, hit = body(scene, refs or {})
     areas = "".join(link(s, links[s.link]) for s in scene.elements if s.link in (links or {}))
     size = (f'style="width:100%;max-width:{w:.0f}px;height:auto;display:block;margin:0 auto"'
             if html else f'width="{w:.0f}" height="{h:.0f}"')
@@ -73,7 +105,8 @@ def render(scene, theme, html=False, links=None):
         f'<rect x="{x0:.0f}" y="{y0:.0f}" width="{w:.0f}" height="{h:.0f}" fill="{theme.palette["bg"]}"/>')
     return (f'<svg xmlns="http://www.w3.org/2000/svg" class="mg" viewBox="{x0:.0f} {y0:.0f} {w:.0f} {h:.0f}" '
             f'{size} role="img" aria-label="{esc(scene.title)}"><style>\n{theme.css(html, classes(scene.items))}'
-            f'{LINK_CSS if areas else ""}</style>{bg}{"".join(prim(p) for p in scene.items)}{areas}</svg>\n')
+            f'{LINK_CSS if areas else ""}{HIT_CSS if hit else ""}{REF_CSS if refs else ""}</style>{bg}{items}'
+            f'{areas}</svg>\n')
 
 
 def _cairosvg():

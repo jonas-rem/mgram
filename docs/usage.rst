@@ -23,6 +23,7 @@ stderr, one per line, as ``FILE:LINE: check: message; fix: proposal``.
    multigram render plan.mgram > plan.svg
    multigram render - < plan.mgram --png plan.png
    multigram render plan.mgram --json | jq '.findings[].line'
+   multigram render plan.mgram -o plan.svg --map plan.json
    multigram render plan.mgram --theme theme.toml --png plan.png
    multigram help dfd              # syntax, kinds, ports and checks of a type
    multigram types                 # list the diagram types
@@ -37,6 +38,10 @@ The check workflow: render, fix each finding at the line that it names,
 render again until the exit code is 0, then look at the PNG. A finding that
 cannot be avoided gets ``allow <check> : <reason>`` in the source, so a
 review sees the exception.
+
+``--map FILE`` writes the element map as JSON (see `Element references`_);
+``--map -`` writes it to stdout instead of the SVG and cannot be combined
+with ``--json`` or ``-o -``.
 
 ``multigram freeze FILE`` writes the cells that the placer computes as
 ``col`` and ``row`` on each element and group. The render stays the same;
@@ -93,6 +98,42 @@ Behaviour in the build:
 - ``multigram_theme`` in ``conf.py`` takes a theme file relative to the
   configuration directory or a ``multigram.Theme``. The default is the
   default theme.
+- ``multigram_ref_resolver`` in ``conf.py`` is a callable
+  ``(app, fromdocname, ref) -> URL or None``. Each element, group and
+  connection links to the URL of its first reference that resolves; its
+  tooltip lists all its references. Unresolved references are silent; the
+  resolver can warn. Hovering one part of a linked element (a connection:
+  line and label) highlights all its parts. Inside the outline of an element
+  with ``detail=``, the detail link is on top.
+
+Element references
+------------------
+
+Labels hold plain text, so references are an option. Each element, group and
+connection takes ``ref=A`` or ``ref=A,B``; nothing is drawn:
+
+.. code-block:: text
+
+   process parser ref=REQ_12,SWC_PARSE : Parser
+   flow sensor -> parser ref=FLW_NOR : readings
+
+The SVG wraps what each statement draws in
+``<g data-id="<id>" data-refs="<ref> <ref>">``; ``data-refs`` is left out
+without references. The id is the DSL id (an element without an id:
+``@<line>``); a connection's is ``a->b`` as written, ports included, and a
+repeated one is ``a->b#2``. A statement drawn in layers, for example a line
+and its label above all lines, is several ``<g>`` with one id. A connection
+line with references also gets an invisible 10 px wide stroke
+(``mg-hit``) as its hit area. Connections that share one line (the default
+of ``dfd`` flows between the same two elements) are drawn in the ``<g>`` of
+the first, which carries the references of all of them; the flag
+``separate`` gives each its own line.
+
+``multigram.render(...).elements`` and ``render --map`` give the same data
+for hit testing: a list of ``{id, refs, kind, bbox: [x, y, w, h]}`` in SVG
+user units, in source order. ``kind`` is ``element``, ``group`` or
+``connection``; ``bbox`` encloses the outline, frame, line and labels of the
+statement; a connection adds ``points``, its polyline.
 
 Themes
 ------

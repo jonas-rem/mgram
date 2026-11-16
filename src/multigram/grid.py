@@ -316,7 +316,7 @@ def head(name, a, b, cls):
 
 def draw_label(scene, l, theme):
     if l.on_line:
-        scene.add(sc.Rect(*l.box, "halo"))
+        scene.add(sc.Rect(*l.box, "halo", line=l.line))
     x = {"start": l.box[0], "middle": (l.box[0] + l.box[2]) / 2, "end": l.box[2]}[l.anchor]
     for i, s in enumerate(l.lines):
         cls = " ".join(filter(None, ["t", "b" if l.bold_first and i == 0 else "", l.cls,
@@ -342,15 +342,16 @@ def draw_element(scene, p):
         scene.add(sc.Text(x, y + k, gl.text, gl.cls, "middle", p.line))
     link = p.el.opts.get("detail")
     if link:
-        scene.add(*detail_marker(p.box, p.sym.round))
+        scene.add(*detail_marker(p.box, p.sym.round, p.line))
     scene.elements.append(sc.Shape(p.id, p.kind.name, p.box, p.line, p.sym.round, link))
 
 
-def detail_marker(box, round=False):
+def detail_marker(box, round=False, line=None):
     """Two stacked sheets inside the outline at the bottom, clear of lines: there is a detail diagram."""
     x0, y0, x1, y1 = box
     x, y = ((x0 + x1) / 2, y1 - 9) if round else (x1 - 10, y1 - 7)
-    return [sc.Rect(x - 3, y - 7, x + 7, y + 1, "sym", 1), sc.Rect(x - 6, y - 4, x + 4, y + 4, "sym", 1)]
+    return [sc.Rect(x - 3, y - 7, x + 7, y + 1, "sym", 1, line=line),
+            sc.Rect(x - 6, y - 4, x + 4, y + 4, "sym", 1, line=line)]
 
 
 def frames(layout):
@@ -439,13 +440,17 @@ def emit(layout, title, show_legend, marks=()):
         for pts, cls, ends in ((r.pts, "gap", r.heads), (line, ck.style, [h - c for h, c in zip(r.heads, cut)])):
             d = rounded(pts, theme.corner_radius, ends, gaps)
             scene.add(sc.Path(d, cls, r.line) if d else sc.Polyline(pts, cls, r.line))
+        heads = []
         if "flow" in r.conn.opts:
             a, b = max(zip(r.pts, r.pts[1:]), key=lambda s: math.dist(*s))
-            scene.add(arrow(a, b, ck.arrow_style))
+            heads.append(arrow(a, b, ck.arrow_style))
         if r.head:
-            scene.add(head(r.head, r.pts[-2], r.pts[-1], ck.arrow_style))
+            heads.append(head(r.head, r.pts[-2], r.pts[-1], ck.arrow_style))
         if r.tail:
-            scene.add(head(r.tail, r.pts[1], r.pts[0], ck.arrow_style))
+            heads.append(head(r.tail, r.pts[1], r.pts[0], ck.arrow_style))
+        for m in heads:
+            m.line = r.line
+        scene.add(*heads)
         scene.lines.append(sc.Wire(r.id, r.kind, r.pts, r.line, (r.a.el.id, r.b.el.id),
                                    r.heads))
     for box, g, _ in layout.frames:

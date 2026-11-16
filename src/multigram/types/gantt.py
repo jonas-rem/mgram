@@ -4,7 +4,7 @@ from __future__ import annotations
 import datetime as dt
 import math
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from .. import scene as sc
 from ..dsl import Group, MultigramError, anonymous
@@ -530,14 +530,14 @@ def build(model, dtype, theme, title="diagram"):
                 else:
                     scene.add(sc.Rect(*b, cls, 2, line=it.el.line))
             if it.el.opts.get("detail"):
-                scene.add(*detail_marker(it.boxes[0]))
+                scene.add(*detail_marker(it.boxes[0], line=it.el.line))
     scene.elements = clusters(lay)
     texts(lay, scene.elements, labels)
     paths = routes(lay, scene.elements, labels)
     for c, pts in paths:
         d = rounded(pts, theme.corner_radius, (0, HEAD))
         scene.add(sc.Path(d, "line-dep", c.line) if d else sc.Polyline(pts, "line-dep", c.line),
-                  arrow(pts[-2], pts[-1], "arrow-dep", True))
+                  replace(arrow(pts[-2], pts[-1], "arrow-dep", True), line=c.line))
     scene.lines = wires(paths)
     placed = []
     for m in markers:

@@ -136,6 +136,7 @@ class Scene:
     labels: list = field(default_factory=list)
     frames: list = field(default_factory=list)
     extents: list = field(default_factory=list)  # boxes of further content (legend, catalog marks)
+    units: dict = field(default_factory=dict)  # source line -> refs.Unit: wraps its primitives in <g data-id>
 
     def add(self, *items):
         self.items.extend(items)

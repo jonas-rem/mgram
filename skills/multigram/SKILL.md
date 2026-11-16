@@ -64,6 +64,9 @@ directory; generated images do not go into the repository.
    ```
 
    Findings become Sphinx warnings, so `sphinx-build -W` fails on them.
+   To link elements to requirements or API docs, give them `ref=A,B` and
+   set `multigram_ref_resolver` in `conf.py`, a callable
+   `(app, fromdocname, ref) -> URL or None`.
 9. **Freeze.** When the layout must stay stable while the source grows,
    `multigram freeze FILE` writes the placer's `col` and `row` on each
    element and group. Then change single values.

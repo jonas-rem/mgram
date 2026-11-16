@@ -203,3 +203,17 @@ def test_mgram_change_rereads_its_document(tmp_path):
     reread(src, tmp_path / "out")
     touch(src / "d.mgram", OK + "process q : Q\nflow p -> q : more\n")
     assert reread(src, tmp_path / "out") == {"index"}
+
+
+def test_ref_resolver_links_elements(tmp_path):
+    src = project(tmp_path, {"index.rst": "T\n=\n\n.. multigram::\n\n   dfd\n   external a ref=NOPE,USR : A\n"
+                                          "   process p : P\n   flow a -> p ref=FLW : data\n   flow p -> a : reply\n"})
+    (src / "conf.py").write_text('extensions = ["multigram.sphinx"]\n'
+                                 'def resolve(app, doc, ref):\n'
+                                 '    return {"USR": "u.html", "FLW": "f.html#flw"}.get(ref)\n'
+                                 'multigram_ref_resolver = resolve\n')
+    assert build(src, tmp_path / "out") == ""
+    html = (tmp_path / "out/html/index.html").read_text()
+    assert '<a href="u.html" class="mg-ref"><title>NOPE USR</title><g data-id="a"' in html
+    assert '<a href="f.html#flw" class="mg-ref"><title>FLW</title>' in html
+    assert 'class="mg-hit"' in html and "mg-hover" in html

@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field, replace
 
-from . import check, grid, svg as _svg
+from . import check, grid, refs as _refs, svg as _svg
 from .dsl import SIZES, MultigramError, Model, parse, validate
 from .registry import DiagramType, get as get_type, register, types as diagram_types
 from .scene import Scene
@@ -32,6 +32,11 @@ class Diagram:
         """SVG for inline use in HTML: scales to the page width; transparent with the default background."""
         return _svg.render(self.scene, self.theme, html=True)
 
+    @property
+    def elements(self):
+        """[{id, refs, kind, bbox: [x, y, w, h]}] in SVG user units; a connection adds points."""
+        return _refs.elements(self.scene)
+
     def png(self, path=None, scale=1.5):
         return _svg.png(self.svg, path, scale, self.theme.palette["bg"])
 
@@ -52,6 +57,7 @@ def build(model, theme=None, title="diagram", base=None, size=None):
     validate(model, dtype, check.check_names(dtype))
     theme = load_theme(theme).for_type(dtype)
     scene, layout = (dtype.build or grid.build)(model, dtype, theme, title)
+    scene.units = _refs.units(model, scene)
     findings = check.run(scene, layout, dtype, theme, model.allows, base)
     return Diagram(scene, theme, findings, model, layout)
 

@@ -34,8 +34,9 @@ uv run pytest
 ```
 
 Source files end in `.mgram`. `render` and `catalog` write the SVG to stdout
-unless `-o`, `--png`, `--pdf` or `--json` is given, and print nothing else on
-success. PNG and PDF output need the extra `png` (cairosvg and libcairo).
+unless `-o`, `--png`, `--pdf`, `--json` or `--map -` is given, and print
+nothing else on success. `render --map FILE` writes the element map as JSON.
+PNG and PDF output need the extra `png` (cairosvg and libcairo).
 
 ## A diagram in text
 
@@ -61,6 +62,10 @@ line that starts with `|` continues the label of the line above, for example
 one class member per line.
 Each element takes `detail=<file>`: the file of a detail diagram, relative to
 the source file. The element gets a marker, and a check reports a missing file.
+Each element, group and connection takes `ref=A,B`: references, not drawn.
+The SVG marks what a statement draws with `data-id` and `data-refs`, and
+Sphinx links it with `multigram_ref_resolver`; `docs/usage.rst` describes
+the element references.
 
 ## Placer, hints and freeze
 
@@ -99,6 +104,7 @@ import multigram
 
 d = multigram.render(text, base=".", size="large")  # size replaces the source; raises MultigramError
 d.svg, d.svg_inline, d.findings
+d.elements                          # [{id, refs, kind, bbox: [x, y, w, h]}], connections add points
 d.png("plan.png")
 multigram.freeze(text)              # source with the placer's cells
 ```

@@ -11,7 +11,9 @@
      :caption: / :name: / :align: / :theme: as above
 
 conf.py: multigram_theme, a multigram.Theme or a .toml file relative to the conf
-directory (default: the default theme).
+directory (default: the default theme). multigram_ref_resolver, a callable (app, fromdocname, ref) ->
+URL or None: an element, group or connection links to the URL of its first reference (ref=) that
+resolves, with a tooltip of all its references.
 
 HTML gets inline SVG; an element with detail=<file> links to the figure that includes that file: of
 several, the first one without :size: and :theme:, then the first by docname and line. A figure
@@ -237,7 +239,32 @@ def resolve(app, doctree, docname):
                 continue
             _, doc, _, fid = min(figures(app.env)[target])
             hrefs[rel] = f"{app.builder.get_relative_uri(docname, doc)}#{fid}"
-        node["svg"] = render(node["scene"], node["theme"], html=True, links=hrefs)
+        refs = ref_links(app, docname, node["scene"])
+        node["svg"] = render(node["scene"], node["theme"], html=True, links=hrefs, refs=refs)
+
+
+def ref_links(app, docname, scene):
+    """{unit id: URL of its first reference that the resolver resolves}."""
+    fn, out = app.config.multigram_ref_resolver, {}
+    for u in scene.units.values() if fn else ():
+        url = next(filter(None, (fn(app, docname, r) for r in u.refs)), None)
+        if url:
+            out[u.id] = url
+    return out
+
+
+# Hovering one part of a linked element (a connection: line and label) highlights all its parts.
+HOVER_JS = """document.addEventListener("DOMContentLoaded", () => {
+  for (const svg of document.querySelectorAll("svg.mg")) {
+    const links = [...svg.querySelectorAll("a.mg-ref")];
+    const id = a => a.querySelector(":scope > g").dataset.id;
+    for (const a of links) {
+      const set = on => links.filter(b => id(b) === id(a)).forEach(b => b.classList.toggle("mg-hover", on));
+      a.addEventListener("mouseenter", () => set(true));
+      a.addEventListener("mouseleave", () => set(false));
+    }
+  }
+});"""
 
 
 def html_visit(self, node):
@@ -268,6 +295,8 @@ def setup(app):
     app.add_directive("multigram", MultigramDirective)
     app.add_directive("multigram-catalog", CatalogDirective)
     app.add_config_value("multigram_theme", None, "env")
+    app.add_config_value("multigram_ref_resolver", None, "")  # a callable cannot be pickled with the env
+    app.add_js_file(None, body=HOVER_JS)
     app.connect("config-inited", config_inited)
     app.connect("env-purge-doc", purge)
     app.connect("env-merge-info", merge)

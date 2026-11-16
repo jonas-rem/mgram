@@ -8,6 +8,7 @@ from typing import Callable
 
 from .dsl import MultigramError
 from .place import FLAGS as PLACER_FLAGS, OPTIONS as PLACER_OPTIONS
+from .refs import REF
 
 E, W, N, S = (1, 0), (-1, 0), (0, -1), (0, 1)
 SIDES = {(1, 0): "east", (-1, 0): "west", (0, -1): "north", (0, 1): "south"}
@@ -93,7 +94,7 @@ class ElementKind:
 
     def all_options(self, dtype):
         fit = {"w": "minimum width in grid units", "h": "minimum height in grid units"} if self.content else {}
-        return {**DETAIL, **dtype.element_options, **dtype.hint_options, **fit, **self.options}
+        return {**DETAIL, **REF, **dtype.element_options, **dtype.hint_options, **fit, **self.options}
 
 
 @dataclass
@@ -125,7 +126,7 @@ class ConnectionKind:
         return f"arrow-{self.name}"
 
     def all_options(self, dtype):
-        return {**dtype.connection_options, **self.options}
+        return {**REF, **dtype.connection_options, **self.options}
 
 
 @dataclass
@@ -137,7 +138,7 @@ class GroupKind:
     anonymous: bool = False  # the id may be left out
 
     def all_options(self, dtype):
-        return {**dtype.hint_options, **self.options}
+        return {**REF, **dtype.hint_options, **self.options}
 
 
 @dataclass
