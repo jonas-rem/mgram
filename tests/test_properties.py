@@ -376,7 +376,7 @@ def test_render_does_not_depend_on_the_hash_seed():
     assert out == [hashlib.sha1(render(generate(*c)).svg.encode()).hexdigest() for c in cases]
 
 
-QUALITY = {"findings": 36, "corners": 89}  # geometric findings and line corners over SEEDS per type
+QUALITY = {"findings": 36, "corners": 86}  # geometric findings and line corners over SEEDS per type
 
 
 def test_quality_does_not_get_worse():

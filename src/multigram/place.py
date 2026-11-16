@@ -25,6 +25,7 @@ GAP = 2.5  # minimum gap between two columns
 SPACE = 1.5  # minimum gap between neighbours across the flow
 PAD = 0.5  # frame padding, as in grid.frames
 SWEEPS = 8
+BACK = 0.5  # weight of a line against the flow when lines compete to run straight
 LOOP = 1  # how far a line from an element to itself reaches out, as in route.loop
 
 OPTIONS = {
@@ -320,7 +321,7 @@ def pack(units, targets, sep):
     others allow; last, for straight lines, the units with most lines first take the place that the
     others allow where most lines can run straight, those to units already placed counting double,
     then as centred on them as possible. targets(k, at) -> [(start for aligned centres, index of the
-    neighbour's unit, slack: how far the start may differ for a straight line)]."""
+    neighbour's unit, slack: how far the start may differ for a straight line, weight of the line)]."""
     n = len(units)
     meets = [[m for m in range(n) if units[m].lo <= units[k].hi and units[k].lo <= units[m].hi] for k in range(n)]
     at = []
@@ -343,25 +344,26 @@ def pack(units, targets, sep):
         ts = targets(k, at)
 
         def score(c):
-            ok = [(t, m) for t, m, s in ts if abs(c - t) <= s + 0.01]
-            return (-sum(1 + (m in fixed) for _, m in ok), sum(abs(c - t) for t, _ in ok), abs(c - at[k]))
+            ok = [(t, m, wt) for t, m, s, wt in ts if abs(c - t) <= s + 0.01]
+            return (-sum(wt * (1 + (m in fixed)) for _, m, wt in ok), sum(abs(c - t) for t, _, _ in ok),
+                    abs(c - at[k]))
 
-        cands = {max(lo, min(hi, c)) for t, _, s in ts for c in (t - s, t, t + s)}
+        cands = {max(lo, min(hi, c)) for t, _, s, _ in ts for c in (t - s, t, t + s)}
         if cands:
             at[k] = min(sorted(cands | {at[k]}), key=score)
         fixed.add(k)
     return at
 
 
-def across(b, seq, kids, nodes, nbrs, room, gspan, glabel):
+def across(b, seq, kids, nodes, nbrs, room, gspan, glabel, weight):
     """Pack block b and its subgroups: (extent, {node id: centre relative to the block's start}).
-    nbrs: {node: {neighbour: slack}}, see pack; room: {(node, node): gap} for nodes in one layer joined
-    by a labelled line; glabel(group): room for the frame label across the flow (extent at the start,
+    nbrs: {node: {neighbour: slack}}, see pack; weight: {(node, neighbour): weight}, default 1;
+    room: {(node, node): gap} for nodes in one layer joined by a labelled line; glabel(group): room for the frame label across the flow (extent at the start,
     minimum extent)."""
     units = []
     for u in seq[b]:
         if u in kids:  # a group
-            h, rel = across(u, seq, kids, nodes, nbrs, room, gspan, glabel)
+            h, rel = across(u, seq, kids, nodes, nbrs, room, gspan, glabel, weight)
             if rel:
                 top, least = glabel(u)
                 top += PAD + max(0, least - h - 2 * PAD) / 2
@@ -372,7 +374,7 @@ def across(b, seq, kids, nodes, nbrs, room, gspan, glabel):
     owner = {v: m for m, w in enumerate(units) for v in w.rel}
 
     def targets(k, at):
-        return [(at[owner[x]] + units[owner[x]].rel[x] - c, owner[x], s)
+        return [(at[owner[x]] + units[owner[x]].rel[x] - c, owner[x], s, weight.get((v, x), 1))
                 for v, c in units[k].rel.items() for x, s in nbrs[v].items() if x in owner and owner[x] != k]
 
     def sep(k, m):
@@ -555,6 +557,10 @@ def layered(model, dtype, boxes, theme):
     def labels(lines):
         return [lab for lab in map(text, lines) if lab]
 
+    def fwd(c):  # a connection along the flow
+        a, b = (c.b.id, c.a.id) if dtype.connections[c.kind].reverse else (c.a.id, c.b.id)
+        return nodes[a].layer < nodes[b].layer
+
     # 1. columns
     kids, hints = blocks(model), read_hints(model)
     sinks = {e.id for e in model.elements.values() if dtype.elements[e.kind].sink}
@@ -588,6 +594,12 @@ def layered(model, dtype, boxes, theme):
     for pair, path in paths.items():
         for v, w in zip(path, path[1:]):
             nbrs[v][w] = nbrs[w][v] = max(0, reach(v) + reach(w) - (len(pairs[pair]) - 1))
+    # the main path stays straight: a line that only runs against the flow yields to the others
+    weight = {}
+    for pair, path in paths.items():
+        if not any(fwd(model.connections[i]) for line in pairs[pair] for i in line):
+            for v, w in zip(path, path[1:]):
+                weight[(v, w)] = weight[(w, v)] = BACK
     room = {}  # a line within a layer needs room for its label on it
     for (a, b), idx in pairs.items():
         if nodes[a].layer == nodes[b].layer and labels(idx):
@@ -598,7 +610,7 @@ def layered(model, dtype, boxes, theme):
     def wide(gid):  # the frame is at least as wide as its label
         return 0, flabel(gid)[0]
 
-    cross = across(None, seq, kids, nodes, nbrs, room, gspan, wide if down else top)[1]
+    cross = across(None, seq, kids, nodes, nbrs, room, gspan, wide if down else top, weight)[1]
     def label_of(lines):  # a line with two heads leaves more room
         return labels(lines), 1.2 + 0.4 * any(map(both, lines))
 
