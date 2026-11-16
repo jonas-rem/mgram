@@ -11,7 +11,8 @@
      :caption: / :name: / :align: / :theme: as above
 
 conf.py: multigram_theme, a multigram.Theme or a .toml file relative to the conf
-directory (default: the default theme). multigram_ref_resolver, a callable (app, fromdocname, ref) ->
+directory (default: the default theme). multigram_frame (default True): HTML draws each figure in a
+frame with the caption in a bar below it, in the colours of multigram_theme. multigram_ref_resolver, a callable (app, fromdocname, ref) ->
 URL or None: an element, group or connection links to the URL of its first reference (ref=) that
 resolves, with a tooltip of all its references.
 
@@ -125,7 +126,7 @@ class MultigramDirective(SphinxDirective):
                 node["links"].append((s.link, str((self.base() / s.link).resolve()), self.where(s.line)))
         if node["links"]:
             linkers(self.env).add(self.env.docname)
-        fig = nodes.figure("", node, classes=["multigram"])
+        fig = nodes.figure("", node, classes=["multigram", "mg-frame"] if self.config.multigram_frame else ["multigram"])
         if "align" in self.options:
             fig["align"] = self.options["align"]
         caption = self.options.get("caption")
@@ -283,6 +284,27 @@ def latex_visit(self, node):
     raise nodes.SkipNode
 
 
+FRAME_CSS = """\
+figure.multigram.mg-frame {{ border: 1px solid {line}; border-radius: 8px; overflow: hidden; margin: 14px 0 24px; }}
+figure.multigram.mg-frame > div.multigram {{ padding: 16px; }}
+figure.multigram.mg-frame > figcaption {{ margin: 0; padding: 8px 16px; border-top: 1px solid {line};
+  background: {surface}; color: {muted}; font-size: 90%; text-align: left; }}
+figure.multigram.mg-frame > figcaption, figure.multigram.mg-frame > figcaption * {{ margin: 0; font-style: normal; }}
+"""
+
+
+def builder_inited(app):
+    """The frame CSS in the colours of the conf theme, as a static file of the build."""
+    if app.builder.format != "html" or not app.config.multigram_frame:
+        return
+    static = Path(app.doctreedir) / "multigram-static"
+    static.mkdir(parents=True, exist_ok=True)
+    palette = multigram.load_theme(app.config.multigram_theme).palette
+    (static / "multigram.css").write_text(FRAME_CSS.format(**palette), encoding="utf-8")
+    app.config.html_static_path.append(str(static))
+    app.add_css_file("multigram.css")
+
+
 def config_inited(app, config):
     """A theme file in conf.py is relative to the conf directory."""
     value = config.multigram_theme
@@ -295,9 +317,11 @@ def setup(app):
     app.add_directive("multigram", MultigramDirective)
     app.add_directive("multigram-catalog", CatalogDirective)
     app.add_config_value("multigram_theme", None, "env")
+    app.add_config_value("multigram_frame", True, "env")
     app.add_config_value("multigram_ref_resolver", None, "")  # a callable cannot be pickled with the env
     app.add_js_file(None, body=HOVER_JS)
     app.connect("config-inited", config_inited)
+    app.connect("builder-inited", builder_inited)
     app.connect("env-purge-doc", purge)
     app.connect("env-merge-info", merge)
     app.connect("env-get-outdated", outdated)

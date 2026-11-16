@@ -109,6 +109,18 @@ def test_wide_figure_scrolls_with_a_shadow(tmp_path):
     assert 'style="overflow-x:auto;background:linear-gradient' in html
 
 
+def test_frame_with_caption_in_theme_colours(tmp_path):
+    src = project(tmp_path, {"d.mgram": OK, "index.rst": "T\n=\n\n.. multigram:: d.mgram\n   :caption: Claim\n"})
+    build(src, tmp_path / "out")
+    html = (tmp_path / "out/html/index.html").read_text()
+    assert 'class="multigram mg-frame' in html and "_static/multigram.css" in html
+    assert "border: 1px solid #B4B6B8" in (tmp_path / "out/html/_static/multigram.css").read_text()
+    (src / "conf.py").write_text('extensions = ["multigram.sphinx"]\nmultigram_frame = False\n')
+    build(src, tmp_path / "off")
+    html = (tmp_path / "off/html/index.html").read_text()
+    assert "mg-frame" not in html and "multigram.css" not in html
+
+
 def test_detail_not_included_warns(tmp_path):
     src = project(tmp_path, {"top.mgram": DETAIL, "sub.mgram": OK,
                              "index.rst": "T\n=\n\n.. multigram:: top.mgram\n"})
