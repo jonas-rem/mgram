@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from ..labels import Block
 from ..place import layered
-from ..registry import BALL, GRID_ELEMENT_OPTIONS, Check, ConnectionKind, DiagramType, ElementKind, GroupKind, Symbol
+from ..registry import BALL, GRID_ELEMENT_OPTIONS, HIGHLIGHT, Check, ConnectionKind, DiagramType, ElementKind, GroupKind, Symbol
 from ..scene import Circle, Rect
 from ..theme import ROUND
 from . import uml
@@ -29,9 +29,9 @@ def content(el):
 ELEMENTS = [
     ElementKind("component", uml.box(5, 2.5, cls="sym-s", extra=icon), "Component: a replaceable part with interfaces, "
                 "e.g. a library, task or service; line 1 is the name, further lines are smaller.",
-                auto_ports=True, content=content, pad=24),
+                options=HIGHLIGHT, auto_ports=True, content=content, pad=24),
     ElementKind("block", uml.box(5, 2.5, cls="sym-s"), "Block: a plain box for hardware, a device or an external "
-                "system.", auto_ports=True, content=content),
+                "system.", options=HIGHLIGHT, auto_ports=True, content=content),
     ElementKind("interface", ball, "Interface as a ball (lollipop), the label beside it: provides draws the "
                 "stick to its provider, requires the socket of a user.", "",
                 {"label": GRID_ELEMENT_OPTIONS["label"]}, auto_ports=True),

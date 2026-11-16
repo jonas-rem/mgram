@@ -6,7 +6,7 @@ external gw : Gateway
 boundary mcu : MCU {
   process ble : BLE stack
   process meas : Measure
-  process boot : Bootloader
+  process boot highlight : Bootloader
   store flash : Flash
   store keys : Secure | element
 }

@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from . import scene as sc
 from .dsl import MultigramError
@@ -10,7 +10,7 @@ from .geometry import lbox, num, rect_ov, rounded, trim, union
 from .labels import (SIDES as LABEL_SIDES, Label, block_size, label_size, place_element_labels, place_end_labels,
                      place_line_labels)
 from .place import MARKS, Placement, chain, downward, parent, rows, shared_lines
-from .registry import BALL, HEADS, Symbol
+from .registry import BALL, HEADS, Symbol, highlight
 from .route import SIDES, attach, route_all
 from .text import width
 
@@ -328,8 +328,14 @@ def draw_label(scene, l, theme):
     scene.labels.append(sc.LabelBox(l.box, l.lines, l.owner, l.line, l.inside, l.on_line))
 
 
+def highlighted(prims, opts):
+    return [replace(q, items=highlighted(q.items, opts)) if isinstance(q, sc.Group)
+            else replace(q, cls=highlight(q.cls, opts)) for q in prims]
+
+
 def draw_element(scene, p):
-    scene.add(sc.Group(p.sym.prims, p.x, p.y, p.rot, p.mirror, p.line))
+    prims = highlighted(p.sym.prims, p.el.opts) if "highlight" in p.el.opts else p.sym.prims
+    scene.add(sc.Group(prims, p.x, p.y, p.rot, p.mirror, p.line))
     for gl in p.sym.glyphs:
         x, y = p.tf(gl.x, gl.y)
         k = 5.5 if "big" in gl.cls else 4

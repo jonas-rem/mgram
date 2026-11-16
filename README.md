@@ -116,7 +116,14 @@ main lines stay dark:
 [palette]
 accent = "#3A6EA5"
 boundary = "#FF8A80"
+highlight = "#DF8F3A"
 ```
+
+The flag `highlight` on an element (`process boot highlight : Bootloader`)
+draws it with a `highlight` outline and a `highlight-fill` fill, by default
+orange on light orange, the complement of the blue accent of the showcase.
+It marks the element under analysis or the main state. Without
+`highlight-fill`, multigram mixes it from `highlight` and `bg`.
 
 Select the file with `--theme FILE` on `render` and `catalog`, with
 `multigram.render(text, theme=...)`, or with `multigram_theme` in `conf.py`.

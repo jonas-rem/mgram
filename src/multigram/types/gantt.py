@@ -11,7 +11,7 @@ from ..dsl import Group, MultigramError, anonymous
 from ..geometry import inset, lbox, num, parallel_gap, rect_ov, rounded, seg_hits
 from ..grid import arrow, detail_marker, draw_label
 from ..labels import Label, label_size
-from ..registry import Check, ConnectionKind, DiagramType, ElementKind, GroupKind
+from ..registry import HIGHLIGHT, Check, ConnectionKind, DiagramType, ElementKind, GroupKind, highlight
 from ..text import width
 from ..theme import line_styles
 
@@ -166,8 +166,9 @@ def resolve(lay):
             raise MultigramError(f"the start of {e.id} depends on itself: {loop}", e.line)
         state[e.id] = "busy"
         chain.append(it)
-        if any(o.get(k) is True for k in o):
-            raise MultigramError(f"{e.kind}: write {', '.join(k + '=...' for k in o if o[k] is True)}", e.line)
+        flags = [k for k in o if o[k] is True and k not in HIGHLIGHT]
+        if flags:
+            raise MultigramError(f"{e.kind}: write {', '.join(k + '=...' for k in flags)}", e.line)
         if "start" in o and "after" in o:
             raise MultigramError(f"{e.kind} {e.id}: start= or after=, not both", e.line)
         if "start" in o:
@@ -521,12 +522,13 @@ def build(model, dtype, theme, title="diagram"):
             labels.append(Label(lbox(r.indent, r.mid - h / 2, w, h), r.label, "start", "", r.kind == "section",
                                 r.owner, r.line))
         for it in r.items:
+            cls = highlight("milestone" if it.point else "task", it.el.opts)
             for b in it.boxes:
                 if it.point:
                     cx, cy = (b[0] + b[2]) / 2, (b[1] + b[3]) / 2
-                    scene.add(sc.Polygon([(cx, b[1]), (b[2], cy), (cx, b[3]), (b[0], cy)], "milestone", it.el.line))
+                    scene.add(sc.Polygon([(cx, b[1]), (b[2], cy), (cx, b[3]), (b[0], cy)], cls, it.el.line))
                 else:
-                    scene.add(sc.Rect(*b, "task", 2, line=it.el.line))
+                    scene.add(sc.Rect(*b, cls, 2, line=it.el.line))
             if it.el.opts.get("detail"):
                 scene.add(*detail_marker(it.boxes[0]))
     scene.elements = clusters(lay)
@@ -579,11 +581,11 @@ ELEMENTS = [
                 {"unit": "ms, s, min, h, d or w", "step": "distance of the ticks, e.g. step=50ms or step=7d"},
                 anonymous=True),
     ElementKind("task", None, "A row with one bar (or several with every=); the label is the row label.", "task",
-                {**START, **SPAN, **REPEAT}, anonymous=True),
+                {**START, **SPAN, **REPEAT, **HIGHLIGHT}, anonymous=True),
     ElementKind("bar", None, "A bar inside a lane; the label is the text inside the bar, or beside it when it "
-                "does not fit.", "bar", {**START, **SPAN, **REPEAT}, anonymous=True),
+                "does not fit.", "bar", {**START, **SPAN, **REPEAT, **HIGHLIGHT}, anonymous=True),
     ElementKind("milestone", None, "A point in time, drawn as a diamond: a row of its own with the label at the "
-                "left, or inside a lane with the label beside it.", "milestone", START, anonymous=True),
+                "left, or inside a lane with the label beside it.", "milestone", {**START, **HIGHLIGHT}, anonymous=True),
     ElementKind("marker", None, "A dashed line at a time across all rows, or with dur= or end= a shaded span; "
                 "the label sits below the chart.", "marker", {"start": "time of the line, or start of the span", "after": START["after"], **SPAN},
                 anonymous=True),

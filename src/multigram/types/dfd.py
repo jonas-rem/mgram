@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from ..place import layered
-from ..registry import Check, ConnectionKind, DiagramType, ElementKind, GroupKind, Symbol, half_size
+from ..registry import HIGHLIGHT, Check, ConnectionKind, DiagramType, ElementKind, GroupKind, Symbol, half_size
 from ..scene import Path, Polyline, Rect
 from ..theme import ROUND, line_styles
 
@@ -34,7 +34,7 @@ def store(o, g):
 
 def kind(name, make, doc, title, w, h, sink=False):
     return ElementKind(name, make, f"{doc} Default size {w} x {h}.", title,
-                       {"w": f"width in grid units (default {w})", "h": f"height in grid units (default {h})"},
+                       {"w": f"width in grid units (default {w})", "h": f"height in grid units (default {h})", **HIGHLIGHT},
                        label_inside=True, auto_ports=True, sink=sink)
 
 

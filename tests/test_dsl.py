@@ -86,3 +86,9 @@ def test_size_argument_replaces_the_size_of_the_source():
     assert render(text).scene.size == "small"
     with pytest.raises(MultigramError, match="unknown size 'huge'"):
         render(text, size="huge")
+
+
+def test_highlight_is_a_flag_not_an_id():
+    m = parse("packet\nfield highlight bits=8 : Flags\n")
+    (e,) = m.elements.values()
+    assert e.opts.get("highlight") is True and e.id.startswith("@")

@@ -152,6 +152,35 @@ def test_accent_errors(tmp_path, text, msg):
         th.load(toml(tmp_path, text))
 
 
+def test_highlight_tints_its_fill(tmp_path):
+    assert th.load(toml(tmp_path, '[palette]\nhighlight = "#2E7D32"\n')).palette["highlight-fill"] == "#D5E5D6"
+    t = th.load(toml(tmp_path, '[palette]\nbg = "#000000"\n'))
+    assert t.palette["highlight"] == "#DF8F3A" and t.palette["highlight-fill"] == "#2D1D0C"
+    t = th.load(toml(tmp_path, '[palette]\nhighlight = "#2E7D32"\nhighlight-fill = "#EEEEEE"\n'))
+    assert t.palette["highlight-fill"] == "#EEEEEE"
+    assert th.load(toml(tmp_path, '[palette]\nbg = "white"\n')).palette["highlight-fill"] == "#F9E9D8"
+
+
+@pytest.mark.parametrize("text, cls", [
+    ("state\nstate a highlight : A\n", "hl"),
+    ("class\nclass a highlight : A | +x: int\n", "hl-line"),
+    ("component\nblock a highlight : A\n", "hl"),
+    ("dfd\nstore a highlight : A\n", "hl-fill"),
+    ("sequence\nparticipant a highlight\nparticipant b\ncall a -> b : go\n", "hl"),
+    ("gantt\ntask t highlight dur=1d : T\nmilestone m highlight after=t : M\n", "hl-mark"),
+    ("packet\nfield bits=8 highlight : A\n", "hl-fill"),
+])
+def test_highlight(text, cls):
+    d = multigram.render(text)
+    assert cls in classes(d.scene.items) and ".mg .hl" in d.svg
+    assert ".mg .hl" not in multigram.render(text.replace(" highlight", "")).svg
+
+
+def test_highlight_only_on_boxes():
+    with pytest.raises(multigram.MultigramError, match="initial has no option highlight"):
+        multigram.render("state\ninitial s highlight\n")
+
+
 def test_no_halo_on_filled_tabs():
     svg = multigram.render("sequence\nparticipant a\nparticipant b\nloop : x {\n  call a -> b : go\n}\n"
                            "divider : reset\n").svg

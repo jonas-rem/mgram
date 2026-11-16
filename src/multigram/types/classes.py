@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from ..labels import Block
 from ..place import layered
-from ..registry import END_LABELS, Check, ConnectionKind, DiagramType, ElementKind, GroupKind
+from ..registry import END_LABELS, HIGHLIGHT, Check, ConnectionKind, DiagramType, ElementKind, GroupKind
 from ..theme import ROUND
 from . import uml
 
@@ -29,7 +29,7 @@ def content(el):
 
 def kind(name, doc, options=None):
     return ElementKind(name, uml.box(cls="sym-s"), f"{doc} The first label line is the name (default: the id); "
-                       "each further line is a member.", "", options or {}, auto_ports=True, content=content)
+                       "each further line is a member.", "", {**HIGHLIGHT, **(options or {})}, auto_ports=True, content=content)
 
 
 ELEMENTS = [

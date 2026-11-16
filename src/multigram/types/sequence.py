@@ -8,7 +8,7 @@ from ..dsl import Connection, Group, MultigramError
 from ..geometry import inset, lbox, rect_ov
 from ..grid import arrow, detail_marker, draw_label, open_arrow
 from ..labels import Label, label_size, slide
-from ..registry import Check, ConnectionKind, DiagramType, ElementKind, GroupKind
+from ..registry import HIGHLIGHT, Check, ConnectionKind, DiagramType, ElementKind, GroupKind, highlight
 from ..text import width
 from ..theme import line_styles
 
@@ -353,6 +353,7 @@ def columns(lay):
 
 def head(scene, lane, top, theme, labels):
     e, x, w, h = lane.el, lane.x, lane.w, lane.h
+    cls = highlight("head", e.opts)
     box = (x - w / 2, top - h, x + w / 2, top)
     lw, lh = label_size(lane.label, theme, True)
     if e.kind == "actor":
@@ -367,12 +368,12 @@ def head(scene, lane, top, theme, labels):
         x0, y0, x1, y1 = box
         r = 5
         scene.add(sc.Path(f"M{x0:g},{y0 + r:g} A{w / 2:g},{r} 0 0 1 {x1:g},{y0 + r:g} V{y1 - r:g} "
-                          f"A{w / 2:g},{r} 0 0 1 {x0:g},{y1 - r:g} Z", "head"),
-                  sc.Path(f"M{x0:g},{y0 + r:g} A{w / 2:g},{r} 0 0 0 {x1:g},{y0 + r:g}", "head"))
+                          f"A{w / 2:g},{r} 0 0 1 {x0:g},{y1 - r:g} Z", cls),
+                  sc.Path(f"M{x0:g},{y0 + r:g} A{w / 2:g},{r} 0 0 0 {x1:g},{y0 + r:g}", cls))
         labels.append(Label(lbox(x - lw / 2, (y0 + y1) / 2 + r - lh / 2, lw, lh), lane.label, "middle", "", True,
                             e.id, e.line, e.id))
     else:
-        scene.add(sc.Rect(*box, "head"))
+        scene.add(sc.Rect(*box, cls))
         labels.append(Label(lbox(x - lw / 2, top - h / 2 - lh / 2, lw, lh), lane.label, "middle", "", True, e.id,
                             e.line, e.id))
     shape(scene, e, box)
@@ -568,9 +569,9 @@ def kind(name, doc, title, options=None, anonymous=False):
 NOTE_OPTIONS = {"over": "participant(s) it covers: over=a or over=a,c",
                 "left": "the participant it stands left of", "right": "the participant it stands right of"}
 ELEMENTS = [
-    kind("participant", "A lifeline with a box: a component, task or device.", "participant"),
+    kind("participant", "A lifeline with a box: a component, task or device.", "participant", HIGHLIGHT),
     kind("actor", "A lifeline with a stick figure: a person.", "actor"),
-    kind("store", "A lifeline with a cylinder: a database, flash or queue.", "store"),
+    kind("store", "A lifeline with a cylinder: a database, flash or queue.", "store", HIGHLIGHT),
     kind("note", "A note in a row of its own; exactly one of over=, left=, right=.", "note", NOTE_OPTIONS,
          True),
     kind("ref", "A reference to another sequence, with detail=<file>: a frame over the participants.", "ref",

@@ -5,7 +5,7 @@ participant ota : OTA service
 participant gw : Gateway
 participant app : Sensor app
 store flash : Flash
-participant boot : Bootloader
+participant boot highlight : Bootloader
 participant se : Secure element
 send ota -> gw : image v2.4, signed
 call gw -> app : start DFU

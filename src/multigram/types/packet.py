@@ -8,7 +8,7 @@ from .. import scene as sc
 from ..dsl import MultigramError, anonymous
 from ..geometry import inset, lbox
 from ..grid import detail_marker
-from ..registry import Check, DiagramType, ElementKind, GroupKind
+from ..registry import HIGHLIGHT, Check, DiagramType, ElementKind, GroupKind, highlight
 from ..text import width
 
 ROW, MAX_ROW, MAX_CELL = 36, 72, 48  # px: row height, its limit for turned texts, cell width limit
@@ -243,7 +243,7 @@ def build(model, dtype, theme, title="diagram"):
     for f in lay.fields:
         res = f.el.kind == "reserved"
         for k, s in enumerate(f.segs):
-            scene.add(sc.Rect(*s.box, "cell-res" if res else "cell", line=f.el.line))
+            scene.add(sc.Rect(*s.box, "cell-res" if res else highlight("cell", f.el.opts), line=f.el.line))
             if res:
                 scene.add(*hatch(s.box))
             x0, y0, x1, y1 = s.box
@@ -319,7 +319,7 @@ ELEMENTS = [
                  "offsets": "bytes, bits or none"}, anonymous=True),
     ElementKind("field", None, "A field; the label is its name and an optional second line, e.g. the size or a "
                 "value. A field that crosses the end of a row continues in the next one. A text that does not "
-                "fit across a narrow cell is turned by 90°.", "field", SIZE, anonymous=True),
+                "fit across a narrow cell is turned by 90°.", "field", {**SIZE, **HIGHLIGHT}, anonymous=True),
     ElementKind("reserved", None, "A reserved or padding field, hatched; the label is optional.", "reserved",
                 SIZE, anonymous=True),
 ]

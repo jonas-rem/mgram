@@ -21,6 +21,16 @@ SEPARATE = {"separate": "a line per connection, also between the same two elemen
 GRID_CONNECTION_OPTIONS = {"flow": "draw a flow arrow on the longest segment"}
 DETAIL = {"detail": "file of a detail diagram, relative to this file: marks the element; in Sphinx HTML "
                     "the element links to it"}
+HIGHLIGHT = {"highlight": "draw the element in the highlight colours of the theme, e.g. the one under analysis"}
+HL = {"sym": "hl", "sym-s": "hl", "head": "hl", "task": "hl", "fill": "hl-fill", "cell": "hl-fill",
+      "line": "hl-line", "milestone": "hl-mark"}  # style class -> its highlighted style
+
+
+def highlight(cls, opts):
+    """Style class `cls`, or its highlighted style if opts has the flag highlight."""
+    return HL.get(cls, cls) if "highlight" in opts else cls
+
+
 END_LABELS = {"from": "text at the start of the line, e.g. a multiplicity: from=1",
               "to": "text at the end of the line, e.g. a multiplicity: to=0..*"}
 BALL = 7  # radius of the ball of a provided interface, which a socket head cups

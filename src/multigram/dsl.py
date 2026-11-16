@@ -9,6 +9,7 @@ NUM = r"-?\d+(?:\.\d+)?"
 POINT_RE = re.compile(rf"^({NUM}),({NUM})$")
 ID_RE = re.compile(r"^\w+$")
 REF_RE = re.compile(r"^(\w+)(?:\.(\w+))?$")
+FLAG_WORDS = {"highlight"}  # never an id: `field highlight bits=8` is a field without an id
 ANON = "@"  # id prefix of a unit written without an id; `@12` is the unit in line 12
 
 
@@ -120,7 +121,7 @@ def ref(tok, n):
 
 def unit_id(toks, n):
     """(id, option tokens) of an element or group; without an id the kind stands alone or options follow."""
-    if len(toks) < 2 or "=" in toks[1]:
+    if len(toks) < 2 or "=" in toks[1] or toks[1] in FLAG_WORDS:
         return f"{ANON}{n}", toks[1:]
     if not ID_RE.match(toks[1]):
         raise MultigramError(f"'{toks[1]}' is not an id (letters, digits and _) or an option key=value", n)

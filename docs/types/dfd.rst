@@ -48,14 +48,15 @@ entities.
 
 **Overview and detail:** the overview shows each subsystem as one
 multiprocess with ``detail=``. In HTML, a click on the element opens the
-detail diagram; the two stacked sheets in the element mark the link.
+detail diagram; the two stacked sheets in the element mark the link. The
+flag ``highlight`` marks the process under analysis in the detail diagram.
 
 .. multigram:: ../../examples/dfd/system_overview.mgram
    :caption: Overview: the sensor node links to its detail diagram.
 
 .. multigram:: ../../examples/dfd/sensor_node.mgram
    :caption: Detail: the processes and stores inside the microcontroller of
-             the sensor node.
+             the sensor node; the bootloader is under analysis.
 
 **With groups:** three trust boundaries and one external entity, ``size
 large`` (1100 × 720 px).

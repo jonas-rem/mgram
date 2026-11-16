@@ -6,7 +6,7 @@ import re
 
 from ..labels import Block
 from ..place import layered
-from ..registry import Check, ConnectionKind, DiagramType, ElementKind, GroupKind, Symbol
+from ..registry import HIGHLIGHT, Check, ConnectionKind, DiagramType, ElementKind, GroupKind, Symbol
 from ..scene import Circle, Polygon
 from ..theme import ROUND
 from . import uml
@@ -37,7 +37,7 @@ def pseudo(name, make, doc):
 ELEMENTS = [
     ElementKind("state", uml.box(5, 2, rx=10, cls="sym-s"), "State: the first label line is the name (default: the "
                 "id); further lines are internal activities: entry / ..., do / ..., exit / ..., or event / action.",
-                auto_ports=True, content=content),
+                options=HIGHLIGHT, auto_ports=True, content=content),
     pseudo("initial", initial, "Initial pseudo-state: where the machine, or its composite state, starts; one "
            "transition without a trigger leaves it."),
     pseudo("final", final, "Final state: the machine, or its composite state, has finished."),

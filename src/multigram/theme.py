@@ -6,6 +6,7 @@ The default theme is the only built-in. A theme file in TOML overrides parts of 
   corner_radius = 8         # px of the rounded corners of lines; 0: sharp; default: per diagram type
   [palette]                 # colour keys of the core and of the diagram types
   accent = "#1565C0"        # tints surface, line and muted unless the file sets them
+  highlight = "#DF8F3A"     # outline of an element with the flag highlight; mixed with bg to highlight-fill
   boundary = "#FF8A80"
   [fonts]                   # html: inline SVG in HTML; file: SVG, PNG and PDF files
   html = "Inter, sans-serif"
@@ -23,7 +24,8 @@ from pathlib import Path
 from .dsl import MultigramError
 from .geometry import num
 
-PALETTE = dict(fg="#3B3B3B", muted="#5C5F62", bg="#FFFFFF", surface="#F8F8F7", line="#B4B6B8")
+PALETTE = {"fg": "#3B3B3B", "muted": "#5C5F62", "bg": "#FFFFFF", "surface": "#F8F8F7", "line": "#B4B6B8",
+           "highlight": "#DF8F3A", "highlight-fill": "#F9E9D8"}
 FONTS = {"html": "Lato, 'IBM Plex Sans', 'DejaVu Sans', Arial, sans-serif",
          "file": "'DejaVu Sans', Arial, sans-serif"}
 
@@ -47,9 +49,15 @@ STYLES = {
     "head-open": "fill:none;stroke:{fg};stroke-width:1.3;stroke-linejoin:miter",
     "head-hollow": "fill:{bg};stroke:{fg};stroke-width:1.3;stroke-linejoin:miter",
     "head-filled": "fill:{fg};stroke:{fg};stroke-width:1.3;stroke-linejoin:miter",
+    "hl": "fill:{highlight-fill};stroke:{highlight};stroke-width:1.5",
+    "hl-fill": "fill:{highlight-fill};stroke:none",
+    "hl-line": "fill:none;stroke:{highlight};stroke-width:1.5",
+    "hl-mark": "fill:{highlight};stroke:{fg};stroke-width:1;stroke-linejoin:round",
 }
 
 MIX = dict(surface=("bg", 0.09), line=("bg", 0.5), muted=("fg", 0.5))  # key: (mixed with, share of accent)
+HIGHLIGHT_MIX = {"highlight-fill": ("bg", 0.2)}
+HEX = r"#[0-9a-fA-F]{6}"
 ROUND = 8  # corner radius of the lines in the types that round them
 SIZES = {"small": (360, 300), "medium": (720, 540), "large": (1100, 720), "tall": (720, 1000)}
 CONSTANTS = ("font_size", "small_size", "big_size", "line_height")
@@ -115,18 +123,18 @@ def load(theme=None):
         raise MultigramError(f"theme {theme}: {e}") from e
 
 
-def rgb(name, value):
-    if not re.fullmatch(r"#[0-9a-fA-F]{6}", value):
+def rgb(name, value, source="accent"):
+    if not re.fullmatch(HEX, value):
         raise ValueError(f"palette {name} must be a hex colour like #1565C0"
-                         + ("" if name == "accent" else " to mix it with accent") + f", not {value!r}")
+                         + ("" if name == source else f" to mix it with {source}") + f", not {value!r}")
     return [int(value[i:i + 2], 16) for i in (1, 3, 5)]
 
 
-def tints(palette):
-    """surface, line and muted mixed from palette accent with bg or fg, after MIX."""
-    a = rgb("accent", palette["accent"])
-    return {k: "#" + "".join(f"{round(x * s + y * (1 - s)):02X}" for x, y in zip(a, rgb(base, palette[base])))
-            for k, (base, s) in MIX.items()}
+def tints(palette, source="accent", mix=MIX):
+    """Colours mixed from palette `source` with bg or fg, after `mix`."""
+    a = rgb(source, palette[source], source)
+    return {k: "#" + "".join(f"{round(x * s + y * (1 - s)):02X}" for x, y in zip(a, rgb(base, palette[base], source)))
+            for k, (base, s) in mix.items()}
 
 
 def known(attr):
@@ -162,6 +170,9 @@ def parse(data):
     d, palette = DEFAULT, {**DEFAULT.palette, **data.get("palette", {})}
     if "accent" in palette:
         palette = {**palette, **tints(palette), **data["palette"]}
+    own = data.get("palette", {})
+    if "highlight" in own or re.fullmatch(HEX, own.get("bg", "")):
+        palette = {**palette, **tints(palette, "highlight", HIGHLIGHT_MIX), **data["palette"]}
     theme = replace(d, palette=palette,
                     fonts={**d.fonts, **data.get("fonts", {})}, styles={**d.styles, **data.get("styles", {})},
                     **{k: data[k] for k in CONSTANTS + ("corner_radius",) if k in data})

@@ -108,7 +108,21 @@ Each key in ``[palette]`` sets one colour: ``fg`` (lines, text), ``muted``
 ``accent``, a hex colour, multigram mixes ``surface``, ``line`` and
 ``muted`` from the accent and ``bg`` or ``fg``; a key that the file sets
 keeps its value. Text, main lines and the semantic colours of a diagram type
-(pipes, trust boundaries) do not change. This showcase uses this theme file:
+(pipes, trust boundaries) do not change.
+
+``highlight`` (default ``#DF8F3A``) and ``highlight-fill`` (default
+``#F9E9D8``) are the outline and fill of an element with the flag
+``highlight``, for example ``state idle highlight : Idle``. The orange is
+the complement of the blue accent of the showcase; it marks the element
+under analysis or the main state. The flag applies to the boxes of
+``state``, ``class`` and ``component``, the elements of ``dfd``, the
+``participant`` and ``store`` of ``sequence``, the bars and milestones of
+``gantt`` and the ``field`` of ``packet``; ``multigram help TYPE`` lists it
+for each kind. ``highlight`` is never an id. Without ``highlight-fill`` and
+with ``highlight`` or a hex ``bg``, multigram mixes ``highlight-fill`` from
+``highlight`` (20 %) and ``bg``. A diagram without the flag does not change.
+
+This showcase uses this theme file:
 
 .. literalinclude:: theme.toml
    :language: toml

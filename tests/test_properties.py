@@ -49,7 +49,7 @@ def hints(rng, p=0.15):
 def element_opts(rng, kind, dtype, hint):
     out = []
     for o in kind.all_options(dtype):
-        if o in ("col", "row", "detail") or rng.random() > 0.15:
+        if o in ("col", "row", "detail", "highlight") or rng.random() > 0.15:
             continue
         if o in ("w", "h"):
             out.append(f"{o}={rng.choice([1, 2, 3, 4.5, 6, 8])}")
@@ -104,7 +104,8 @@ def generate(name, seed, flat=False, hint=0.15):
         elif r < 0.33:
             b = a
         side = [f".{rng.choice('nesw')}" if rng.random() < 0.12 else "" for _ in "ab"]
-        opts = [f"{o}={rng.choice(['1', '0..*', 'n'])}" for o in ck.all_options(dtype) if rng.random() < 0.2]
+        opts = [f"{o}={rng.choice(['1', '0..*', 'n'])}" for o in ck.all_options(dtype)
+                if o != "highlight" and rng.random() < 0.2]
         conns.append((ck, a, b))
         rows.append(" ".join([ck.name, f"{a}{side[0]}", "->", f"{b}{side[1]}"] + opts) + label(rng))
     return "\n".join(rows) + "\n"

@@ -60,7 +60,8 @@ and activation bars that come from the calls and their replies.
 
 **High complexity:** six participants, 17 messages, three fragments (one of
 them nested) and a divider, ``size large`` (1100 × 720 px). It is at the
-limit of ``large``: the height, not the width, is full.
+limit of ``large``: the height, not the width, is full. The flag
+``highlight`` marks the bootloader as the main participant.
 
 .. multigram:: ../../examples/sequence/ota_update.mgram
    :caption: Firmware update from the cloud to the bootloader, with signature
