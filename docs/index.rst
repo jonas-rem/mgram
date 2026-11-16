@@ -18,8 +18,36 @@ show what each type renders. The syntax of a type comes from
    usage
 
 .. toctree::
-   :caption: Diagram types
+   :caption: Architecture
    :maxdepth: 1
-   :glob:
 
-   types/*
+   types/component
+   types/layers
+   types/class
+
+.. toctree::
+   :caption: Behaviour
+   :maxdepth: 1
+
+   types/sequence
+   types/state
+   types/gantt
+
+.. toctree::
+   :caption: Data
+   :maxdepth: 1
+
+   types/packet
+
+.. toctree::
+   :caption: Threat modeling
+   :maxdepth: 1
+
+   types/dfd
+   types/ceremony
+
+.. toctree::
+   :caption: Building services
+   :maxdepth: 1
+
+   types/hydraulic

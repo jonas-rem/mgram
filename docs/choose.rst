@@ -2,7 +2,11 @@ Choose a diagram type
 =====================
 
 Find the question that the figure must answer in the first column. Each
-type has its own page with examples and limits.
+type has its own page with examples and limits. The abbreviation DFD means
+data flow diagram.
+
+Architecture
+------------
 
 .. list-table::
    :header-rows: 1
@@ -18,63 +22,112 @@ type has its own page with examples and limits.
      - ``medium``: about 10 components; ``tall``: a whole system by device
      - the diagram shows data and trust (DFD) or the types inside a part
        (class)
-   * - Which data flows between processes, stores and external entities, and
-       which flows cross a trust boundary?
-     - :doc:`types/dfd`
-     - ``medium``: 8 to 12 elements; ``large``: several trust boundaries
-     - the order of messages in time matters (sequence), or the diagram
-       shows the structure of code (component, class)
-   * - In which order do the participants exchange messages, and who waits
-       for whom?
-     - :doc:`types/sequence`
-     - ``medium``: 5 participants, 16 messages; ``large``: 7 and 23
-     - the reaction depends on the state of one participant (state), or
-       the order does not matter (component, DFD)
-   * - Who, people and devices, passes what to whom across trust zones?
-     - :doc:`types/ceremony`
-     - ``medium``: 5 lanes, 14 messages; ``large``: 7 lanes, 15 messages
-     - calls, replies and activations matter (sequence), or the order does
-       not matter (DFD)
-   * - How long does each activity take, when does it start, and which
-       activity waits for which?
-     - :doc:`types/gantt`
-     - ``medium``: about 16 rows; ``tall``: about 33
-     - the order of messages matters more than their duration (sequence),
-       or events decide what happens next (state)
-   * - Which fields does a header, record or register hold, at which bit
-       and with which width?
-     - :doc:`types/packet`
-     - ``medium``: about 13 rows of 32 bits
-     - the order of the messages (sequence) or their timing (gantt)
-       matters more than their layout
    * - In which execution context does each part run, where may it block,
        and which mechanism hands work from one context to the next?
      - :doc:`types/layers`
      - ``medium``: about 5 layers with seams
      - the dependencies of the parts matter (component), or the order of
        the calls (sequence)
-   * - Which states does one object or subsystem have, and which event
-       moves it from one to the next?
-     - :doc:`types/state`
-     - ``medium``: 5 rows of states; ``tall``: about 12 states
-     - several participants and their messages matter (sequence)
    * - Which types does the code define, and which inherits from, owns or
        uses which?
      - :doc:`types/class`
      - ``medium``: about 8 classes; ``large``: about 12
      - the parts are deployable units, not types (component)
+
+Behaviour
+---------
+
+.. list-table::
+   :header-rows: 1
+   :widths: 28 18 22 32
+
+   * - Question the figure answers
+     - Type
+     - Typical size
+     - Use another type when
+   * - In which order do the participants exchange messages, and who waits
+       for whom?
+     - :doc:`types/sequence`
+     - ``medium``: 5 participants, 16 messages; ``large``: 7 and 23
+     - the reaction depends on the state of one participant (state), or
+       the order does not matter (component, DFD)
+   * - Which states does one object or subsystem have, and which event
+       moves it from one to the next?
+     - :doc:`types/state`
+     - ``medium``: 5 rows of states; ``tall``: about 12 states
+     - several participants and their messages matter (sequence)
+   * - How long does each activity take, when does it start, and which
+       activity waits for which?
+     - :doc:`types/gantt`
+     - ``medium``: about 16 rows; ``tall``: about 33
+     - the order of messages matters more than their duration (sequence),
+       or events decide what happens next (state)
+
+Data
+----
+
+.. list-table::
+   :header-rows: 1
+   :widths: 28 18 22 32
+
+   * - Question the figure answers
+     - Type
+     - Typical size
+     - Use another type when
+   * - Which fields does a header, record or register hold, at which bit
+       and with which width?
+     - :doc:`types/packet`
+     - ``medium``: about 13 rows of 32 bits
+     - the order of the messages (sequence) or their timing (gantt)
+       matters more than their layout
+
+Threat modeling
+---------------
+
+.. list-table::
+   :header-rows: 1
+   :widths: 28 18 22 32
+
+   * - Question the figure answers
+     - Type
+     - Typical size
+     - Use another type when
+   * - Which data flows between processes, stores and external entities, and
+       which flows cross a trust boundary?
+     - :doc:`types/dfd`
+     - ``medium``: 8 to 12 elements; ``large``: several trust boundaries
+     - the order of messages in time matters (sequence), or the diagram
+       shows the structure of code (component, class)
+   * - Who, people and devices, passes what to whom across trust zones?
+     - :doc:`types/ceremony`
+     - ``medium``: 5 lanes, 14 messages; ``large``: 7 lanes, 15 messages
+     - calls, replies and activations matter (sequence), or the order does
+       not matter (DFD)
+
+Building services
+-----------------
+
+.. list-table::
+   :header-rows: 1
+   :widths: 28 18 22 32
+
+   * - Question the figure answers
+     - Type
+     - Typical size
+     - Use another type when
    * - How do the pipes of a heating system connect heat pump, storage tanks,
        valves and heating circuits?
      - :doc:`types/hydraulic`
      - ``medium``: 12 to 15 elements; ``large``: two valves or circuits
      - the diagram shows software or data, not water and electric wiring
 
+Size and combination
+--------------------
+
 Beyond the typical size, split the diagram (see the rules below). Only the
 hydraulic type needs ``at X,Y`` on each element; sequence diagrams,
 ceremonies, Gantt charts, packet diagrams and layer diagrams follow the
 source order, and the other types have a placer.
-
-The abbreviation DFD means data flow diagram.
 
 For the documentation of a software system, the types work together:
 
