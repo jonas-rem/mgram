@@ -42,6 +42,12 @@ type has its own page with examples and limits.
      - ``medium``: about 13 rows of 32 bits
      - the order of the messages (sequence) or their timing (gantt)
        matters more than their layout
+   * - In which execution context does each part run, where may it block,
+       and which mechanism hands work from one context to the next?
+     - :doc:`types/layers`
+     - ``medium``: about 5 layers with seams
+     - the dependencies of the parts matter (component), or the order of
+       the calls (sequence)
    * - Which states does one object or subsystem have, and which event
        moves it from one to the next?
      - :doc:`types/state`
@@ -60,8 +66,8 @@ type has its own page with examples and limits.
 
 Beyond the typical size, split the diagram (see the rules below). Only the
 hydraulic type needs ``at X,Y`` on each element; sequence diagrams, Gantt
-charts and packet diagrams follow the source order, and the other types have
-a placer.
+charts, packet diagrams and layer diagrams follow the source order, and the
+other types have a placer.
 
 The abbreviation DFD means data flow diagram.
 
@@ -70,6 +76,8 @@ For the documentation of a software system, the types work together:
 - a component diagram is the overview, one block per device or layer;
 - a DFD of the same system shows the data paths for a threat model;
 - a sequence diagram shows one protocol or procedure between the blocks;
+- a layer diagram shows the execution contexts of one device, from the
+  interrupts to the application, and where code may block;
 - a state diagram shows the behaviour of one block;
 - a Gantt chart shows the timing of a procedure or a duty cycle, or the
   schedule of a project;

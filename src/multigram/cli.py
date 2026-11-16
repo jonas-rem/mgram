@@ -142,8 +142,12 @@ def describe(dtype):
     if dtype.connection_options:
         out += ["  options of all connections: " + "; ".join(f"{k}: {v}" for k, v in dtype.connection_options.items())]
     if dtype.groups:
-        out += ["", "Groups"] + [f"  {g.name}: {g.doc}" for g in dtype.groups.values()]
-        out += [f"      {o}: {doc}" for o, doc in {**dtype.hint_options}.items()]
+        out += ["", "Groups"]
+        for g in dtype.groups.values():
+            out.append(f"  {g.name}: {g.doc}")
+            out += [f"      {o}: {doc}" for o, doc in g.options.items()]
+        if dtype.hint_options:
+            out += ["  options of all groups"] + [f"      {o}: {doc}" for o, doc in dtype.hint_options.items()]
     out += ["", "Checks (each finding gives exit code 1; 'allow <check> : reason' accepts one)"]
     out += [f"  {k:14} {v}" for k, v in check.check_names(dtype).items()]
     if dtype.placer:

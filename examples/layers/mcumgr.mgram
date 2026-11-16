@@ -1,0 +1,19 @@
+layers
+# MCUmgr image upload over UART: only the flash layer may block
+layer transport : Transport contexts | blocking forbidden {
+  cell uart : UART ISR | reassembles frame, posts
+  cell shell : Shell backend | parses command | !blocks
+  cell timer : k_timer / ISR | counts, posts
+}
+seam queue : Queue seam | k_work_submit() ↓ | frame already copied
+layer smp highlight pipe : SMP work queue smp_work | one request runs to completion {
+  cell fifo : Frame FIFO | k_fifo · K_NO_WAIT
+  cell decoder : Decoder | zcbor
+  cell handler : Group handler | img_mgmt_upload()
+  cell response : Response | encode, send
+}
+seam flash : Flash seam | ↓ buffered write | ↑ rc
+layer driver shade : Flash driver · both slots | blocking allowed, erase takes ms {
+  cell buffer : Page buffer (4 KiB) | stream_flash_buffered_write() | erase, write, verify
+  cell trailer : Trailer write | boot_request_upgrade() on slot 1
+}

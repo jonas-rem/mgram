@@ -13,7 +13,9 @@ diagram types are:
 - `gantt`: Gantt charts and timing diagrams on a time axis of dates or of
   a unit such as ms, laid out in source order without a grid;
 - `packet`: packet headers, records and register layouts with fields of a
-  width in bits, wrapped into rows, laid out in source order without a grid.
+  width in bits, wrapped into rows, laid out in source order without a grid;
+- `layers`: layer diagrams of execution contexts, their parts and the seams
+  between them, laid out in source order without a grid.
 
 ## Quick start
 

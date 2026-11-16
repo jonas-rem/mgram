@@ -1,0 +1,21 @@
+layers
+# Sensor node: from the data-ready interrupt to the BLE notification
+layer isr : Interrupts | blocking forbidden, no logging {
+  cell drdy : GPIO ISR | data-ready pin of the sensor, gives sem_drdy
+  cell rtc : RTC ISR | wake-up every 20 s, gives sem_drdy
+}
+seam sem : Semaphore seam | k_sem_give() ↓ | no data crosses
+layer meas highlight pipe : Measurement thread | blocking allowed, priority 5 {
+  cell read : Read | i2c_burst_read() of 6 bytes
+  cell filter : Filter | median of 5 samples
+  cell put : Enqueue | k_msgq_put() · K_NO_WAIT | drops the oldest when full
+}
+seam msgq : Message queue seam | k_msgq_get() ↓ | samples copied by value
+layer ble : BLE thread | blocking allowed, priority 7 {
+  cell batch : Batch | up to 8 samples per notification
+  cell notify : Notify | bt_gatt_notify(), waits for a buffer
+}
+seam hci : HCI seam | ↓ net_buf | ↑ events
+layer ctrl shade : SoftDevice Controller | runs in its own contexts {
+  cell ll : Link layer | connection events every 50 ms
+}
