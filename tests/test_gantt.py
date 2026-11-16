@@ -150,7 +150,7 @@ def test_row_overlap_names_both_bars():
 
 
 @pytest.mark.parametrize("body, msg", [
-    ("task a after=x dur=1 : A", "no task, bar, milestone or marker has the id 'x'"),
+    ("task a after=x dur=1 : A", "no task, bar, milestone, marker or window has the id 'x'"),
     ("task a after=b dur=1 : A\ntask b after=a dur=1 : B", "depends on itself: a -> b -> a"),
     ("task a start=0 after=b dur=1\ntask b dur=1", "start= or after=, not both"),
     ("task a start=0 : A", "needs dur="),
@@ -159,6 +159,9 @@ def test_row_overlap_names_both_bars():
     ("lane l {\n  task a dur=1\n}", "write 'bar'"),
     ("section {\n  section {\n  }\n}", "a section holds"),
     ("marker : x\ntask a dur=1", "needs start="),
+    ("window end=3 : x\ntask a dur=1", "needs start="),
+    ("window start=0 : x\ntask a dur=1", "needs dur="),
+    ("lane l {\n  window start=0 dur=1\n}", "outside sections and lanes"),
     ("task a dur=1 every=10 : A", "every=<duration> and count=<n>"),
     ("task a dur=1 every=10 count=x : A", "count=<n>"),
     ("task a dur=abc : A", "expected a duration"),
@@ -175,6 +178,16 @@ def test_errors(body, msg):
         render(body, "gantt\n")
 
 
+def test_notes_sit_above_the_rows_and_stack_when_they_overlap():
+    d = render("task a dur=10 : A\nmarker m start=10 : timeout\nwindow w1 start=0 end=6 : one\n"
+               "window w2 start=2 end=10 : two\nwindow w3 start=7 end=9 : three\nmarker s start=1 end=3 : span\n")
+    lay = d.layout
+    boxes = {l.owner: l.box for l in d.scene.labels}
+    assert all(lay.top < boxes[k][1] and boxes[k][3] < lay.rows[0].y for k in ("m", "w1", "w2", "w3", "s"))
+    assert boxes["m"][1] == boxes["w1"][1] == boxes["w3"][1] < boxes["w2"][1] < boxes["s"][1]
+    assert d.findings == []
+
+
 def test_dates_and_numbers_do_not_mix():
     with pytest.raises(MultigramError, match="the axis has dates"):
         multigram.render("gantt\ntask a start=2026-11-16 dur=1w\ntask b start=3 dur=1\n")
@@ -185,9 +198,10 @@ def test_dates_and_numbers_do_not_mix():
 
 
 def test_styles_only():
-    svg = render("task a dur=10 : A\nmilestone m : M\nmarker start=5 : x\nmarker start=1 end=3 : y\n").svg
+    svg = render("task a dur=10 : A\nmilestone m : M\nmarker start=5 : x\nmarker start=1 end=3 highlight : y\n"
+                 "window start=2 dur=3 : z\n").svg
     body = svg.split("</style>")[1].split("/>", 1)[1]  # after the background
-    assert "#" not in body and 'class="task"' in svg and 'class="span"' in svg
+    assert "#" not in body and 'class="task"' in svg and 'class="span-hl"' in svg and 'class="window"' in svg
 
 
 def test_freeze_catalog_and_help(capsys):

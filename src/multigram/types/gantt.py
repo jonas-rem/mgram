@@ -17,13 +17,14 @@ from ..theme import line_styles
 
 ROW, BAR, SECTION = 28, 20, 24  # row height, bar height, section title row height
 INDENT, GUTTER, TICK_GAP = 12, 16, 16
-MIN_W, DIAMOND, HEAD = 3, 6, 12
+MIN_W, DIAMOND, HEAD, TICK = 3, 6, 12, 6
 UNITS = {"ms": 0.001, "s": 1, "min": 60, "h": 3600, "d": 86400, "w": 604800}
 VALUE_RE = re.compile(r"^(-?\d+(?:\.\d+)?)(ms|s|min|h|d|w)?$")
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 AFTER_RE = re.compile(r"^(\w+(?:,\w+)*)(?:([+-])(.+))?$")
 MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
-TIMED = ("task", "bar", "milestone", "marker")
+TIMED = ("task", "bar", "milestone", "marker", "window")
+NOTES = ("marker", "window")
 EPS = 1e-9
 
 
@@ -46,7 +47,7 @@ class Row:
 @dataclass
 class Item:
     el: object  # dsl.Element
-    row: Row | None  # None: a marker
+    row: Row | None  # None: a marker or a window
     prev: Item | None = None  # the item it follows without start= or after=
     t0: float = 0
     t1: float = 0
@@ -153,7 +154,7 @@ def resolve(lay):
 
     def end_of(i, line):
         if i not in lay.items:
-            raise MultigramError(f"after={i}: no task, bar, milestone or marker has the id '{i}'", line)
+            raise MultigramError(f"after={i}: no task, bar, milestone, marker or window has the id '{i}'", line)
         timing(lay.items[i])
         return lay.items[i].t1
 
@@ -185,7 +186,7 @@ def resolve(lay):
         elif it.prev:
             timing(it.prev)
             t0 = it.prev.t1
-        elif ax.unit == "date" or e.kind == "marker":
+        elif ax.unit == "date" or e.kind in NOTES:
             raise MultigramError(f"{e.kind} {'' if anonymous(e) else e.id + ' '}needs start= or after=<id>", e.line)
         else:
             t0 = 0.0
@@ -243,10 +244,10 @@ def rows(lay):
                                          "holds bars and milestones", u.line)
                 lay.rows.append(Row(u.label, u.id, u.kind, u.line, INDENT if parent else 0))
                 walk(u.id, u)
-            elif u.kind in ("axis", "marker"):
+            elif u.kind in ("axis", *NOTES):
                 if parent:
                     raise MultigramError(f"{u.kind} {inside}: write it outside sections and lanes", u.line)
-                if u.kind == "marker":
+                if u.kind in NOTES:
                     add(u, None, None)
             elif parent and parent.kind == "lane":
                 if u.kind == "task":
@@ -328,6 +329,40 @@ def scale(lay, label_w):
 
 # ---------------------------------------------------------------- scene
 
+@dataclass
+class Note:
+    it: Item
+    label: tuple | None  # box of the text
+    bracket: float | None = None  # y of the bracket of a window
+
+    @property
+    def foot(self):
+        """Where the marker line or span begins below the note."""
+        return (self.bracket if self.bracket is not None else self.label[3]) + 2
+
+
+def band(lay, y):
+    """Marker labels and windows between the axis and the rows: each at the highest y where it touches no note
+    placed before it: marker lines on top, then windows, then shaded spans, which reach down from their label.
+    Returns the notes and the y below the band."""
+    ax, theme, notes, taken = lay.axis, lay.theme, [], []
+    for it in sorted((it for it in lay.items.values() if not it.row), key=lambda it: 0 if it.point else 1 if it.el.kind == "window" else 2):
+        window = it.el.kind == "window"
+        if not (it.el.label or window):
+            continue
+        a, b = ax.x(it.t0), ax.x(it.t1)
+        w, h = label_size(it.el.label, theme, False) if it.el.label else (0, 0)
+        x = min(max((a + b) / 2 - w / 2, ax.x0 - GUTTER), ax.x1 + GUTTER - w)
+        tall = h + (TICK + 3 if window else 0)
+        box = (min(x, a) - 4, y + 2, max(x + w, b) + 4, y + 2 + tall)
+        while hit := [t for t in taken if rect_ov(box, t, 0)]:
+            top = max(t[3] for t in hit) + 2
+            box = (box[0], top, box[2], top + tall)
+        taken.append(box)
+        notes.append(Note(it, lbox(x, box[1], w, h) if it.el.label else None, box[1] + h + 2 if window else None))
+    return notes, max((t[3] + 6 for t in taken), default=y)
+
+
 def boxes(lay):
     for it in lay.items.values():
         if not it.row:
@@ -385,7 +420,8 @@ def routes(lay, shapes, labels):
         a, b = (lay.items.get(r.id) for r in (c.a, c.b))
         for r, it in ((c.a, a), (c.b, b)):
             if it is None or not it.row:
-                raise MultigramError(f"dep ends at a task, bar or milestone; {r.id} is a marker", c.line)
+                what = f"{r.id} is a {it.el.kind}" if it else f"no element has the id '{r.id}'"
+                raise MultigramError(f"dep ends at a task, bar or milestone; {what}", c.line)
         if b.t0 < a.t1 - EPS:
             lay.issues["dep-order"].append((c.line, f"dep {a.el.id} -> {b.el.id} points back in time: {b.el.id} "
                                             f"starts at {lay.axis.fmt(b.t0)}, before {a.el.id} ends at "
@@ -478,6 +514,10 @@ def texts(lay, shapes, labels):
                                                    f"{it.el.kind} with its text to a lane of its own"))
 
 
+def marked(cls, opts):
+    return cls + "-hl" if "highlight" in opts else cls
+
+
 def build(model, dtype, theme, title="diagram"):
     if model.texts:
         raise MultigramError("a gantt chart takes no 'text at'; write a marker", model.texts[0].line)
@@ -485,24 +525,24 @@ def build(model, dtype, theme, title="diagram"):
     rows(lay)
     resolve(lay)
     lh, ax = theme.line_height, lay.axis
-    lay.top = y = lh + 8
-    y += 4
-    label_w = 0
-    for r in lay.rows:
-        lw, h = label_size(r.label, theme, r.kind == "section")
+    lay.top = lh + 8
+    sizes = [label_size(r.label, theme, r.kind == "section") for r in lay.rows]
+    scale(lay, max(r.indent + w for r, (w, _) in zip(lay.rows, sizes)))
+    notes, y = band(lay, lay.top + 4)
+    for r, (_, h) in zip(lay.rows, sizes):
         r.y, r.h = y, SECTION if r.kind == "section" else max(ROW, h + 8)
-        label_w = max(label_w, r.indent + lw)
         y += r.h
     lay.bottom = y + 4
-    scale(lay, label_w)
     boxes(lay)
     overlaps(lay)
     scene, labels = sc.Scene(title, model.size, model.size_line), []
     x1 = ax.x1
-    markers = [it for it in lay.items.values() if not it.row]
+    foot = {n.it.el.id: n.foot for n in notes}
+    markers = [it for it in lay.items.values() if it.el.kind == "marker"]
     for m in markers:
         if not m.point:
-            scene.add(sc.Rect(ax.x(m.t0), lay.top, ax.x(m.t1), lay.bottom, "span", line=m.el.line))
+            scene.add(sc.Rect(ax.x(m.t0), foot.get(m.el.id, lay.top), ax.x(m.t1), lay.bottom,
+                              marked("span", m.el.opts), line=m.el.line))
     for t, s in ax.ticks:
         x, w = ax.x(t), width(s, theme.font_size)
         scene.add(sc.Polyline([(x, lay.top), (x, lay.bottom)], "grid"), sc.Polyline([(x, lay.top - 4),
@@ -513,8 +553,17 @@ def build(model, dtype, theme, title="diagram"):
         labels.append(Label(lbox(0, lay.top - 6 - lh, w, lh), ax.caption[:1], "start", "muted", False, "axis", 1))
     scene.add(sc.Polyline([(ax.x0, lay.top), (x1, lay.top)], "axis"),
               *(sc.Polyline([(0, r.y), (x1, r.y)], "rule", r.line) for r in lay.rows[1:] if r.kind == "section"),
-              *(sc.Polyline([(ax.x(m.t0), lay.top), (ax.x(m.t0), lay.bottom)], "marker", m.el.line)
-                for m in markers if m.point))
+              *(sc.Polyline([(ax.x(m.t0), foot.get(m.el.id, lay.top)), (ax.x(m.t0), lay.bottom)],
+                            marked("marker", m.el.opts), m.el.line) for m in markers if m.point))
+    for n in notes:
+        o = n.it.el.opts
+        if n.bracket is not None:
+            a, b, yb = ax.x(n.it.t0), ax.x(n.it.t1), n.bracket
+            scene.add(sc.Polyline([(a, yb + TICK), (a, yb), (b, yb), (b, yb + TICK)], marked("window", o),
+                                  n.it.el.line))
+        if n.label:
+            labels.append(Label(n.label, n.it.el.label, "middle", "hl-text" if "highlight" in o else
+                                "muted" if n.it.el.kind == "marker" else "", False, n.it.el.id, n.it.el.line))
     scene.extents.append((ax.x0, lay.top, x1, lay.bottom))
     for r in lay.rows:
         if r.label:
@@ -539,16 +588,6 @@ def build(model, dtype, theme, title="diagram"):
         scene.add(sc.Path(d, "line-dep", c.line) if d else sc.Polyline(pts, "line-dep", c.line),
                   replace(arrow(pts[-2], pts[-1], "arrow-dep", True), line=c.line))
     scene.lines = wires(paths)
-    placed = []
-    for m in markers:
-        if m.el.label:
-            w, h = label_size(m.el.label, theme, False)
-            x = min(max((ax.x(m.t0) + ax.x(m.t1)) / 2 - w / 2, ax.x0 - GUTTER), x1 + GUTTER - w)
-            y = lay.bottom + 3
-            while any(rect_ov(lbox(x - 4, y, w + 8, h), p, 0) for p in placed):
-                y += h
-            placed.append(lbox(x, y, w, h))
-            labels.append(Label(placed[-1], m.el.label, "middle", "muted", False, m.el.id, m.el.line))
     for l in labels:
         draw_label(scene, l, theme)
     lay.scene = scene
@@ -587,8 +626,12 @@ ELEMENTS = [
     ElementKind("milestone", None, "A point in time, drawn as a diamond: a row of its own with the label at the "
                 "left, or inside a lane with the label beside it.", "milestone", {**START, **HIGHLIGHT}, anonymous=True),
     ElementKind("marker", None, "A dashed line at a time across all rows, or with dur= or end= a shaded span; "
-                "the label sits below the chart.", "marker", {"start": "time of the line, or start of the span", "after": START["after"], **SPAN},
+                "the label sits above the rows.", "marker", {"start": "time of the line, or start of the span",
+                                                             "after": START["after"], **SPAN, **HIGHLIGHT},
                 anonymous=True),
+    ElementKind("window", None, "A bracket over a duration above the rows, e.g. an interval or a timeout; the "
+                "label sits above the bracket. Windows that do not overlap share a line.", "window",
+                {"start": "start of the bracket", "after": START["after"], **SPAN, **HIGHLIGHT}, anonymous=True),
 ]
 
 CONNECTIONS = [ConnectionKind("dep", "dependency: an arrow from the end of a to the start of b")]
@@ -605,7 +648,12 @@ STYLES = {
     "grid": "fill:none;stroke:{line};stroke-width:0.6",
     "rule": "fill:none;stroke:{line};stroke-width:1",
     "marker": "fill:none;stroke:{muted};stroke-width:1.2;stroke-dasharray:4 3",
+    "marker-hl": "fill:none;stroke:{highlight};stroke-width:1.5;stroke-dasharray:4 3",
     "span": "fill:{line};fill-opacity:0.25;stroke:none",
+    "span-hl": "fill:{highlight-fill};fill-opacity:0.5;stroke:none",
+    "window": "fill:none;stroke:{fg};stroke-width:1",
+    "window-hl": "fill:none;stroke:{highlight};stroke-width:1.5",
+    "hl-text": "fill:{highlight}",
 }
 
 SYNTAX = """\
@@ -614,7 +662,8 @@ task [<id>] <timing> [: row label]                a row with one bar
 lane [<id>] [: row label] {     ... bars and milestones ...     }
 bar [<id>] <timing> [: text]                      inside a lane
 milestone [<id>] [start=<time>|after=<id>] [: label]
-marker [<id>] start=<time>|after=<id> [dur=<duration>|end=<time>] [: label]
+marker [<id>] start=<time>|after=<id> [dur=<duration>|end=<time>] [highlight] [: label]
+window [<id>] start=<time>|after=<id> dur=<duration>|end=<time> [highlight] [: label]
 section [: title] {     ... tasks, lanes, milestones ...     }
 dep <a> -> <b>                                    arrow from the end of a to the start of b
 timing: [start=<time>|after=<id>[,<id>][+<duration>]] dur=<duration>|end=<time> [every=<duration> count=<n>]
@@ -644,7 +693,8 @@ section : Radio {
 dep wake -> conv
 dep read -> adv
 marker after=read dur=100 : adv interval
-marker start=500 : timeout
+marker start=500 highlight : timeout
+window after=wake end=375 : idle radio
 """
 
 DOC = """\
@@ -661,10 +711,13 @@ before it in its lane (of the task before it, for a task). every= with count=
 repeats a bar, e.g. a measurement every 10 s; after= and dep refer to the
 first bar of a repeated one. A bar is at least 3 px wide, so short bars stay
 visible on a long axis. A marker is a dashed line or a shaded span across all
-rows; a dep is an arrow from the end of a bar to the start of another.
+rows; a window is a bracket over a duration, e.g. a timeout. The labels of
+markers and windows sit in a band between the axis and the rows; a note that
+overlaps one before it goes one line lower. A dep is an arrow from the end of
+a bar to the start of another.
 
-Size: a row takes 28 px, a section title 24 px, the axis and the marker
-labels about 60 px together. Size small (360 x 300 px) holds about 8 rows,
+Size: a row takes 28 px, a section title 24 px, the axis about 30 px, each
+line of marker labels 17 px and each line of windows 26 px. Size small (360 x 300 px) holds about 8 rows,
 medium (720 x 540 px) about 16, tall (720 x 1000 px) about 33. Split a longer
 chart by phase or subsystem."""
 

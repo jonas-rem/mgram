@@ -1,0 +1,19 @@
+gantt
+# SMP image upload: one chunk from the UART to the flash, and the timeouts around it
+axis unit=ms
+lane rx : UART ISR {
+  bar f1 start=0 dur=1 : frame
+  bar f2 start=7.5 dur=1 : frame
+}
+lane wq : Work queue {
+  bar dec start=1.4 dur=1.2 highlight : decode
+  milestone rsp start=5 : smp_tx_rsp()
+}
+lane fl : Flash {
+  bar wr start=3 dur=6 : erase, write
+}
+dep f1 -> dec
+dep dec -> wr
+window start=0 end=7.5 : chunk interval
+window start=1.4 end=10 : UPLOAD_IDLE_TIMEOUT
+marker start=10 highlight : timeout

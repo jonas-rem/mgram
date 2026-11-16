@@ -13,7 +13,8 @@ Use a Gantt chart when durations and the time between activities matter:
 how long the radio is on after a measurement, how often the sensor wakes up,
 which phase of an update takes the most time, which task waits for which.
 Lanes put the activities of one component into one row, ``every=`` repeats a
-bar, and markers show deadlines, timeouts or the current date.
+bar, markers show deadlines, timeouts or the current date, and windows
+bracket an interval or a timeout above the rows.
 
 Use another type when:
 
@@ -44,6 +45,14 @@ deps and a marker for the energy budget.
    :caption: The sensor node measures for 120 ms and sleeps again after
              475 ms, within the energy budget of 600 ms.
 
+**Timeline with windows:** the upload of one image chunk over the Simple
+Management Protocol (SMP), with the chunk interval and the idle timeout as
+windows above the rows.
+
+.. multigram:: ../../examples/gantt/smp_upload.mgram
+   :caption: The flash write of a chunk ends after the next frame arrives,
+             within the idle timeout.
+
 **Duty cycle:** repeated bars with ``every=`` and ``count=``, and a span for
 the time in which the gateway is offline.
 
@@ -71,7 +80,7 @@ Notation
 
 .. multigram-catalog:: gantt
    :caption: Sections, tasks, lanes with bars and milestones, repeated bars,
-             deps and markers.
+             deps, markers and a window.
 
 Complexity
 ----------
@@ -82,6 +91,10 @@ Complexity
 - A bar is at least 3 px wide. On a long axis, a short bar stays visible,
   but its text goes beside it. Split a timeline with activities of a few ms
   and of minutes into an overview and a detail chart.
+- The labels of markers and windows sit in a band between the axis and the
+  rows. A marker label takes about 17 px, a window about 26 px. A note that
+  overlaps a note before it goes one line lower, so overlapping windows make
+  the band higher.
 - Each dep adds a line through the rows between its ends. Draw only the
   relations that the reader must see; ``after=`` sets a start without a
   line.
