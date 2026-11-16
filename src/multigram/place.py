@@ -355,19 +355,26 @@ def pack(units, targets, sep):
     return at
 
 
-def across(b, seq, kids, nodes, nbrs, room, gspan, glabel, weight):
+def across(b, seq, kids, nodes, nbrs, room, gspan, glabel, weight, axis):
     """Pack block b and its subgroups: (extent, {node id: centre relative to the block's start}).
     nbrs: {node: {neighbour: slack}}, see pack; weight: {(node, neighbour): weight}, default 1;
-    room: {(node, node): gap} for nodes in one layer joined by a labelled line; glabel(group): room for the frame label across the flow (extent at the start,
+    room: {(node, node): gap} for nodes in one layer joined by a labelled line; axis: {node: the nodes
+    aligned with it}, which form one unit with one centre; glabel(group): room for the frame label across the flow (extent at the start,
     minimum extent)."""
     units = []
     for u in seq[b]:
         if u in kids:  # a group
-            h, rel = across(u, seq, kids, nodes, nbrs, room, gspan, glabel, weight)
+            h, rel = across(u, seq, kids, nodes, nbrs, room, gspan, glabel, weight, axis)
             if rel:
                 top, least = glabel(u)
                 top += PAD + max(0, least - h - 2 * PAD) / 2
                 units.append(Unit(*gspan[u], max(top + h + PAD, least), {v: top + c for v, c in rel.items()}))
+        elif u in axis:
+            if u == axis[u][0]:
+                vs = [nodes[x] for x in axis[u]]
+                ext = max(v.across for v in vs)
+                units.append(Unit(min(v.layer for v in vs), max(v.layer for v in vs), ext,
+                                  {x: ext / 2 for x in axis[u]}))
         else:
             v = nodes[u]
             units.append(Unit(v.layer, v.layer, v.across, {u: v.across / 2}))
@@ -610,7 +617,16 @@ def layered(model, dtype, boxes, theme):
     def wide(gid):  # the frame is at least as wide as its label
         return 0, flabel(gid)[0]
 
-    cross = across(None, seq, kids, nodes, nbrs, room, gspan, wide if down else top, weight)[1]
+    axis = {}
+    for ids, n in model.aligns:
+        layers_of = [nodes[i].layer for i in ids]
+        if len(set(layers_of)) < len(ids):
+            a, b = next((x, y) for x in ids for y in ids if x != y and nodes[x].layer == nodes[y].layer)
+            raise MultigramError(f"align: {a} and {b} share a column, so they cannot share an axis; "
+                                 f"give one of them another col=", n)
+        first = min(ids, key=lambda i: next(k for k, u in enumerate(seq[parent(model, i)]) if u == i))
+        axis.update({i: [first] + [x for x in ids if x != first] for i in ids})
+    cross = across(None, seq, kids, nodes, nbrs, room, gspan, wide if down else top, weight, axis)[1]
     def label_of(lines):  # a line with two heads leaves more room
         return labels(lines), 1.2 + 0.4 * any(map(both, lines))
 

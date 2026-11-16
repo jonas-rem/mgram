@@ -84,6 +84,7 @@ class Model:
     size: str = "medium"
     size_line: int = 1
     allows: dict = field(default_factory=dict)  # check -> (reason, line)
+    aligns: list = field(default_factory=list)  # ([element id], line): centres on one axis along the flow
     duplicates: list = field(default_factory=list)  # (element, line of the first use of its id)
 
 
@@ -194,6 +195,10 @@ def parse(text):
             if len(toks) != 2 or not label:
                 raise MultigramError("expected 'allow <check> : reason'", n)
             model.allows[toks[1]] = (" ".join(label), n)
+        elif word == "align":
+            if len(toks) < 3 or label:
+                raise MultigramError("expected 'align <id> <id> ...'", n)
+            model.aligns.append((toks[1:], n))
         elif word == "text":
             if len(toks) != 3 or toks[1] != "at" or not label:
                 raise MultigramError("expected 'text at X,Y : label'", n)
@@ -276,6 +281,18 @@ def validate(model, dtype, checks):
         if unknown:
             raise MultigramError(f"{g.kind} has no option {', '.join(sorted(unknown))} "
                                 f"(options: {', '.join(k.all_options(dtype)) or 'none'})", g.line)
+    seen = {}
+    for ids, n in model.aligns:
+        if not dtype.placer:
+            raise MultigramError(f"align needs the placer: {dtype.name} has none", n)
+        for i in ids:
+            if i not in model.elements:
+                raise MultigramError(f"align: unknown element '{i}'", n)
+            if i in seen:
+                raise MultigramError(f"align: '{i}' is already aligned in line {seen[i]}", n)
+            seen[i] = n
+        if len({model.elements[i].group for i in ids}) > 1:
+            raise MultigramError("align: the elements must share one group (or none)", n)
     for name, (_, n) in model.allows.items():
         if name not in checks:
             raise MultigramError(f"allow: unknown check '{name}' (checks: {', '.join(checks)})", n)

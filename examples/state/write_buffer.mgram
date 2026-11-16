@@ -1,0 +1,13 @@
+state horizontal
+# Climate sensor: the flash write buffer of a firmware upload, the cycle from left to right
+initial start
+align start free filling flushing
+state free highlight : BUF_FREE | buf_bytes == 0
+state filling : BUF_FILLING | SMP handler copies
+state flushing : BUF_FLUSHING | flash driver owns it
+transition start -> free : / init
+transition free -> filling : chunk / write()
+transition filling -> flushing : [buffer full]
+transition flushing.n -> free.n : flash_write() done
+transition filling.s -> free.s : abort
+transition flushing.s -> free.s : abort

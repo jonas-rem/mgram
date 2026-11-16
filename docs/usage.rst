@@ -48,6 +48,12 @@ with ``--json`` or ``-o -``.
 then change single values. ``col=N`` and ``row=N`` are hints: the placer
 keeps them and computes everything else.
 
+``align <id> <id> ...`` puts the centres of the named elements on one axis
+along the flow, for example the main path of a state machine; the lines
+between them then run straight through the middle of each box. The elements
+lie in different columns and share one group (or none); an element is in at
+most one ``align``. The placer computes everything else.
+
 Sphinx
 ------
 

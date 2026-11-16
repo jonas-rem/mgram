@@ -1,0 +1,21 @@
+state
+size tall
+# Climate sensor: image states of a firmware upload (DFU), the main path from top to bottom
+initial start
+align start idle recv verify pending testing
+state idle highlight : DFU_IDLE | no upload running
+state recv : DFU_RECEIVING
+state verify : DFU_VERIFYING
+state pending : DFU_PENDING
+state testing : DFU_TESTING
+final end
+transition start -> idle : / boot
+transition idle -> recv : upload off=0
+transition recv -> verify : [off == len]
+transition verify -> pending : image test / boot_request_upgrade()
+transition pending -> testing : reboot / MCUboot swaps slots
+transition recv.e -> pending.e : image test [same hash in slot 1]
+transition testing.w -> idle.w : / boot_write_img_confirmed()
+transition recv -> idle : timeout, bad hash
+transition verify.w -> idle.w : abort
+transition idle.e -> end : sys_poweroff()

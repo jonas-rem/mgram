@@ -165,6 +165,9 @@ def positions(model, dtype, theme):
     els = list(model.elements.values())
     placed = [e for e in els if e.at is not None]
     if placed and len(placed) == len(els):
+        if model.aligns:
+            raise MultigramError("align is a placer rule, which `at` on each element leaves without effect; "
+                                 "remove it or the at", model.aligns[0][1])
         for u in els + list(model.groups.values()):
             if "col" in u.opts or "row" in u.opts:
                 raise MultigramError(f"{u.kind} {u.id}: col and row are placer hints, which `at` on each "

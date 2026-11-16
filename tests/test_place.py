@@ -1,5 +1,6 @@
 import pytest
 
+import multigram
 from multigram import MultigramError, parse, place
 
 
@@ -76,3 +77,39 @@ def test_pack_lets_a_line_against_the_flow_yield():
     at = place.pack(units, targets, lambda k, m: place.SPACE)
     assert at[2] == at[1]
 
+
+ALIGNED = """state
+initial s
+align s a b c
+state a : A
+state b : B
+state c : C
+state x : X wide state
+transition s -> a
+transition a -> b
+transition b -> c
+transition a -> x
+transition x -> c
+transition c -> a : back
+"""
+
+
+def test_align_puts_the_centres_on_one_axis():
+    d = multigram.render(ALIGNED)
+    xs = {round((s.box[0] + s.box[2]) / 2, 1) for s in d.scene.elements if s.id in "sabc"}
+    assert len(xs) == 1
+
+
+@pytest.mark.parametrize("src, msg", [
+    ("align a q", "unknown element 'q'"),
+    ("align a b\nalign b c", "already aligned"),
+    ("align b x", "share a column"),
+])
+def test_align_errors(src, msg):
+    with pytest.raises(multigram.MultigramError, match=msg):
+        multigram.render(ALIGNED.replace("align s a b c", src))
+
+
+def test_align_needs_the_placer():
+    with pytest.raises(multigram.MultigramError, match="align needs the placer"):
+        multigram.render("sequence\nparticipant a : A\nparticipant b : B\nalign a b\n")

@@ -50,6 +50,23 @@ side of its end (``idle.w``), so that it does not cross its opposite.
 .. multigram:: ../../examples/state/ble_connection.mgram
    :caption: The BLE connection of the sensor node in the peripheral role.
 
+**Main path, vertical:** the image states of a firmware upload.
+``align`` puts the main path on one axis, so its transitions run straight
+down through the middle of each state. The transitions back and the one
+that skips a state name the sides of their ends (``verify.w -> idle.w``,
+``recv.e -> pending.e``), so that they run in a lane beside the path.
+
+.. multigram:: ../../examples/state/dfu_image.mgram
+   :caption: The image states of a firmware upload, with the aborts back to
+             ``DFU_IDLE``.
+
+**Main path, horizontal:** the flash write buffer, with the flag
+``horizontal`` and ``align``. The transition back runs above the path (``.n``), the aborts
+below it (``.s``).
+
+.. multigram:: ../../examples/state/write_buffer.mgram
+   :caption: The flash write buffer fills, flushes and starts again.
+
 **High complexity:** the firmware update over the air (OTA) with two
 composite states, ``size tall`` (720 × 1000 px), no hints. A machine of this
 size reads downwards, so ``tall`` fits it better than ``large``.

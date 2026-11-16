@@ -82,7 +82,9 @@ none, where that saves the line a corner.
 Each element and each group sits in a cell of its block (the diagram or the
 group around it). `col=N` and `row=N` replace the column and the order across
 the flow that the placer would compute; it computes the rest, including all
-gaps and routes. `multigram help dfd` explains the rules.
+gaps and routes. `align a b c` puts the centres of these elements on one
+axis along the flow, so that the lines between them run straight through
+the middle. `multigram help dfd` explains the rules.
 
 `multigram freeze FILE` writes `col` and `row` on each element and group and
 leaves all other text as it is; the render stays the same. Then change single

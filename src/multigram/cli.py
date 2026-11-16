@@ -114,6 +114,8 @@ def describe(dtype):
     out += ["  " + s for s in (dtype.syntax.splitlines() if dtype.syntax else grid_syntax)]
     out += [f"  size {'|'.join(DEFAULT.sizes)}    maximum px: {sizes}; default medium",
             "  allow <check> : <reason>   accept the findings of one check"]
+    if dtype.placer:
+        out.append("  align <id> <id> ...   the centres of these elements on one axis along the flow")
     if not dtype.build:
         out.append(f"  Grid units: 1 unit = {DEFAULT.grid:g} px, x to the right, y down; --png scales by 1.5.")
     out += ["  Labels: line 1 | line 2. A line that starts with | continues the label of the line above.",
