@@ -20,7 +20,9 @@ PAD = 8  # a frame around its content
 TAB = 20  # height of the operator tab of a fragment
 MIN_ARROW = 50
 
-PARTICIPANTS = ("participant", "actor", "store")
+PARTICIPANTS = ("participant", "actor", "store", "lane", "human")  # lane, human: ceremony
+FIGURES = ("actor", "human")
+MESSAGES = ("call", "send", "reply", "msg")
 SECTIONS = {"alt": "else", "par": "and"}
 
 
@@ -91,6 +93,8 @@ class Layout:
     bars: list = field(default_factory=list)
     frags: list = field(default_factory=list)  # inner fragments first
     issues: dict = field(default_factory=lambda: {"reply": [], "no-reply": []})
+    need: list = field(default_factory=list)  # (lane, lane, px): further column gaps
+    zones: list = field(default_factory=list)
     end: float = 0
     scene: sc.Scene | None = None
 
@@ -117,13 +121,13 @@ def lanes(model, theme):
             raise MultigramError(f"{e.kind} {e.id}: declare participants outside fragments", e.line)
         lines = e.label or [e.id]
         w, h = label_size(lines, theme, True)
-        if e.kind == "actor":
+        if e.kind in FIGURES:
             out.append(Lane(e, max(w, 24), h + 34, lines))
         else:
             out.append(Lane(e, max(w + 20, 70), h + (24 if e.kind == "store" else 12), lines))
-    boxes = max((l.h for l in out if l.el.kind != "actor"), default=0)
+    boxes = max((l.h for l in out if l.el.kind not in FIGURES), default=0)
     for l in out:  # boxes of one height
-        if l.el.kind != "actor":
+        if l.el.kind not in FIGURES:
             l.h = boxes
     return out
 
@@ -278,7 +282,7 @@ def extents(lay, r):
     """(lane, offset) of the left and right end of what row r draws."""
     half, n = BAR / 2, len(lay.lanes)
     a, b = r.cols
-    if r.kind in ("call", "send", "reply"):
+    if r.kind in MESSAGES:
         if a == b:
             return (a, -half), (a, lay.edges(a, r.y)[1] + max(LOOP_W, 6 + r.w))
         i, j = sorted(r.cols)
@@ -306,7 +310,7 @@ def header_width(f, theme):
 def columns(lay):
     """Lifeline positions: each gap as wide as the labels, notes and frames in it need."""
     theme, n = lay.theme, len(lay.lanes)
-    need = [(i, i + 1, (lay.lanes[i].w + lay.lanes[i + 1].w) / 2 + 24) for i in range(n - 1)]
+    need = [(i, i + 1, (lay.lanes[i].w + lay.lanes[i + 1].w) / 2 + 24) for i in range(n - 1)] + lay.need
 
     def clear(lo, hi, y):  # what reaches past its lane keeps MARGIN from the next lifeline
         if hi[0] < n - 1:
@@ -317,7 +321,7 @@ def columns(lay):
     for r in lay.rows:
         r.lo, r.hi = extents(lay, r)
         a, b = r.cols
-        if r.kind in ("call", "send", "reply") and a != b:
+        if r.kind in MESSAGES and a != b:
             k = a if a < b else a - 1
             need.append((k, k + 1, max(r.w + 2 * MARGIN, MIN_ARROW) + lay.edges(k, r.y)[1]
                          + lay.edges(k + 1, r.y)[0]))
@@ -356,7 +360,7 @@ def head(scene, lane, top, theme, labels):
     cls = highlight("head", e.opts)
     box = (x - w / 2, top - h, x + w / 2, top)
     lw, lh = label_size(lane.label, theme, True)
-    if e.kind == "actor":
+    if e.kind in FIGURES:
         cy, fig = top - lh - 30, (x - 9, top - lh - 34, x + 9, top - lh - 4)
         scene.add(sc.Circle(x, cy + 4, 5, "actor"),
                   sc.Polyline([(x, cy + 9), (x, cy + 19)], "actor"), sc.Polyline([(x - 8, cy + 12), (x + 8, cy + 12)],
@@ -398,7 +402,7 @@ def message(scene, lay, r, labels):
                (xs[b] + (-lay.edges(b, y)[0] if a < b else lay.edges(b, y)[1]), y)]
         box, anchor = free_place(lay, r, pts, labels), "middle"
     scene.add(sc.Polyline(pts, ck.style, r.src.line),
-              arrow(pts[-2], pts[-1], ck.arrow_style, True) if r.kind == "call" else open_arrow(pts[-2], pts[-1],
+              arrow(pts[-2], pts[-1], ck.arrow_style, True) if r.kind in ("call", "msg") else open_arrow(pts[-2], pts[-1],
                                                                                                 "head-open"))
     wire = sc.Wire(f"{r.kind} {r.src.a} -> {r.src.b}", r.kind, pts, r.src.line, (r.src.a.id, r.src.b.id), (0, 10))
     scene.lines.append(wire)
@@ -503,14 +507,19 @@ def lifelines(scene, lay, top):
         scene.extents.append((l.x, top, l.x, lay.end))
 
 
-def build(model, dtype, theme, title="diagram"):
+def build(model, dtype, theme, title="diagram", prepare=None, under=None):
+    """prepare(lay) runs before the columns, under(scene, lay, labels) draws below the lifelines."""
     if model.texts:
         raise MultigramError("a sequence diagram takes no 'text at'; write a note", model.texts[0].line)
     lay = Layout(model, dtype, theme, lanes(model, theme))
     walk(lay)
+    if prepare:
+        prepare(lay)
     columns(lay)
     scene, labels = sc.Scene(title, model.size, model.size_line), []
     top = max(l.h for l in lay.lanes)
+    if under:
+        under(scene, lay, labels)
     lifelines(scene, lay, top)
     for f in reversed(lay.frags):
         frame(scene, lay, f, labels)
@@ -531,7 +540,7 @@ def build(model, dtype, theme, title="diagram"):
 # ---------------------------------------------------------------- semantic checks
 
 def check_unused(lay):
-    used = {i for r in lay.rows if r.kind in ("call", "send", "reply") for i in r.cols}
+    used = {i for r in lay.rows if r.kind in MESSAGES for i in r.cols}
     for i, l in enumerate(lay.lanes):
         if i not in used:
             yield l.el.line, f"{l.el.kind} {l.el.id} has no message", f"add its messages or remove {l.el.id}"

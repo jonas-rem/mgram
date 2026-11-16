@@ -19,11 +19,13 @@ directory; generated images do not go into the repository.
    statement per diagram; a second statement is a second diagram.
 2. **Type.** `multigram types` lists the types. Choose by the question the
    figure answers: structure of parts (`component`), data and trust (`dfd`),
-   order of messages (`sequence`), types in code (`class`), states of one
-   object (`state`), durations and timing on a time axis, or a schedule
-   (`gantt`), fields of a packet header, record or register (`packet`),
-   execution contexts and where code may block (`layers`), pipes of a heating system (`hydraulic`). The page "Choose a diagram
-   type" of the showcase (`docs/choose.rst`) compares them.
+   order of messages (`sequence`), people and devices across trust zones
+   (`ceremony`), types in code (`class`), states of one object (`state`),
+   durations and timing on a time axis, or a schedule (`gantt`), fields of
+   a packet header, record or register (`packet`), execution contexts and
+   where code may block (`layers`), pipes of a heating system
+   (`hydraulic`). The page "Choose a diagram type" of the showcase
+   (`docs/choose.rst`) compares them.
 3. **Syntax.** `multigram help <type>` prints the statements, kinds,
    options, ports, checks and an example. Read it before the first diagram
    of a type. `multigram catalog <type> --png /tmp/cat.png` draws each

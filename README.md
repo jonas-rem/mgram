@@ -7,6 +7,8 @@ diagram types are:
 - `hydraulic`: hydraulic plans of heat pump systems;
 - `dfd`: data flow diagrams for threat modelling;
 - `sequence`: UML sequence diagrams, laid out in source order without a grid;
+- `ceremony`: security ceremonies, people and devices as lanes in trust zones
+  that exchange messages, laid out as a sequence diagram;
 - `class`: UML class diagrams with attributes and operations;
 - `component`: UML component diagrams and block diagrams of an architecture;
 - `state`: UML state machine diagrams with composite states;

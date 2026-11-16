@@ -1,0 +1,26 @@
+ceremony
+size large
+# Commissioning of a climate sensor: only the technician ties a node to its room
+lane cloud : Cloud backend
+zone site : On site {
+  human tech : Technician
+  lane app : Phone app | Android
+}
+zone node : Sensor node {
+  lane fw : Firmware | application core
+  lane radio : BLE radio | network core
+}
+lane tag : Device label | QR code
+msg cloud -> app : Room list
+msg tag -> tech : Device key | QR code
+msg tech -> app : Device key | camera scan
+note over=tech : reads the room number at the door
+msg tech -> app : Room assignment
+msg app -> radio : Pairing request | device key
+msg radio -> fw : Bond keys
+msg fw -> app : Node ID | signed
+msg app -> cloud : Node ID, room
+msg cloud -> app : Provisioning token
+msg app -> fw : Provisioning token
+msg fw -> cloud : First reading | over the gateway
+note over=tech : checks the reading in the app before leaving

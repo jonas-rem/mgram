@@ -30,6 +30,11 @@ type has its own page with examples and limits.
      - ``medium``: 5 participants, 16 messages; ``large``: 7 and 23
      - the reaction depends on the state of one participant (state), or
        the order does not matter (component, DFD)
+   * - Who, people and devices, passes what to whom across trust zones?
+     - :doc:`types/ceremony`
+     - ``medium``: 5 lanes, 14 messages; ``large``: 7 lanes, 15 messages
+     - calls, replies and activations matter (sequence), or the order does
+       not matter (DFD)
    * - How long does each activity take, when does it start, and which
        activity waits for which?
      - :doc:`types/gantt`
@@ -65,9 +70,9 @@ type has its own page with examples and limits.
      - the diagram shows software or data, not water and electric wiring
 
 Beyond the typical size, split the diagram (see the rules below). Only the
-hydraulic type needs ``at X,Y`` on each element; sequence diagrams, Gantt
-charts, packet diagrams and layer diagrams follow the source order, and the
-other types have a placer.
+hydraulic type needs ``at X,Y`` on each element; sequence diagrams,
+ceremonies, Gantt charts, packet diagrams and layer diagrams follow the
+source order, and the other types have a placer.
 
 The abbreviation DFD means data flow diagram.
 
@@ -75,6 +80,8 @@ For the documentation of a software system, the types work together:
 
 - a component diagram is the overview, one block per device or layer;
 - a DFD of the same system shows the data paths for a threat model;
+- a ceremony shows the steps of people and devices in a security protocol,
+  for the same threat model;
 - a sequence diagram shows one protocol or procedure between the blocks;
 - a layer diagram shows the execution contexts of one device, from the
   interrupts to the application, and where code may block;
