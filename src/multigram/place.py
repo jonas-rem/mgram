@@ -93,7 +93,7 @@ class Node:
     along: float  # extent along the flow
     across: float
     chain: tuple  # enclosing groups, outermost first
-    idx: int  # tie-break
+    idx: int  # tie-break: rank in statement order, slots after all units
 
 
 @dataclass
@@ -207,7 +207,7 @@ def columns(model, kids, sinks, hints, edges=None):
 
 # ---------------------------------------------------------------- 2. order
 
-def sweep(nodes, links, groups, follow):
+def sweep(nodes, links, groups, follow, order):
     """Per layer, the node ids in order: barycentre sweeps, alternately down and up, keep the order
     with the fewest crossings; then neighbours of one block swap while that removes crossings. A node
     sorts by the keys of its groups first, so that each group stays contiguous; follow: {node: node
@@ -231,7 +231,7 @@ def sweep(nodes, links, groups, follow):
         reindex(row)
     best = (sum(map(crossings, range(n))), [list(row) for row in layers])
     for it in range(SWEEPS):
-        gkey = group_keys(nodes, pos, groups)
+        gkey = group_keys(nodes, pos, groups, order)
         near, far = (up, dn) if it % 2 == 0 else (dn, up)
         for k in range(1, n) if it % 2 == 0 else range(n - 2, -1, -1):
             def key(v):
@@ -269,22 +269,24 @@ def sweep(nodes, links, groups, follow):
     return layers, pos
 
 
-def group_keys(nodes, pos, groups):
-    """{group: (mean position of its nodes, statement line)}."""
+def group_keys(nodes, pos, groups, order):
+    """{group: (mean position of its nodes, inf, rank in statement order)}: on a tie in position a group
+    follows the nodes, and comes before or after other groups in statement order."""
     out = {}
-    for g, grp in groups.items():
+    for g in groups:
         ps = [pos[v] for v in nodes if g in nodes[v].chain]
-        out[g] = (sum(ps) / len(ps) if ps else 0, grp.line)
+        m = sum(ps) / len(ps) if ps else 0
+        out[g] = (m, math.inf, order[g])
     return out
 
 
 # ---------------------------------------------------------------- 3. rows
 
-def block_order(b, kids, nodes, layers, pos, gkey, rows, lines):
+def block_order(b, kids, nodes, layers, pos, gkey, rows):
     """Units of block b across the flow: its elements and groups sorted by row (a hint first, then
     the computed rank), each followed by the slots that followed it in the sweeps."""
     reals = kids[b]
-    key = {u: gkey[u] if u in gkey else (pos[u], lines[u]) for u in reals}
+    key = {u: gkey[u] if u in gkey else (pos[u], math.inf, nodes[u].idx) for u in reals}
     rank = {u: n for n, u in enumerate(sorted(reals, key=key.get))}
     final = sorted(reals, key=lambda u: (rank[u] if rows.get(u) is None else rows[u], rows.get(u) is None,
                                          rank[u]))
@@ -530,7 +532,7 @@ def slots(model, lines, nodes, gspan, slot_size):
             deepest = max(inner, key=lambda x: len(chain(groups, x)), default=None)
             path.append(f"~{idx[0][0]}.{k}")
             nodes[path[-1]] = Node(path[-1], k, 0, slot_size(idx), tuple(chain(groups, deepest)) if deepest
-                                   else common, len(nodes))
+                                   else common, len(nodes) + len(groups))
         paths[pair] = path + [b]
     return pairs, paths
 
@@ -576,21 +578,23 @@ def layered(model, dtype, boxes, theme):
     start, gspan = layer_starts(kids, col, span, groups)
 
     # 2. order
+    units = sorted([*model.groups.values(), *model.elements.values()], key=lambda u: u.line)
+    order = {u.id: n for n, u in enumerate(units)}
     nodes = {v: Node(v, start[v], *ext(boxes[v][2] - boxes[v][0], boxes[v][3] - boxes[v][1]),
-                     tuple(chain(groups, e.group)), n) for n, (v, e) in enumerate(model.elements.items())}
+                     tuple(chain(groups, e.group)), order[v]) for v, e in model.elements.items()}
     for c in model.connections:  # a loop beside its element, across the flow; the element stays centred
         if c.a.id == c.b.id and c.a.id in nodes:
             nodes[c.a.id].across += 2 * (LOOP + 0.5 + (label_ext(c.label)[1] if c.label else 0))
     pairs, paths = slots(model, shared_lines(model, dtype), nodes, gspan,
                          lambda lines: sum(max(1, label_ext(text(line))[1]) if down else 1 for line in lines))
     links = [(u, w) for p in paths.values() for u, w in zip(p, p[1:])]
-    layers, pos = sweep(nodes, links, groups, {s: p for s, p in attached.items() if nodes[s].layer == nodes[p].layer})
+    layers, pos = sweep(nodes, links, groups, {s: p for s, p in attached.items() if nodes[s].layer == nodes[p].layer},
+                        order)
 
     # 3. rows
-    gkey, seq, rank = group_keys(nodes, pos, groups), {}, {}
+    gkey, seq, rank = group_keys(nodes, pos, groups, order), {}, {}
     for b in kids:
-        seq[b], r = block_order(b, kids, nodes, layers, pos, gkey, {u: hints[u][1] for u in kids[b]},
-                                {e.id: e.line for e in model.elements.values()})
+        seq[b], r = block_order(b, kids, nodes, layers, pos, gkey, {u: hints[u][1] for u in kids[b]})
         rank.update(r)
 
     # 4. coordinates

@@ -433,7 +433,6 @@ def test_a_line_without_free_path_still_arrives_at_its_port():
     no_silent_defects(d)
 
 
-@pytest.mark.xfail(strict=True, reason="sweep compares a group's statement line with an element's position on a tie")
 def test_a_comment_line_keeps_the_layout():
     src = ("state\nstate g1 : firmware image config {\n  note e2\n}\nstate g0 : log {\n  choice e7\n}\nchoice e0 col=3\n"
            "choice e1 col=0 row=0\nstate e9\nstate g2 : config firmware image {\n  choice e5\n  final e6\n  note e3\n"
