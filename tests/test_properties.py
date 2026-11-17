@@ -378,15 +378,20 @@ def test_render_does_not_depend_on_the_hash_seed():
     assert out == [hashlib.sha1(render(generate(*c)).svg.encode()).hexdigest() for c in cases]
 
 
-QUALITY = {"findings": 42, "corners": 119}  # geometric findings and line corners over SEEDS per type
+QUALITY = {  # type -> (geometric findings, line corners) over SEEDS random diagrams
+    "dfd": (17, 20), "class": (4, 26), "component": (14, 24), "block": (2, 31), "state": (5, 18),
+}
 
 
-def test_quality_does_not_get_worse():
-    ds = [render(generate(t, s)) for t in TYPES for s in range(SEEDS)]
-    now = {"findings": sum(f.check in CHECKS for d in ds for f in d.findings),
-           "corners": sum(len(w.pts) - 2 for d in ds for w in d.scene.lines)}
-    assert all(now[k] <= QUALITY[k] for k in QUALITY), \
-        f"over {len(ds)} random diagrams: {now}, recorded {QUALITY}; if the change is deliberate, update QUALITY"
+@pytest.mark.parametrize("name", TYPES)
+def test_quality_does_not_get_worse(name):
+    ds = [render(generate(name, s)) for s in range(SEEDS)]
+    now = (sum(f.check in CHECKS for d in ds for f in d.findings),
+           sum(len(w.pts) - 2 for d in ds for w in d.scene.lines))
+    assert name in QUALITY, f"record QUALITY[{name!r}] = {now}"
+    assert all(a <= b for a, b in zip(now, QUALITY[name])), \
+        f"{name} over {SEEDS} random diagrams: (findings, corners) {now}, recorded {QUALITY[name]}; " \
+        "if the change is deliberate, update QUALITY"
 
 
 FOUND = {  # minimised cases that failed before their fix
