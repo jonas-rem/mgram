@@ -357,14 +357,15 @@ def detail_marker(box, round=False, line=None):
             sc.Rect(x - 6, y - 4, x + 4, y + 4, "sym", 1, line=line)]
 
 
-def frames(layout):
+def frames(layout, grow=False):
     """Group frames, inner groups first: members' outlines and labels, the labels of lines between
-    members, plus padding. The frame label sits above the members, as far left as the lines that enter
-    the top members from above, the lines from outside to the members below them, and their labels
-    allow; when the flow runs downwards, half a grid unit above them, so that a line from above can
-    pass under the label to its port."""
+    members, plus padding; with grow, at least the frames so far. The frame label sits above the
+    members, as far left as the lines that enter the top members from above, the lines from outside to
+    the members below them, and their labels allow; when the flow runs downwards, half a grid unit
+    above them, so that a line from above can pass under the label to its port."""
     model, theme = layout.model, layout.theme
     pad, out = theme.grid / 2, {}
+    least = {g.id: box for box, g, _ in layout.frames} if grow else {}
     stub = theme.grid / 2 if downward(model, layout.dtype) else 0  # lines enter from above, below the label
     entries = [(e.pt, e.el.id, o.el.id) for r in layout.connections for e, o in ((r.a, r.b), (r.b, r.a))
                if e.pt and e.side == "n"]
@@ -390,6 +391,8 @@ def frames(layout):
         w, h = label_size(g.label, theme, True) if g.label else (-12, 0)
         wide = max(0, w + 12 - (x1 - x0 + 2 * pad)) / 2
         box = (x0 - pad - wide, y0 - pad - h - (stub if g.label else 0), x1 + pad + wide, y1 + pad)
+        if g.id in least:
+            box = union([box, least[g.id]])
         lab = None
         if g.label:  # the leftmost place on the top border that leaves the lines from above free
             steps = range(int((box[2] - box[0] - 12 - w) / pad) + 1)
@@ -472,22 +475,36 @@ def emit(layout, title, show_legend, marks=()):
     return scene
 
 
-def build(model, dtype, theme, title="diagram"):
-    g = theme.grid
-    p = positions(model, dtype, theme)
-    elements = {i: place(e, dtype.elements[e.kind], p.positions[i], theme) for i, e in model.elements.items()}
-    layout = Layout(model, dtype, theme, elements, [])
-    layout.frames = frames(layout)
+PASSES = 3  # routings again after the first, while the frames of line ends still grow
+
+
+def lines(layout, grow=False):
+    """Routes and the labels that size the frames, against the frames so far."""
+    g, model, dtype = layout.theme.grid, layout.model, layout.dtype
+    layout.frames = frames(layout, grow)
     ends = {gr.id: FrameEnd(gr, dtype.groups[gr.kind], box) for box, gr, _ in layout.frames}
-    conns = [connect(c, dtype, {**ends, **elements}, g) for c in model.connections]
+    conns = [connect(c, dtype, {**ends, **layout.elements}, g) for c in model.connections]
     layout.connections = [share([conns[i] for i in line]) for line in shared_lines(model, dtype)]
     attach(layout.connections, g, "v" if downward(model, dtype) else "h")
-    layout.frames = frames(layout)
+    layout.frames = frames(layout, grow)
     route_all(layout)
     place_element_labels(layout)
     place_end_labels(layout)
     place_line_labels(layout, inside=True)
-    layout.frames = frames(layout)
+    layout.frames = frames(layout, grow)
+
+
+def build(model, dtype, theme, title="diagram"):
+    p = positions(model, dtype, theme)
+    elements = {i: place(e, dtype.elements[e.kind], p.positions[i], theme) for i, e in model.elements.items()}
+    layout = Layout(model, dtype, theme, elements, [])
+    lines(layout)
+    for _ in range(PASSES):
+        routed = {e.id: e.box for r in layout.connections for e in (r.a.el, r.b.el) if isinstance(e, FrameEnd)}
+        if all(box == routed[gr.id] for box, gr, _ in layout.frames if gr.id in routed):
+            break
+        layout = Layout(model, dtype, theme, elements, [], frames=layout.frames)
+        lines(layout, grow=True)
     follow_frames(layout)
     layout.labels += [lab for _, _, lab in layout.frames if lab]
     place_line_labels(layout, inside=False)

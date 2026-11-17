@@ -378,7 +378,7 @@ def test_render_does_not_depend_on_the_hash_seed():
     assert out == [hashlib.sha1(render(generate(*c)).svg.encode()).hexdigest() for c in cases]
 
 
-QUALITY = {"findings": 39, "corners": 90}  # geometric findings and line corners over SEEDS per type
+QUALITY = {"findings": 40, "corners": 90}  # geometric findings and line corners over SEEDS per type
 
 
 def test_quality_does_not_get_worse():
@@ -415,13 +415,11 @@ def test_found_cases(src):
 
 # ---------------------------------------------------------------- known defects
 
-@pytest.mark.xfail(strict=True, reason="lines to a frame are routed before the frame takes its final size")
 def test_a_line_to_a_frame_ends_on_it():
     wire_shape(multigram.render("state\ninitial i\nstate g : a long composite state label {\n  initial j : a label\n"
                                 "}\ntransition i -> g\n"))
 
 
-@pytest.mark.xfail(strict=True, reason="a loop on a frame is routed before the frame takes its final size")
 def test_a_loop_on_a_frame_keeps_its_shape():
     wire_shape(multigram.render("state horizontal\nstate g2 : a rather long label text {\n  final e4 : user input\n}"
                                 "\nstate g0 : [ok] x {\n  state g1 {\n    choice e3\n  }\n}\ntransition g2 -> g2\n"
