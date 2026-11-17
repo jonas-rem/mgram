@@ -224,7 +224,9 @@ and asserts invariants: no exception, orthogonal lines that end on their
 elements, a finding for each overlap or line through an element, and an
 unchanged render after `freeze`. A failure prints the source and the command
 that repeats it, such as `pytest tests/test_properties.py --fuzz 18 -k dfd-17`;
-`--fuzz 1000` runs 1000 seeds per type instead of 6.
+`--fuzz 1000` runs 1000 seeds per type instead of 6. The tests run on all
+cores (`pytest-xdist`, `-n auto`); `-n 0` runs them in one process, which is
+faster for a single case.
 
 The CI workflow in `.github/workflows/ci.yml` runs the tests on Python 3.11
 and 3.14 and builds the showcase with `-W`, so a Sphinx warning fails the

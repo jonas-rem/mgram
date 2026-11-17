@@ -19,6 +19,7 @@ dev = [
     "sphinx>=7",
     "sphinx-rtd-theme",
     "sphinx-autobuild>=2024.10.3",
+    "pytest-xdist>=3.8.0",
 ]
 
 [project.scripts]
@@ -33,3 +34,4 @@ packages = ["src/multigram"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+addopts = "-n auto"

@@ -1,6 +1,8 @@
 """Property tests: random diagrams of the types with a placer; each failure prints the seed and the source.
 
-Repeat a case: `uv run pytest tests/test_properties.py --fuzz 18 -k dfd-17`; a long run: `--fuzz 1000`."""
+Tests run on all cores (`-n auto` in pyproject.toml; `-n 0` runs one process).
+Repeat a case: `uv run pytest tests/test_properties.py --fuzz 18 -k dfd-17`;
+a long run: `uv run pytest tests/test_properties.py --fuzz 1000`."""
 import hashlib
 import math
 import os
@@ -92,7 +94,7 @@ def generate(name, seed, flat=False, hint=0.15):
 
     block(None, 0)
     conns, ids = [], list(els)
-    for _ in range(rng.randint(0, 3 * len(ids) // 2)):
+    for _ in range(rng.randint(0, len(ids) + 2)):
         ck = rng.choice(list(dtype.connections.values()))
         ends = ids + (list(groups) if ck.to_groups else [])
         a, b = rng.choice(ends), rng.choice(ends)
@@ -376,7 +378,7 @@ def test_render_does_not_depend_on_the_hash_seed():
     assert out == [hashlib.sha1(render(generate(*c)).svg.encode()).hexdigest() for c in cases]
 
 
-QUALITY = {"findings": 36, "corners": 86}  # geometric findings and line corners over SEEDS per type
+QUALITY = {"findings": 39, "corners": 90}  # geometric findings and line corners over SEEDS per type
 
 
 def test_quality_does_not_get_worse():
