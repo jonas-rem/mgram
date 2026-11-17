@@ -401,6 +401,17 @@ FOUND = {  # minimised cases that failed before their fix
                                      "composition e1 -> e2 from=1 to=1\nassociation e0 -> e0.n\n",
     "label-of-a-two-way-line": "dfd\nprocess e0\nexternal e1\nflow e0 -> e1 : x\nflow e1.w -> e0\n"
                                "flow e0.n -> e1.w\nflow e0.e -> e1 : x\nflow e0 -> e1.w : x\n",
+    "line-to-a-growing-frame": "state\ninitial i\nstate g : a long composite state label {\n  initial j : a label\n"
+                               "}\ntransition i -> g\n",
+    "loop-on-a-growing-frame": "state horizontal\nstate g2 : a rather long label text {\n  final e4 : user input\n}"
+                               "\nstate g0 : [ok] x {\n  state g1 {\n    choice e3\n  }\n}\ntransition g2 -> g2\n"
+                               "transition e3 -> e4.e\n",
+    "fallback-leg-to-a-port": "component\nnote a\ncomponent b\nrequires b -> a.w\nrequires a -> a\n"
+                              "requires a -> a : status report | config x\n",
+    "tie-compared-by-line": "state\nstate g1 : firmware image config {\n  note e2\n}\nstate g0 : log {\n  choice e7\n}\n"
+                            "choice e0 col=3\nchoice e1 col=0 row=0\nstate e9\nstate g2 : config firmware image {\n"
+                            "  choice e5\n  final e6\n  note e3\n  initial e10\n}\nattach e5 -> e0\ntransition g2 -> g1\n"
+                            "transition e0 -> e7\ntransition e1 -> e9\nattach e3 -> e0\nattach e0 -> e9\n",
 }
 
 
@@ -411,31 +422,3 @@ def test_found_cases(src):
     no_silent_defects(d)
     frames_nest(d)
     assert multigram.render(src.replace("\n", "\n# comment\n\n", 1)).svg == d.svg
-
-
-# ---------------------------------------------------------------- known defects
-
-def test_a_line_to_a_frame_ends_on_it():
-    wire_shape(multigram.render("state\ninitial i\nstate g : a long composite state label {\n  initial j : a label\n"
-                                "}\ntransition i -> g\n"))
-
-
-def test_a_loop_on_a_frame_keeps_its_shape():
-    wire_shape(multigram.render("state horizontal\nstate g2 : a rather long label text {\n  final e4 : user input\n}"
-                                "\nstate g0 : [ok] x {\n  state g1 {\n    choice e3\n  }\n}\ntransition g2 -> g2\n"
-                                "transition e3 -> e4.e\n"))
-
-
-def test_a_line_without_free_path_still_arrives_at_its_port():
-    d = multigram.render("component\nnote a\ncomponent b\nrequires b -> a.w\nrequires a -> a\n"
-                         "requires a -> a : status report | config x\n")
-    wire_shape(d)
-    no_silent_defects(d)
-
-
-def test_a_comment_line_keeps_the_layout():
-    src = ("state\nstate g1 : firmware image config {\n  note e2\n}\nstate g0 : log {\n  choice e7\n}\nchoice e0 col=3\n"
-           "choice e1 col=0 row=0\nstate e9\nstate g2 : config firmware image {\n  choice e5\n  final e6\n  note e3\n"
-           "  initial e10\n}\nattach e5 -> e0\ntransition g2 -> g1\ntransition e0 -> e7\ntransition e1 -> e9\n"
-           "attach e3 -> e0\nattach e0 -> e9\n")
-    assert multigram.render(src).svg == multigram.render(src.replace("\n", "\n# comment\n", 1)).svg
