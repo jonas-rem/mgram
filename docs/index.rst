@@ -22,6 +22,7 @@ show what each type renders. The syntax of a type comes from
    :maxdepth: 1
 
    types/component
+   types/block
    types/layers
    types/class
 

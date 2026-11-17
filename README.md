@@ -11,6 +11,8 @@ diagram types are:
   that exchange messages, laid out as a sequence diagram;
 - `class`: UML class diagrams with attributes and operations;
 - `component`: UML component diagrams and block diagrams of an architecture;
+- `block`: hardware block diagrams, ICs in packages and on boards, joined by
+  buses, signals and a power tree;
 - `state`: UML state machine diagrams with composite states;
 - `gantt`: Gantt charts and timing diagrams on a time axis of dates or of
   a unit such as ms, laid out in source order without a grid;
@@ -69,15 +71,16 @@ the element references.
 
 ## Placer, hints and freeze
 
-A diagram type with a placer (`dfd`, `class`, `component`, `state`) accepts
-a source without any `at`. The placer puts the elements in columns along the
-flow, left to right (`dfd`) or top to bottom (the UML types); the flag
-`vertical` or `horizontal` changes the direction. It keeps the members of a
-group together and leaves room for the labels; the router then finds a path for each line. A
-connection that names a bare id attaches to the side of the element that
-faces the other end; several connections on one side spread along it. An
-end moves along its side, or to a neighbouring side if the source names
-none, where that saves the line a corner.
+A diagram type with a placer (`dfd`, `class`, `component`, `block`, `state`)
+accepts a source without any `at`. The placer puts the elements in columns
+along the flow, left to right (`dfd`) or top to bottom (the UML types and
+`block`); the flag `vertical` or `horizontal` changes the direction. It
+keeps the members of a group together and leaves room for the labels; the
+router then finds a path for each line. A connection that names a bare id
+attaches to the side of the element that faces the other end; several
+connections on one side spread along it. An end moves along its side, or to
+a neighbouring side if the source names none, where that saves the line a
+corner.
 
 Each element and each group sits in a cell of its block (the diagram or the
 group around it). `col=N` and `row=N` replace the column and the order across

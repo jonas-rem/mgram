@@ -1,0 +1,42 @@
+block
+size large
+# Asset tracker: hardware of the LTE-M node; the rails tag the parts they supply
+source usb : USB-C | 5 V
+source bat : Battery | Li-ion 3.7 V
+block pmic : PMIC | nPM1300
+rail v18 tags : 1V8
+rail v33 row=0 tags : 3V3
+package sip col=0 : nRF9161 SiP {
+  block cpu col=0 row=1 : Cortex-M33 | 64 MHz
+  block flash col=0 row=0 : Flash | 1 MB
+  block ram col=0 row=2 : RAM | 256 KB
+  block modem : LTE-M / NB-IoT | modem
+}
+bus i2c : I2C | 400 kHz
+block sht : SHT40 | humidity, temp.
+block lis : LIS2DH12 | accelerometer
+block drv : LED driver | LP5562
+block nor row=5 : NOR flash | 8 MB
+block led : RGB LED
+block ant : LTE antenna
+block sim row=11 : eSIM
+power usb -> pmic : VBUS
+power bat -> pmic : VBAT
+power pmic -> v18
+power pmic -> v33
+power v18 -> sip
+power v18 -> sht
+power v18 -> lis
+power v33 -> drv
+power v33 -> nor
+link cpu -> flash
+link cpu -> ram
+link cpu -> modem : IPC
+link modem.e -> ant : RF
+link modem.s -> sim : UICC
+link cpu -> i2c
+link cpu -> nor : SPI
+link i2c -> sht
+link i2c -> lis
+link i2c -> drv
+signal drv -> led : PWM

@@ -22,6 +22,11 @@ Architecture
      - ``medium``: about 10 components; ``tall``: a whole system by device
      - the diagram shows data and trust (DFD) or the types inside a part
        (class)
+   * - Which ICs and modules make up a device, over which bus does each
+       part connect, and which rail supplies it?
+     - :doc:`types/block`
+     - ``large``: about 18 parts with a power tree
+     - the parts are software components or whole devices (component)
    * - In which execution context does each part run, where may it block,
        and which mechanism hands work from one context to the next?
      - :doc:`types/layers`
