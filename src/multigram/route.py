@@ -8,6 +8,7 @@ from heapq import heappop, heappush
 from .geometry import collinear, crossing, gap, horizontal, inset, overlap, seg_box, seg_hits, seg_hits_ellipse
 from .labels import label_size
 from .place import LOOP
+from .scene import Polyline
 
 SIDES = ("n", "e", "s", "w")
 
@@ -477,14 +478,31 @@ OPPOSITE = {"n": "s", "s": "n", "e": "w", "w": "e"}
 AXIS = {"n": 0, "s": 0, "e": 1, "w": 1}  # the coordinate that changes along a side
 
 
+def dividers(p, ax):
+    """Where the lines between the compartments of p cross its sides along axis ax."""
+    if not p.sym.texts:
+        return []
+    ends = [[p.tf(*t) for t in q.pts] for q in p.sym.prims if isinstance(q, Polyline) and q.cls == "line"]
+    return sorted(a[ax] for a, b in ends if abs(a[ax] - b[ax]) < 0.01)
+
+
+def mid(p, side, grid):
+    """The middle of a side; on a box with compartments, of the compartment that holds the middle of
+    the box, the larger one if a divider runs within a quarter grid unit of it."""
+    ax, c = AXIS[side], centre(p.box)[AXIS[side]]
+    cuts = [p.box[ax], *dividers(p, ax), p.box[ax + 2]]
+    return max((b - a, (a + b) / 2) for a, b in zip(cuts, cuts[1:]) if a - grid / 4 <= c <= b + grid / 4)[1]
+
+
 def spots(e, grid):
     """(side, point) an auto end may take: the middle and the half grid within reach of its side, and of
-    the neighbouring sides if attach chose the side."""
+    the neighbouring sides if attach chose the side; not within a quarter grid unit of a divider."""
     p, h, out = e.el, grid / 2, []
     for s in [e.side] + ([k for k in SIDES if k not in (e.side, OPPOSITE[e.side])] if e.free else []):
-        half, c = reach(p, s, grid), centre(p.box)[AXIS[s]]
+        half, c, cuts = reach(p, s, grid), centre(p.box)[AXIS[s]], dividers(p, AXIS[s])
         ks = range(math.ceil((c - half) / h - 1e-6), math.floor((c + half) / h + 1e-6) + 1)
-        out += [(s, side_point(p, s, o)) for o in sorted({0} | {k * h - c for k in ks})]
+        out += [(s, side_point(p, s, t - c)) for t in sorted({mid(p, s, grid)} | {k * h for k in ks})
+                if all(abs(t - d) >= grid / 4 for d in cuts)]
     return out
 
 
@@ -500,7 +518,9 @@ def straighten(layout, routes, extra, keep):
     """A line with corners tries other ports for one end, then the other, then the first again: the
     middle of a side or across from a point of the line (see spots). It takes them if it gets fewer
     corners at no higher cost and the ports keep their spacing (see room); among those it prefers
-    ports near the middle of a side. Then a straight line that is alone on both its sides moves
+    ports near the middle of a side (see mid). Once all corners are settled, a line with corners moves
+    its ports nearer the middle if that adds no corner, no crossing and no more cost than it gains,
+    and leaves its label room. Then a straight line that is alone on both its sides moves
     towards the middle of both outlines, as far as the other lines allow."""
     g = layout.theme.grid
     routes = [r for r in routes if not r.vias]
@@ -521,8 +541,10 @@ def straighten(layout, routes, extra, keep):
         found = search(lat, taken, s0, d0, s1, d1, g, limit)
         return found and (simplify([cfg[0][1]] + found[0] + [cfg[1][1]]), found[1])
 
+    middle = {(id(e.el), s): mid(e.el, s, g) for e in ends for s in SIDES}
+
     def off(r, cfg):  # weighted distance of the ports from the middle of their sides
-        return 1.25 * sum(abs(p[AXIS[s]] - centre(e.el.box)[AXIS[s]]) for e, (s, p) in zip((r.a, r.b), cfg))
+        return 1.25 * sum(abs(p[AXIS[s]] - middle[id(e.el), s]) for e, (s, p) in zip((r.a, r.b), cfg))
 
     def least(cfg):  # (points, cost) at least: the line without obstacles
         s0, d0, s1, d1 = stubs(cfg)
@@ -532,40 +554,68 @@ def straighten(layout, routes, extra, keep):
     def others(r):
         return lat.lines(q for q in layout.connections if q is not r and q.pts)
 
-    for r in [r for r in routes if len(r.pts) > 2]:
-        taken = others(r)
-        cfg = [(r.a.side, r.a.pt), (r.b.side, r.b.pt)]
-        old = line(cfg, taken)
-        if not old:
-            continue
-        best = (len(old[0]), old[1] + off(r, cfg)), cfg, old
-        for k in (0, 1, 0):
-            e, pts = (r.a, r.b)[k], best[2][0]
-            sides = dict.fromkeys(s for s, _ in cands[id(e)])
-            near = [min((c for c in cands[id(e)] if c[0] == s), key=lambda c: abs(c[1][AXIS[s]] - t))
-                    for s in sides for t in [centre(e.el.box)[AXIS[s]]] + [q[AXIS[s]] for q in pts]]
-            for c in dict.fromkeys(near):
-                if c == best[1][k] or not room(e, *c, ends, g):
-                    continue
-                new = best[1][:k] + [c] + best[1][k + 1:]
-                (n, lo), w = least(new), off(r, new)
-                limit = old[1] + 0.01 if n < best[0][0] else min(old[1] + 0.01, best[0][1] - w)
-                if n > best[0][0] or lo > limit:
-                    continue
-                found = line(new, taken, limit)
-                if found and (len(found[0]), found[1] + w) < best[0]:
-                    best = (len(found[0]), found[1] + w), new, found
-        if len(best[2][0]) < len(r.pts):
-            (r.a.side, r.a.pt), (r.b.side, r.b.pt) = best[1]
-            r.pts = best[2][0]
-
-    def clear(e, t):  # off the band of a label inside the outline that juts out over the side
-        p, ax = e.el, AXIS[e.side]
+    def clear(e, t, side):  # off the band of a label inside the outline that juts out over the side
+        p, ax = e.el, AXIS[side]
         if not getattr(p.kind, "label_inside", False) or p.sym.texts or not p.el.label:
             return True
         w, h = label_size(p.el.label, layout.theme, True)
         (x0, y0, x1, y1), (out, band) = p.box, (w, h) if ax else (h, w)
         return out <= (x1 - x0 if ax else y1 - y0) or abs(t - centre(p.box)[ax]) >= band / 2 + g / 2
+
+    def roomy(r, pts):  # the label fits beside a segment with a grid unit to spare at both ends
+        if not r.conn.label:
+            return True
+        w, h = label_size(r.conn.label, layout.theme, False)
+        return any(abs(a[0] - b[0]) >= w + 2 * g if horizontal(a, b) else abs(a[1] - b[1]) >= h + 2 * g
+                   for a, b in zip(pts, pts[1:]))
+
+    def crosses(r, pts):
+        return sum(bool(crossing(a, b, c, d)) for a, b in zip(pts, pts[1:])
+                   for q in layout.connections if q is not r and q.pts for c, d in zip(q.pts, q.pts[1:]))
+
+    def improve(r, cfg, old, taken, centring):
+        """Other ports for one end, then the other, then the first again: fewer corners at no higher
+        cost, or with centring as many corners, nearer the middle, at as much more cost as they are
+        nearer, with no more crossings and room for the label if it had room."""
+        best = (len(old[0]), old[1] + off(r, cfg)), cfg, old
+        for k in (0, 1, 0):
+            e, pts = (r.a, r.b)[k], best[2][0]
+            sides = dict.fromkeys(s for s, _ in cands[id(e)])
+            near = [min((c for c in cands[id(e)] if c[0] == s), key=lambda c: abs(c[1][AXIS[s]] - t))
+                    for s in sides for t in [middle[id(e.el), s]] + [q[AXIS[s]] for q in pts]]
+            for c in dict.fromkeys(near):
+                if c == best[1][k] or not room(e, *c, ends, g):
+                    continue
+                new = best[1][:k] + [c] + best[1][k + 1:]
+                (n, lo), w = least(new), off(r, new)
+                gain = off(r, cfg) - w if centring else 0
+                if centring and (gain < 0.01 or not clear(e, c[1][AXIS[c[0]]], c[0])):
+                    continue
+                limit = old[1] + 0.01 + gain
+                if n >= best[0][0]:
+                    limit = min(limit, best[0][1] - w)
+                if n > best[0][0] or lo > limit:
+                    continue
+                found = line(new, taken, limit)
+                if found and (len(found[0]), found[1] + w) < best[0] and (
+                        not centring or crosses(r, found[0]) <= crosses(r, old[0])
+                        and (roomy(r, found[0]) or not roomy(r, old[0]))):
+                    best = (len(found[0]), found[1] + w), new, found
+        return best
+
+    for centring in (False, True):  # centring once the corners are settled
+        for r in [r for r in routes if len(r.pts) > 2]:
+            cfg = [(r.a.side, r.a.pt), (r.b.side, r.b.pt)]
+            if centring and off(r, cfg) < 0.01:
+                continue
+            taken = others(r)
+            old = line(cfg, taken)
+            if not old:
+                continue
+            best = improve(r, cfg, old, taken, centring)
+            if len(best[2][0]) < len(r.pts) or centring and best[1] != cfg and len(best[2][0]) <= len(r.pts):
+                (r.a.side, r.a.pt), (r.b.side, r.b.pt) = best[1]
+                r.pts = best[2][0]
 
     def alone(r):  # no other line on the sides of its ends
         return not any(q.el is e.el and q.side == e.side for e in (r.a, r.b) for q in ends if q not in (r.a, r.b))
@@ -573,7 +623,7 @@ def straighten(layout, routes, extra, keep):
     for r in [r for r in routes if len(r.pts) == 2 and alone(r)]:
         ax, now = AXIS[r.a.side], [(r.a.side, r.a.pt), (r.b.side, r.b.pt)]
         pa, pb = ({round(p[ax], 2): (s, p) for s, p in cands[id(e)] if s == e.side} for e in (r.a, r.b))
-        better = sorted((cfg for t in pa.keys() & pb.keys() if clear(r.a, t) and clear(r.b, t)
+        better = sorted((cfg for t in pa.keys() & pb.keys() if clear(r.a, t, r.a.side) and clear(r.b, t, r.b.side)
                          for cfg in [[pa[t], pb[t]]] if off(r, cfg) < off(r, now) - 0.01),
                         key=lambda cfg: (off(r, cfg), abs(cfg[0][1][ax] - r.a.pt[ax])))
         taken = better and others(r)

@@ -47,7 +47,7 @@ def test_room_keeps_spacing_and_order_on_a_side():
 
 
 def test_spots_stay_within_reach_and_on_named_sides():
-    p = NS(box=(0, 0, 100, 40), sym=NS(round=False))
+    p = NS(box=(0, 0, 100, 40), sym=NS(round=False, texts=[]))
     e = NS(el=p, side="s", free=False)
     assert {s for s, _ in route.spots(e, 20)} == {"s"}
     assert all(abs(x - 50) <= route.reach(p, "s", 20) for _, (x, _) in route.spots(e, 20))
