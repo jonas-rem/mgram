@@ -82,7 +82,8 @@ def freeze(text):
                              "so freeze has nothing to write", 1)
     if all(e.at is not None for e in model.elements.values()):
         return text
-    cells = grid.positions(model, dtype, DEFAULT_THEME.for_type(dtype)).cells
+    theme = DEFAULT_THEME.for_type(dtype)
+    cells = grid.positions(grid.prepare(model, dtype, theme), dtype, theme).cells
     rows = text.splitlines(keepends=True)
     for u in list(model.elements.values()) + list(model.groups.values()):
         head, colon, rest = rows[u.line - 1].partition(":")

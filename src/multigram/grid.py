@@ -6,10 +6,10 @@ from dataclasses import dataclass, field, replace
 
 from . import scene as sc
 from .dsl import MultigramError
-from .geometry import lbox, num, rect_ov, rounded, trim, union
+from .geometry import inset, lbox, num, rect_ov, rounded, trim, union
 from .labels import (SIDES as LABEL_SIDES, Label, block_size, label_size, place_element_labels, place_end_labels,
                      place_line_labels)
-from .place import MARKS, Placement, chain, downward, parent, rows, shared_lines
+from .place import MARKS, SPACE, Placement, chain, downward, parent, rows, shared_lines
 from .registry import BALL, HEADS, Symbol, highlight
 from .route import SIDES, attach, route_all
 from .text import width
@@ -183,6 +183,67 @@ def positions(model, dtype, theme):
     return dtype.placer(model, dtype, boxes, theme)
 
 
+
+def prepare(model, dtype, theme):
+    """The model that the grid pipeline lays out: the type's own rewrite, then the bars sized."""
+    model = dtype.prepare(model) if dtype.prepare else model
+    return replace(model, elements=spans(model, dtype, theme))
+
+
+def spans(model, dtype, theme):
+    """Elements, each bar (kind with span) without w or h set as long across the flow as the elements on
+    its side with more of them stand side by side."""
+    down, out = downward(model, dtype), dict(model.elements)
+    for e in model.elements.values():
+        if not dtype.elements[e.kind].span or {"w", "h"} & set(e.opts):
+            continue
+        ext = 0
+        for side in ({c.b.id for c in model.connections if c.a.id == e.id},
+                     {c.a.id for c in model.connections if c.b.id == e.id}):
+            boxes = [place(model.elements[v], dtype.elements[model.elements[v].kind], (0, 0), theme).box
+                     for v in side - {e.id} if v in model.elements]
+            ext = max(ext, sum((b[2] - b[0]) if down else (b[3] - b[1]) for b in boxes) / theme.grid
+                      + SPACE * (len(boxes) - 1))
+        out[e.id] = replace(e, opts={**e.opts, "w" if down else "h": f"{ext:g}", "~span": True}) if ext else e
+    return out
+
+
+def fit_bars(model, dtype, elements, theme):
+    """Each bar that spans() sized runs, after placement, from the first to the last element on its
+    fuller side, and at least to the centres of those on the other side; it stops a grid unit before
+    the elements beside it."""
+    g, down = theme.grid, downward(model, dtype)
+    i = 0 if down else 1
+    for e in model.elements.values():
+        if "~span" not in e.opts:
+            continue
+        p = elements[e.id]
+        sides = [[elements[v].box for v in side - {e.id} if v in elements]
+                 for side in ({c.b.id for c in model.connections if c.a.id == e.id},
+                              {c.a.id for c in model.connections if c.b.id == e.id})]
+        full, other = sorted(sides, key=lambda bs: -sum(b[i + 2] - b[i] for b in bs))
+        if not full:
+            continue
+        lo, hi = min(b[i] for b in full), max(b[i + 2] for b in full)
+        for b in other:
+            lo, hi = min(lo, (b[i] + b[i + 2]) / 2 - g), max(hi, (b[i] + b[i + 2]) / 2 + g)
+        j, box = 1 - i, p.box
+        for q in elements.values():
+            b = q.box
+            if q is not p and b[j] < box[j + 2] + g and b[j + 2] > box[j] - g:  # beside the bar
+                if b[i + 2] <= box[i] + g:
+                    lo = max(lo, b[i + 2] + g)
+                elif b[i] >= box[i + 2] - g:
+                    hi = min(hi, b[i] - g)
+        lo, hi = math.ceil(lo / g * 2) * g / 2, math.floor(hi / g * 2) * g / 2
+        mid, ext = (lo + hi) / 2 / g, (hi - lo) / g
+        if ext < 2:
+            continue
+        at = (mid, p.y / g) if down else (p.x / g, mid)
+        new = place(replace(e, opts={**e.opts, "w" if down else "h": f"{ext:g}"}), p.kind, at, theme)
+        if not any(rect_ov(inset(new.box, -g / 2), q.box, 0) for q in elements.values() if q is not p):
+            elements[e.id] = new
+
 def make_symbol(kind, opts, line, grid):
     try:
         return kind.make(opts, grid)
@@ -193,7 +254,7 @@ def make_symbol(kind, opts, line, grid):
 def fit(kind, el, theme):
     """Symbol of a kind with compartments: the outline grows to fit them, on the half grid; w and h are
     minimums. The first compartment is centred and takes the room left over when it is the only one."""
-    g, half, pad_y = theme.grid, theme.grid / 2, 4
+    g, half, pad_y = theme.grid, theme.grid / 2, kind.pad_y
     sym = make_symbol(kind, el.opts, el.line, g)
     comps = [c for c in ([b for b in c if b.lines] for c in kind.content(el)) if c]
     if not comps:
@@ -495,8 +556,10 @@ def lines(layout, grow=False):
 
 
 def build(model, dtype, theme, title="diagram"):
+    model = prepare(model, dtype, theme)
     p = positions(model, dtype, theme)
     elements = {i: place(e, dtype.elements[e.kind], p.positions[i], theme) for i, e in model.elements.items()}
+    fit_bars(model, dtype, elements, theme)
     layout = Layout(model, dtype, theme, elements, [])
     lines(layout)
     for _ in range(PASSES):

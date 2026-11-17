@@ -357,7 +357,7 @@ def pack(units, targets, sep):
     return at
 
 
-def across(b, seq, kids, nodes, nbrs, room, gspan, glabel, weight, axis):
+def across(b, seq, kids, nodes, nbrs, room, gspan, glabel, weight, axis, shift):
     """Pack block b and its subgroups: (extent, {node id: centre relative to the block's start}).
     nbrs: {node: {neighbour: slack}}, see pack; weight: {(node, neighbour): weight}, default 1;
     room: {(node, node): gap} for nodes in one layer joined by a labelled line; axis: {node: the nodes
@@ -366,7 +366,7 @@ def across(b, seq, kids, nodes, nbrs, room, gspan, glabel, weight, axis):
     units = []
     for u in seq[b]:
         if u in kids:  # a group
-            h, rel = across(u, seq, kids, nodes, nbrs, room, gspan, glabel, weight, axis)
+            h, rel = across(u, seq, kids, nodes, nbrs, room, gspan, glabel, weight, axis, shift)
             if rel:
                 top, least = glabel(u)
                 top += PAD + max(0, least - h - 2 * PAD) / 2
@@ -383,7 +383,8 @@ def across(b, seq, kids, nodes, nbrs, room, gspan, glabel, weight, axis):
     owner = {v: m for m, w in enumerate(units) for v in w.rel}
 
     def targets(k, at):
-        return [(at[owner[x]] + units[owner[x]].rel[x] - c, owner[x], s, weight.get((v, x), 1))
+        return [(at[owner[x]] + units[owner[x]].rel[x] + shift.get((v, x), 0) - c, owner[x], s,
+                 weight.get((v, x), 1))
                 for v, c in units[k].rel.items() for x, s in nbrs[v].items() if x in owner and owner[x] != k]
 
     def sep(k, m):
@@ -422,6 +423,21 @@ def along(layers, nodes, paths, pairs, label_of, gspan, label_ext, glabel, down)
                        for v in layers[k + 1]), default=0)
         start.append(start[k] + widths[k] + max(GAP, need[k]) + closing + opening)
     return start, widths
+
+
+def spread(nodes, nbrs, pos, bars):
+    """{(node, bar): offset of the node's centre from the bar's centre}: the neighbours on the fuller side
+    of a bar stand side by side under it, in their order of the sweeps, as wide as the bar."""
+    out = {}
+    for x in bars:
+        sides = ([w for w in nbrs[x] if nodes[w].layer > nodes[x].layer],
+                 [w for w in nbrs[x] if nodes[w].layer < nodes[x].layer])
+        side = sorted(max(sides, key=lambda ws: sum(nodes[w].across for w in ws)), key=pos.get)
+        at = -(sum(nodes[w].across for w in side) + SPACE * (len(side) - 1)) / 2
+        for w in side:
+            out[(w, x)], out[(x, w)] = at + nodes[w].across / 2, -at - nodes[w].across / 2
+            at += nodes[w].across + SPACE
+    return out
 
 
 # ---------------------------------------------------------------- shared lines
@@ -598,8 +614,10 @@ def layered(model, dtype, boxes, theme):
         rank.update(r)
 
     # 4. coordinates
+    bars = {v for v, e in model.elements.items() if dtype.elements[e.kind].span}
+
     def reach(v):  # how far a port may move from the middle, as route.reach for a round outline
-        return 0 if v.startswith("~") else 0.3 * nodes[v].across
+        return 0 if v.startswith("~") or v in bars else 0.3 * nodes[v].across
 
     nbrs = {v: {} for v in nodes}  # the more lines a pair has, the less its ends may move apart
     for pair, path in paths.items():
@@ -630,7 +648,8 @@ def layered(model, dtype, boxes, theme):
                                  f"give one of them another col=", n)
         first = min(ids, key=lambda i: next(k for k, u in enumerate(seq[parent(model, i)]) if u == i))
         axis.update({i: [first] + [x for x in ids if x != first] for i in ids})
-    cross = across(None, seq, kids, nodes, nbrs, room, gspan, wide if down else top, weight, axis)[1]
+    cross = across(None, seq, kids, nodes, nbrs, room, gspan, wide if down else top, weight, axis,
+                   spread(nodes, nbrs, pos, bars))[1]
     def label_of(lines):  # a line with two heads leaves more room
         return labels(lines), 1.2 + 0.4 * any(map(both, lines))
 

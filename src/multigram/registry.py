@@ -91,6 +91,8 @@ class ElementKind:
     # below a separator. The outline grows to fit them: make gets w and h in grid units.
     content: Callable | None = None
     pad: float = 8  # px between the content and the outline, left and right
+    pad_y: float = 4  # px between the content and the outline, above and below
+    span: bool = False  # bar: without w or h, it grows across the flow to the elements on its fuller side
 
     def all_options(self, dtype):
         fit = {"w": "minimum width in grid units", "h": "minimum height in grid units"} if self.content else {}
@@ -161,6 +163,7 @@ class DiagramType:
     # around its anchor} in grid units
     placer: Callable | None = None
     build: Callable | None = None  # (model, dtype, theme) -> (scene, layout); replaces the grid pipeline
+    prepare: Callable | None = None  # model -> the model that the grid pipeline lays out, e.g. lines as tags
     syntax: str = ""  # statement forms for `help`, in place of those of the grid pipeline
     example: str = ""
     flags: dict = field(default_factory=lambda: {"legend": "add a legend of the connection kinds"})
