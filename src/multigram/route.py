@@ -252,6 +252,21 @@ NORMAL = {"e": (1, 0), "s": (0, 1), "w": (-1, 0), "n": (0, -1)}
 DIRS = list(NORMAL.values())
 
 
+def coords(lo, hi, half, extra):
+    """Coordinates of the half-grid lines from lo to hi and of the extra points, and their index; an
+    extra point closer than 0.5 to a line takes that line, so that no path turns back on itself."""
+    out, same = [k * half for k in range(math.floor(lo / half), math.ceil(hi / half) + 1)], {}
+    for v in sorted({round(v, 2) for v in extra}):
+        i = bisect_left(out, v)
+        u = min(out[max(0, i - 1):i + 1], key=lambda u: abs(u - v))
+        if abs(u - v) < 0.5:
+            same[v] = u
+        else:
+            out.insert(i, v)
+    index = {v: i for i, v in enumerate(out)}
+    return out, {**index, **{v: index[u] for v, u in same.items()}}
+
+
 class Lattice:
     """Half-grid lines plus the lines through extra points, such as stubs; points inside an element are
     blocked. Lines that are already routed and frame borders are kept per point and axis. A point
@@ -263,13 +278,8 @@ class Lattice:
         boxes = [p.box for p in layout.elements.values()] + [f[0] for f in layout.frames]
         x0, y0 = min(b[0] for b in boxes) - 2 * g, min(b[1] for b in boxes) - 2 * g
         x1, y1 = max(b[2] for b in boxes) + 2 * g, max(b[3] for b in boxes) + 2 * g
-        half = g / 2
-        self.xs = sorted({k * half for k in range(math.floor(x0 / half), math.ceil(x1 / half) + 1)}
-                         | {round(x, 2) for x, _ in extra})
-        self.ys = sorted({k * half for k in range(math.floor(y0 / half), math.ceil(y1 / half) + 1)}
-                         | {round(y, 2) for _, y in extra})
-        self.ix = {x: i for i, x in enumerate(self.xs)}
-        self.iy = {y: i for i, y in enumerate(self.ys)}
+        self.xs, self.ix = coords(x0, x1, g / 2, [x for x, _ in extra])
+        self.ys, self.iy = coords(y0, y1, g / 2, [y for _, y in extra])
         self.ny = ny = len(self.ys)
         self.size = n = len(self.xs) * ny
         self.blocked, self.snug = bytearray(n), bytearray(n)  # inside an element; close to one
@@ -448,6 +458,17 @@ def route_free(layout, routes):
                                                   (seg[-1][1] > seg[-2][1]) - (seg[-1][1] < seg[-2][1]))
             r.pts = simplify(pts + [q])
     straighten(layout, order, extra, keep)
+    for r in order:
+        square(r)
+
+
+def square(r):
+    """A port takes the lattice line of its stub, which coords may have moved by up to 0.5."""
+    for e, k, n in ((r.a, 0, 1), (r.b, -1, -2)):
+        p, q, ax = r.pts[k], r.pts[n], AXIS[e.side]
+        if 0 < abs(p[ax] - q[ax]) < 0.5:
+            e.pt = r.pts[k] = (q[0], p[1]) if ax == 0 else (p[0], q[1])
+    r.pts = simplify(r.pts)
 
 
 # ---------------------------------------------------------------- fewer corners

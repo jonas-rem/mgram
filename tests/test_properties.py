@@ -426,7 +426,6 @@ def test_a_loop_on_a_frame_keeps_its_shape():
                                 "transition e3 -> e4.e\n"))
 
 
-@pytest.mark.xfail(strict=True, reason="route_free's fallback leg ignores the direction in which a line must arrive")
 def test_a_line_without_free_path_still_arrives_at_its_port():
     d = multigram.render("component\nnote a\ncomponent b\nrequires b -> a.w\nrequires a -> a\n"
                          "requires a -> a : status report | config x\n")
