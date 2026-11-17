@@ -54,10 +54,10 @@ class Obstacles:
         self.labels, self.space = layout.labels, layout.theme.min_space
         self.shapes = [(p.box, ellipse_ov if p.sym.round else rect_ov) for p in layout.elements.values()
                        if not p.kind.hub]
-        self.segs = [(a, b) for r in layout.connections for a, b in zip(r.pts, r.pts[1:])]
+        self.segs = [(a, b, *bound(a, b)) for r in layout.connections for a, b in zip(r.pts, r.pts[1:])]
         self.heads = [b for r in layout.connections for b in head_boxes(r.pts, r.heads)]
         self.groups = set(layout.model.groups) if frames else set()
-        self.borders = [s for box, *_ in (layout.frames if frames else ()) for s in edges(box)]
+        self.borders = [(a, b, *bound(a, b)) for box, *_ in (layout.frames if frames else ()) for a, b in edges(box)]
 
     def hits(self, box, margin=0, own=(), on=False, shapes=None):
         """Obstacles within margin of box. own: segments of the label's line, which a label on it (on)
@@ -65,12 +65,20 @@ class Obstacles:
         between two."""
         near, far = inset(box, -margin), inset(box, -self.space)
         apart = inset(box, -margin - self.space) if own and not on else near
-        return (sum(ov(near, b, 1) for b, ov in (self.shapes if shapes is None else shapes))
-                + sum(rect_ov(far if l.owner in self.groups else near, l.box, 1) for l in self.labels)
-                + sum(seg_hits(a, b, near) for a, b in self.segs if (a, b) in own and not on)
-                + sum(seg_hits(a, b, apart) for a, b in self.segs if (a, b) not in own)
-                + sum(rect_ov(box, b, 1) for b in self.heads)
-                + sum(seg_hits(a, b, far) for a, b in self.borders))
+        x0, y0, x1, y1 = inset(box, -margin - self.space)  # holds every test box; skip what lies outside
+        shapes = self.shapes if shapes is None else shapes
+        return (sum(ov(near, b, 1) for b, ov in shapes if b[0] < x1 and b[2] > x0 and b[1] < y1 and b[3] > y0)
+                + sum(rect_ov(far if l.owner in self.groups else near, l.box, 1) for l in self.labels
+                      if l.box[0] < x1 and l.box[2] > x0 and l.box[1] < y1 and l.box[3] > y0)
+                + sum(seg_hits(a, b, near if (a, b) in own else apart) for a, b, *s in self.segs
+                      if s[0] < x1 and s[2] > x0 and s[1] < y1 and s[3] > y0 and ((a, b) not in own or not on))
+                + sum(rect_ov(box, b, 1) for b in self.heads if b[0] < x1 and b[2] > x0 and b[1] < y1 and b[3] > y0)
+                + sum(seg_hits(a, b, far) for a, b, *s in self.borders
+                      if s[0] < x1 and s[2] > x0 and s[1] < y1 and s[3] > y0))
+
+
+def bound(a, b):
+    return min(a[0], b[0]), min(a[1], b[1]), max(a[0], b[0]), max(a[1], b[1])
 
 
 def place_element_labels(layout):

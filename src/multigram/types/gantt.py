@@ -276,8 +276,10 @@ def numeric_ticks(ax, lo, hi, w, theme):
     for step in steps:
         a, b = math.floor(lo / step + EPS), math.ceil(hi / step - EPS)
         b = max(b, a + 1)
-        ticks = [(k * step, num(k * step + 0.0, 6)) for k in range(a, b + 1)]
         px = w / ((b - a) * step)
+        if step * px < width(num(b * step + 0.0, 6), theme.font_size) + TICK_GAP and step != steps[-1]:
+            continue  # the last tick alone does not fit
+        ticks = [(k * step, num(k * step + 0.0, 6)) for k in range(a, b + 1)]
         if step * px >= max(width(s, theme.font_size) for _, s in ticks) + TICK_GAP or step == steps[-1]:
             return a * step, b * step, px, ticks
 
