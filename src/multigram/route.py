@@ -253,8 +253,9 @@ DIRS = list(NORMAL.values())
 
 
 class Lattice:
-    """Half-grid lines plus the lines through ports and their stubs; points inside an element are
-    blocked. Lines that are already routed and frame borders are kept per point and axis."""
+    """Half-grid lines plus the lines through extra points, such as stubs; points inside an element are
+    blocked. Lines that are already routed and frame borders are kept per point and axis. A point
+    (i, j) is the flat index i * len(ys) + j into byte arrays."""
 
     def __init__(self, layout, extra, keep=()):
         """keep: boxes that lines keep out of, such as a loop with its label."""
@@ -269,7 +270,9 @@ class Lattice:
                          | {round(y, 2) for _, y in extra})
         self.ix = {x: i for i, x in enumerate(self.xs)}
         self.iy = {y: i for i, y in enumerate(self.ys)}
-        self.blocked, self.snug = set(), set()  # inside an element; close to one
+        self.ny = ny = len(self.ys)
+        self.size = n = len(self.xs) * ny
+        self.blocked, self.snug = bytearray(n), bytearray(n)  # inside an element; close to one
         for p in layout.elements.values():
             for m, out in ((5, self.blocked), (2 * g, self.snug)):
                 bx0, by0, bx1, by1 = p.box
@@ -277,18 +280,19 @@ class Lattice:
                 for i in range(bisect_left(self.xs, cx - a), bisect_right(self.xs, cx + a)):
                     for j in range(bisect_left(self.ys, cy - b), bisect_right(self.ys, cy + b)):
                         if not p.sym.round or ((self.xs[i] - cx) / a) ** 2 + ((self.ys[j] - cy) / b) ** 2 < 1:
-                            out.add((i, j))
+                            out[i * ny + j] = 1
         for bx0, by0, bx1, by1 in [inset(lab.box, -3) for _, _, lab in layout.frames if lab] + list(keep):
-            self.blocked |= {(i, j) for i in range(bisect_left(self.xs, bx0), bisect_right(self.xs, bx1))
-                             for j in range(bisect_left(self.ys, by0), bisect_right(self.ys, by1))}
-        self.border = ({}, {})  # axis 0 (horizontal), 1 (vertical): points near a frame border
+            for i in range(bisect_left(self.xs, bx0), bisect_right(self.xs, bx1)):
+                for j in range(bisect_left(self.ys, by0), bisect_right(self.ys, by1)):
+                    self.blocked[i * ny + j] = 1
+        self.border = (bytearray(n), bytearray(n))  # axis 0 (horizontal), 1 (vertical): near a frame border
         for (fx0, fy0, fx1, fy1), *_ in layout.frames:
             for a, b in (((fx0, fy0), (fx1, fy0)), ((fx0, fy1), (fx1, fy1)), ((fx0, fy0), (fx0, fy1)),
                          ((fx1, fy0), (fx1, fy1))):
                 self.mark(self.border, a, b, self.space + 2)
 
     def idx(self, pt):
-        return self.ix[round(pt[0], 2)], self.iy[round(pt[1], 2)]
+        return self.ix[round(pt[0], 2)] * self.ny + self.iy[round(pt[1], 2)]
 
     def mark(self, maps, a, b, near):
         """Points within `near` of segment a-b, in the map of its axis: value 1 on it, 2 beside it."""
@@ -296,63 +300,95 @@ class Lattice:
         lo, hi = sorted((a[0], b[0]) if h else (a[1], b[1]))
         c = a[1] if h else a[0]
         along, across = (self.xs, self.ys) if h else (self.ys, self.xs)
+        m = maps[0 if h else 1]
         for i in range(bisect_left(along, lo - 0.01), bisect_right(along, hi + 0.01)):
             for j in range(bisect_left(across, c - near + 0.01), bisect_right(across, c + near - 0.01)):
-                key = (i, j) if h else (j, i)
+                k = i * self.ny + j if h else j * self.ny + i
                 if abs(across[j] - c) < 0.5:
-                    maps[0 if h else 1][key] = 1
-                else:
-                    maps[0 if h else 1].setdefault(key, 2)
+                    m[k] = 1
+                elif not m[k]:
+                    m[k] = 2
 
     def lines(self, routes):
-        maps = ({}, {})
+        maps = (bytearray(self.size), bytearray(self.size))
         for r in routes:
             for a, b in zip(r.pts, r.pts[1:]):
                 self.mark(maps, a, b, self.space)
         return maps
 
 
-def search(lat, taken, start, sdir, goal, gdir, grid):
+def bends(p, d, goal, gdir):
+    """Fewest bends from p, heading d, to goal, arriving heading gdir, without obstacles."""
+    (rx, ry), (dx, dy), (ax, ay) = (goal[0] - p[0], goal[1] - p[1]), d, gdir
+    ahead = rx * dx + ry * dy > -0.01
+    if d == gdir:
+        return 0 if ahead and abs(rx * dy - ry * dx) < 0.01 else 2
+    if (dx, dy) == (-ax, -ay):
+        return 2
+    return 1 if ahead and rx * ax + ry * ay > 0.01 else 3
+
+
+def search(lat, taken, start, sdir, goal, gdir, grid, limit=math.inf):
     """Cheapest orthogonal path on the lattice from start, leaving in direction sdir, to goal,
-    arriving in direction gdir, and its cost. Cost: length, bends, crossings, running beside another line or along a
-    frame border, and a little for running close to an element, which keeps the middle of a passage
-    free for the next line."""
+    arriving in direction gdir, and its cost; None if there is none or each costs more than limit.
+    Cost: length, bends, crossings, running beside another line or along a frame border, and a
+    little for running close to an element, which keeps the middle of a passage free for the next
+    line. A* with length and bends as the estimate; a state is 4 * point + direction."""
     bend, cross, close = grid, 2 * grid, 10 * grid
-    (si, sj), goal_ij = lat.idx(start), lat.idx(goal)
+    xs, ys, ny, nx = lat.xs, lat.ys, lat.ny, len(lat.xs)
+    blocked, snug, (t0, t1), (b0, b1) = lat.blocked, lat.snug, taken, lat.border
+    s0, goal_s = 4 * lat.idx(start) + DIRS.index(sdir), 4 * lat.idx(goal) + DIRS.index(gdir)
     gx, gy = goal
-    d0 = DIRS.index(sdir)
-    heap, best, prev = [(0, 0, si, sj, d0)], {(si, sj, d0): 0}, {}
+    limit += 1e-6
+    heap, best, prev = [(0, 0, s0)], {s0: 0}, {}
     while heap:
-        _, c, i, j, d = heappop(heap)
-        if (i, j) == goal_ij and DIRS[d] == gdir:
-            path, s = [], (i, j, d)
-            while s:
-                path.append((lat.xs[s[0]], lat.ys[s[1]]))
+        f, c, s = heappop(heap)
+        if f > limit:
+            return None
+        if s == goal_s:
+            path = []
+            while s is not None:
+                k = s >> 2
+                path.append((xs[k // ny], ys[k % ny]))
                 s = prev.get(s)
             return path[::-1], c
-        if c > best.get((i, j, d), math.inf):
+        if c > best.get(s, math.inf):
             continue
-        for nd, (dx, dy) in enumerate(DIRS):
-            if nd == (d + 2) % 4:
+        k, d = s >> 2, s & 3
+        i, j = divmod(k, ny)
+        for nd in range(4):
+            if nd == d ^ 2:
                 continue
-            ni, nj = i + dx, j + dy
-            if not (0 <= ni < len(lat.xs) and 0 <= nj < len(lat.ys)) or (ni, nj) in lat.blocked:
+            if nd & 1:  # vertical: s or n
+                nj = j + 1 if nd == 1 else j - 1
+                if not 0 <= nj < ny:
+                    continue
+                ni, nk, same, other, bd = i, k + nj - j, t1, t0, b1
+                step = abs(ys[nj] - ys[j])
+            else:
+                ni = i + 1 if nd == 0 else i - 1
+                if not 0 <= ni < nx:
+                    continue
+                nj, nk, same, other, bd = j, k + (ni - i) * ny, t0, t1, b0
+                step = abs(xs[ni] - xs[i])
+            if blocked[nk]:
                 continue
-            ax = 0 if dx else 1
-            step = abs(lat.xs[ni] - lat.xs[i]) + abs(lat.ys[nj] - lat.ys[j])
             cost = c + step + (bend if nd != d else 0)
-            if taken[ax].get((ni, nj)) and taken[ax].get((i, j)):
+            if same[nk] and same[k]:
                 cost += close
-            if taken[1 - ax].get((ni, nj)) == 1:
+            if other[nk] == 1:
                 cost += cross + (close if nd != d else 0)
-            if lat.border[ax].get((ni, nj)) and lat.border[ax].get((i, j)):
+            if bd[nk] and bd[k]:
                 cost += grid
-            if (ni, nj) in lat.snug:
+            if snug[nk]:
                 cost += step / 10
-            if cost < best.get((ni, nj, nd), math.inf):
-                best[(ni, nj, nd)] = cost
-                prev[(ni, nj, nd)] = (i, j, d)
-                heappush(heap, (cost + abs(lat.xs[ni] - gx) + abs(lat.ys[nj] - gy), cost, ni, nj, nd))
+            ns = 4 * nk + nd
+            if cost < best.get(ns, math.inf):
+                best[ns] = cost
+                prev[ns] = s
+                x, y = xs[ni], ys[nj]
+                heappush(heap, (cost + abs(x - gx) + abs(y - gy) + bend * bends((x, y), DIRS[nd], goal, gdir),
+                                cost, ns))
     return None
 
 
@@ -386,8 +422,8 @@ def route_free(layout, routes):
                      max(x1, x1 + nx * reach), max(y1, y1 + ny * reach) + (h / 2 if nx else 0)))
     if not routes:
         return
-    ends = {id(r): ((r.a.pt, *stub(r.a.pt, r.a.side, g)), (r.b.pt, *stub(r.b.pt, r.b.side, g))) for r in routes}
-    extra = [p for a, b in ends.values() for p in (a[0], a[1], b[0], b[1])] + [v for r in routes for v in r.vias]
+    ends = {id(r): tuple((e.pt, *stub(e.pt, e.side, g)) for e in (r.a, r.b)) for r in routes}
+    extra = [p for a, b in ends.values() for p in (a[1], b[1])] + [v for r in routes for v in r.vias]
     lat = Lattice(layout, extra, keep)
     order = sorted(routes, key=lambda r: math.dist(r.a.pt, r.b.pt))
     for _ in range(2):
@@ -443,34 +479,45 @@ def straighten(layout, routes, extra, keep):
     """A line with corners tries other ports for one end, then the other, then the first again: the
     middle of a side or across from a point of the line (see spots). It takes them if it gets fewer
     corners at no higher cost and the ports keep their spacing (see room); among those it prefers
-    ports near the middle of a side."""
+    ports near the middle of a side. Then a straight line that is alone on both its sides moves
+    towards the middle of both outlines, as far as the other lines allow."""
     g = layout.theme.grid
-    routes = [r for r in routes if not r.vias and len(r.pts) > 2]
+    routes = [r for r in routes if not r.vias]
     if not routes:
         return
     cands = {id(e): spots(e, g) for r in routes for e in (r.a, r.b)}
-    lat = Lattice(layout, extra + [q for c in cands.values() for s, p in c for q in (p, stub(p, s, g)[0])], keep)
+    lat = Lattice(layout, extra + [stub(p, s, g)[0] for c in cands.values() for s, p in c], keep)
     ends = [e for r in layout.connections for e in (r.a, r.b) if e.auto]
 
-    def line(cfg, taken):
-        (sa, pa), (sb, pb) = cfg
-        (s0, d0), (s1, d1) = stub(pa, sa, g), stub(pb, sb, g)
-        if lat.idx(s0) in lat.blocked or lat.idx(s1) in lat.blocked:
+    def stubs(cfg):
+        (s0, d0), (s1, d1) = (stub(p, s, g) for s, p in cfg)
+        return s0, d0, s1, (-d1[0], -d1[1])
+
+    def line(cfg, taken, limit=math.inf):
+        s0, d0, s1, d1 = stubs(cfg)
+        if lat.blocked[lat.idx(s0)] or lat.blocked[lat.idx(s1)]:
             return None
-        found = search(lat, taken, s0, d0, s1, (-d1[0], -d1[1]), g)
-        return found and (simplify([pa] + found[0] + [pb]), found[1])
+        found = search(lat, taken, s0, d0, s1, d1, g, limit)
+        return found and (simplify([cfg[0][1]] + found[0] + [cfg[1][1]]), found[1])
 
-    def key(r, found, cfg):
-        off = sum(abs(p[AXIS[s]] - centre(e.el.box)[AXIS[s]]) for e, (s, p) in zip((r.a, r.b), cfg))
-        return len(found[0]), found[1] + 1.25 * off
+    def off(r, cfg):  # weighted distance of the ports from the middle of their sides
+        return 1.25 * sum(abs(p[AXIS[s]] - centre(e.el.box)[AXIS[s]]) for e, (s, p) in zip((r.a, r.b), cfg))
 
-    for r in routes:
-        taken = lat.lines(q for q in layout.connections if q is not r and q.pts)
+    def least(cfg):  # (points, cost) at least: the line without obstacles
+        s0, d0, s1, d1 = stubs(cfg)
+        n = bends(s0, d0, s1, d1)
+        return n + 2, abs(s0[0] - s1[0]) + abs(s0[1] - s1[1]) + g * n
+
+    def others(r):
+        return lat.lines(q for q in layout.connections if q is not r and q.pts)
+
+    for r in [r for r in routes if len(r.pts) > 2]:
+        taken = others(r)
         cfg = [(r.a.side, r.a.pt), (r.b.side, r.b.pt)]
         old = line(cfg, taken)
         if not old:
             continue
-        best = key(r, old, cfg), cfg, old
+        best = (len(old[0]), old[1] + off(r, cfg)), cfg, old
         for k in (0, 1, 0):
             e, pts = (r.a, r.b)[k], best[2][0]
             sides = dict.fromkeys(s for s, _ in cands[id(e)])
@@ -480,12 +527,42 @@ def straighten(layout, routes, extra, keep):
                 if c == best[1][k] or not room(e, *c, ends, g):
                     continue
                 new = best[1][:k] + [c] + best[1][k + 1:]
-                found = line(new, taken)
-                if found and found[1] <= old[1] + 0.01 and key(r, found, new) < best[0]:
-                    best = key(r, found, new), new, found
+                (n, lo), w = least(new), off(r, new)
+                limit = old[1] + 0.01 if n < best[0][0] else min(old[1] + 0.01, best[0][1] - w)
+                if n > best[0][0] or lo > limit:
+                    continue
+                found = line(new, taken, limit)
+                if found and (len(found[0]), found[1] + w) < best[0]:
+                    best = (len(found[0]), found[1] + w), new, found
         if len(best[2][0]) < len(r.pts):
             (r.a.side, r.a.pt), (r.b.side, r.b.pt) = best[1]
             r.pts = best[2][0]
+
+    def clear(e, t):  # off the band of a label inside the outline that juts out over the side
+        p, ax = e.el, AXIS[e.side]
+        if not getattr(p.kind, "label_inside", False) or p.sym.texts or not p.el.label:
+            return True
+        w, h = label_size(p.el.label, layout.theme, True)
+        (x0, y0, x1, y1), (out, band) = p.box, (w, h) if ax else (h, w)
+        return out <= (x1 - x0 if ax else y1 - y0) or abs(t - centre(p.box)[ax]) >= band / 2 + g / 2
+
+    def alone(r):  # no other line on the sides of its ends
+        return not any(q.el is e.el and q.side == e.side for e in (r.a, r.b) for q in ends if q not in (r.a, r.b))
+
+    for r in [r for r in routes if len(r.pts) == 2 and alone(r)]:
+        ax, now = AXIS[r.a.side], [(r.a.side, r.a.pt), (r.b.side, r.b.pt)]
+        pa, pb = ({round(p[ax], 2): (s, p) for s, p in cands[id(e)] if s == e.side} for e in (r.a, r.b))
+        better = sorted((cfg for t in pa.keys() & pb.keys() if clear(r.a, t) and clear(r.b, t)
+                         for cfg in [[pa[t], pb[t]]] if off(r, cfg) < off(r, now) - 0.01),
+                        key=lambda cfg: (off(r, cfg), abs(cfg[0][1][ax] - r.a.pt[ax])))
+        taken = better and others(r)
+        old = better and line(now, taken)
+        for cfg in better if old else ():
+            found = line(cfg, taken, old[1] + 0.01)
+            if found and len(found[0]) == 2:
+                (r.a.side, r.a.pt), (r.b.side, r.b.pt) = cfg
+                r.pts = found[0]
+                break
 
 
 def route_all(layout):
