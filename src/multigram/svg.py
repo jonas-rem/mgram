@@ -1,6 +1,7 @@
 """Deterministic SVG from a scene; PNG and PDF from the SVG with cairosvg."""
 from __future__ import annotations
 
+import hashlib
 import html as _html
 from itertools import groupby
 
@@ -99,12 +100,18 @@ def render(scene, theme, html=False, links=None, refs=None):
     x0, y0, w, h = viewbox(scene, theme)
     items, hit = body(scene, refs or {})
     areas = "".join(link(s, links[s.link]) for s in scene.elements if s.link in (links or {}))
+    used = classes(scene.items)
+    if html:
+        tag = f"mg-{hashlib.sha1(theme.css(True, used).encode()).hexdigest()[:8]}"
+        cls, style = f"mg {tag}", theme.css(True, used, f".{tag}")
+    else:
+        cls, style = "mg", theme.css(False, used)
     size = (f'style="width:100%;max-width:{w:.0f}px;height:auto;display:block;margin:0 auto"'
             if html else f'width="{w:.0f}" height="{h:.0f}"')
     bg = "" if html and theme.palette["bg"] == PALETTE["bg"] else (
         f'<rect x="{x0:.0f}" y="{y0:.0f}" width="{w:.0f}" height="{h:.0f}" fill="{theme.palette["bg"]}"/>')
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" class="mg" viewBox="{x0:.0f} {y0:.0f} {w:.0f} {h:.0f}" '
-            f'{size} role="img" aria-label="{esc(scene.title)}"><style>\n{theme.css(html, classes(scene.items))}'
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" class="{cls}" viewBox="{x0:.0f} {y0:.0f} {w:.0f} {h:.0f}" '
+            f'{size} role="img" aria-label="{esc(scene.title)}"><style>\n{style}'
             f'{LINK_CSS if areas else ""}{HIT_CSS if hit else ""}{REF_CSS if refs else ""}</style>{bg}{items}'
             f'{areas}</svg>\n')
 

@@ -97,10 +97,10 @@ class Theme:
         return dict(self.palette, sans=self.fonts["html" if html else "file"], font_size=num(self.font_size),
                     small_size=num(self.small_size), big_size=num(self.big_size))
 
-    def css(self, html=False, used=None):
+    def css(self, html=False, used=None, scope=".mg"):
         """CSS of the style classes in `used` (default: all)."""
         values = self.values(html)
-        return "".join(f".mg .{k}{{{v.format(**values)}}}\n" for k, v in self.styles.items()
+        return "".join(f"{scope} .{k}{{{v.format(**values)}}}\n" for k, v in self.styles.items()
                        if used is None or k in used)
 
 

@@ -40,7 +40,7 @@ def test_showcase(tmp_path):
     for page in pages:
         html = (tmp_path / "html" / page).read_text()
         if "types" in page.parts:
-            assert '<svg xmlns="http://www.w3.org/2000/svg" class="mg"' in html, page
+            assert '<svg xmlns="http://www.w3.org/2000/svg" class="mg mg-' in html, page
     assert 'href="#multigram-sensor_node"' in (tmp_path / "html/types/dfd.html").read_text()
 
 
@@ -50,7 +50,7 @@ def test_file_and_inline(tmp_path):
         ".. multigram::\n\n" + "".join(f"   {line}\n" for line in OK.splitlines()))})
     assert build(src, tmp_path / "out") == ""
     html = (tmp_path / "out/html/index.html").read_text()
-    assert html.count('class="mg"') == 2
+    assert html.count('class="mg mg-') == 2
     assert 'id="fig-d"' in html and "A file." in html
 
 
@@ -133,7 +133,7 @@ def test_catalog(tmp_path):
     src = project(tmp_path, {"index.rst": "T\n=\n\n.. multigram-catalog:: dfd\n   :caption: Kinds.\n"})
     assert build(src, tmp_path / "out") == ""
     html = (tmp_path / "out/html/index.html").read_text()
-    assert 'class="mg"' in html and "multiprocess" in html
+    assert 'class="mg mg-' in html and "multiprocess" in html
 
 
 def test_unknown_catalog_type_warns(tmp_path):

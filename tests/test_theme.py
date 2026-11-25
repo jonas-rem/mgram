@@ -86,8 +86,28 @@ def test_sphinx_theme(tmp_path):
         + "\n.. multigram-catalog:: dfd\n   :theme: night.toml\n")})
     (src / "conf.py").write_text('extensions = ["multigram.sphinx"]\nmultigram_theme = "t.toml"\n')
     assert build(src, tmp_path / "out") == ""
-    first, second = (tmp_path / "out/html/index.html").read_text().split("dfd catalog")[0:2]
+    html = (tmp_path / "out/html/index.html").read_text()
+    first, second = html.split("dfd catalog")[0:2]
     assert "#000001" in first and "#101010" not in first and "#101010" in second
+    s1, s2 = re.findall(r'class="mg (mg-[0-9a-f]{8})"', html)
+    assert s1 != s2
+    assert f".{s1} .t{{" in first and f".{s2} .t{{" in second
+    assert ".mg .t{" not in html
+
+
+def test_inline_svg_scopes_css(tmp_path):
+    pkt = multigram.render("packet\nfield a bits=8 : A\n").svg_inline
+    lay = multigram.render("layers\nlayer : L | rule {\n  cell : C\n}\n").svg_inline
+    cmp_ = multigram.render("component\nlayer l : L {\n  component a : A\n}\n").svg_inline
+    t1, t2, t3 = (re.search(r'class="mg (mg-[0-9a-f]{8})"', s).group(1) for s in (pkt, lay, cmp_))
+    assert len({t1, t2, t3}) == 3
+    assert f".{t1} .cell{{" in pkt and f".{t2} .cell{{" in lay
+    assert f".{t2} .layer{{" in lay and f".{t3} .layer{{" in cmp_
+    assert ".mg .cell{" not in pkt and ".mg .cell{" not in lay and ".mg .layer{" not in cmp_
+    assert pkt == multigram.render("packet\nfield a bits=8 : A\n").svg_inline
+    night = multigram.render(DFD, theme=toml(tmp_path, NIGHT)).svg_inline
+    assert re.search(r'class="mg (mg-[0-9a-f]{8})"', multigram.render(DFD).svg_inline).group(1) != \
+        re.search(r'class="mg (mg-[0-9a-f]{8})"', night).group(1)
 
 
 def test_text_inside_an_outline_has_no_halo():
