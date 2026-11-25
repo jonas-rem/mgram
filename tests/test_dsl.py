@@ -41,6 +41,11 @@ def test_label_with_colons_and_arrow_without_spaces():
     assert m.connections[0].b == Ref("a", "q")
 
 
+def test_escaped_pipe_in_label():
+    m = parse("demo\nbox a at 1,1 : O_RDONLY \\| O_CREAT | \\|x\\|\n  | a \\| b\n")
+    assert m.elements["a"].label == ["O_RDONLY | O_CREAT", "|x|", "a | b"]
+
+
 @pytest.mark.parametrize("src, msg, line", [
     ("demo\n}", "without an open group", 2),
     ("demo\ng x {\nbox a at 1,1", "not closed", 2),

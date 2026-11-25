@@ -89,7 +89,7 @@ class Model:
 
 
 def split_label(s):
-    return [t.strip() for t in (s or "").split("|") if t.strip()]
+    return [t.strip().replace(r"\|", "|") for t in re.split(r"(?<!\\)\|", s or "") if t.strip()]
 
 
 def point(tok, n):
