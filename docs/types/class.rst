@@ -40,26 +40,26 @@ use the placer without hints.
 **Low complexity:** one interface, two drivers that realize it and the
 record that they fill, ``size medium`` (720 × 540 px).
 
-.. multigram:: ../../examples/class/sensor_driver.mgram
+.. mgram:: ../../examples/class/sensor_driver.mgram
    :caption: Both humidity sensors implement one driver interface.
 
 **Medium complexity:** eight types with aggregation, composition,
 multiplicities and an enumeration.
 
-.. multigram:: ../../examples/class/measurement.mgram
+.. mgram:: ../../examples/class/measurement.mgram
    :caption: The measurement path in the firmware of the sensor node.
 
 **High complexity:** eleven classes in four packages, ``size large``
 (1100 × 720 px). The two inheritance trees and the packages keep it
 readable; more classes need a split by package.
 
-.. multigram:: ../../examples/class/firmware_model.mgram
+.. mgram:: ../../examples/class/firmware_model.mgram
    :caption: The classes of the sensor node firmware by package.
 
 Notation
 --------
 
-.. multigram-catalog:: class
+.. mgram-catalog:: class
    :caption: Element kinds and relations of a class diagram.
 
 Complexity

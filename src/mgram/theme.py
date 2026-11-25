@@ -21,7 +21,7 @@ import tomllib
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-from .dsl import MultigramError
+from .dsl import MgramError
 from .geometry import num
 
 PALETTE = {"fg": "#3B3B3B", "muted": "#5C5F62", "bg": "#FFFFFF", "surface": "#F8F8F7", "line": "#B4B6B8",
@@ -116,11 +116,11 @@ def load(theme=None):
     try:
         data = tomllib.loads(Path(theme).read_text(encoding="utf-8"))
     except (OSError, tomllib.TOMLDecodeError) as e:
-        raise MultigramError(f"theme '{theme}': {e} (give default or a .toml file)") from e
+        raise MgramError(f"theme '{theme}': {e} (give default or a .toml file)") from e
     try:
         return parse(data)
     except ValueError as e:
-        raise MultigramError(f"theme {theme}: {e}") from e
+        raise MgramError(f"theme {theme}: {e}") from e
 
 
 def rgb(name, value, source="accent"):

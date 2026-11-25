@@ -40,20 +40,20 @@ The sources are in ``examples/layers/`` of the repository.
 **Firmware update:** an MCUmgr image upload over UART, from the transport
 contexts through the SMP work queue to the flash driver.
 
-.. multigram:: ../../examples/layers/mcumgr.mgram
+.. mgram:: ../../examples/layers/mcumgr.mgram
    :caption: Only the flash layer may block; the transport contexts only
              post.
 
 **Sensor node:** from the data-ready interrupt to the BLE notification.
 
-.. multigram:: ../../examples/layers/sensor_node.mgram
+.. mgram:: ../../examples/layers/sensor_node.mgram
    :caption: The measurement thread hands samples by value to the BLE
              thread; the interrupts only give a semaphore.
 
 Notation
 --------
 
-.. multigram-catalog:: layers
+.. mgram-catalog:: layers
    :caption: Layers with a rule, cells, a violation, a pipeline, seams, a
              highlight layer and a shaded layer.
 

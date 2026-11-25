@@ -1,7 +1,7 @@
 # Data flow diagrams for threat models
 
 Domain rules for the type `dfd`, after Shostack, *Threat Modeling*.
-`multigram help dfd` gives the syntax and the checks.
+`mgram help dfd` gives the syntax and the checks.
 
 - Start with a context diagram: the system as one `multiprocess` and its
   external entities. Give the multiprocess `detail=<file>` and draw its

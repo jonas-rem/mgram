@@ -1,10 +1,10 @@
 import pytest
 
-import multigram
-from multigram import MultigramError, registry, route
-from multigram.place import Placement
-from multigram.registry import E, W, ConnectionKind, DiagramType, ElementKind, GroupKind, Port, Symbol
-from multigram.scene import Rect
+import mgram
+from mgram import MgramError, registry, route
+from mgram.place import Placement
+from mgram.registry import E, W, ConnectionKind, DiagramType, ElementKind, GroupKind, Port, Symbol
+from mgram.scene import Rect
 
 
 def box(o, g):
@@ -32,11 +32,11 @@ def demo_types():
 
 
 def test_builtin_types():
-    assert "hydraulic" in multigram.diagram_types()
+    assert "hydraulic" in mgram.diagram_types()
 
 
 def test_placer_supplies_positions():
-    d = multigram.render("demo legend\nbox a : A\nbox b : B\nflow a.out -> b.in")
+    d = mgram.render("demo legend\nbox a : A\nbox b : B\nflow a.out -> b.in")
     assert [(p.x, p.y) for p in d.layout.elements.values()] == [(0, 40), (160, 40)]
     assert d.layout.connections[0].pts == [(40, 40), (120, 40)]
     assert d.findings == []
@@ -44,33 +44,33 @@ def test_placer_supplies_positions():
 
 
 def test_mixed_positions_are_an_error():
-    with pytest.raises(MultigramError, match="no 'at X,Y'") as e:
-        multigram.render("demo\nbox a at 1,1\nbox b")
+    with pytest.raises(MgramError, match="no 'at X,Y'") as e:
+        mgram.render("demo\nbox a at 1,1\nbox b")
     assert e.value.line == 3
 
 
 def test_missing_position_without_placer():
-    with pytest.raises(MultigramError, match="has no placer"):
-        multigram.render("demo2\nbox a")
+    with pytest.raises(MgramError, match="has no placer"):
+        mgram.render("demo2\nbox a")
 
 
 def test_label_inside_and_fit():
-    d = multigram.render("demo\nbox a at 2,2 : A")
+    d = mgram.render("demo\nbox a at 2,2 : A")
     assert d.scene.labels[0].inside == "a" and d.findings == []
-    d = multigram.render("demo\nbox a at 2,2 w=1 : A very long label")
+    d = mgram.render("demo\nbox a at 2,2 w=1 : A very long label")
     assert [f.check for f in d.findings] == ["label-fit"]
 
 
 def test_nested_group_frames():
-    d = multigram.render("demo\nzone outer : Outer {\n zone inner : Inner {\n  box a at 2,2\n }\n box b at 10,2\n}")
+    d = mgram.render("demo\nzone outer : Outer {\n zone inner : Inner {\n  box a at 2,2\n }\n box b at 10,2\n}")
     frames = {f.id: f.box for f in d.scene.frames}
     o, i = frames["outer"], frames["inner"]
     assert o[0] < i[0] and o[1] < i[1] and o[2] > i[2] and o[3] > i[3]
 
 
 def test_empty_group_is_an_error():
-    with pytest.raises(MultigramError, match="no members"):
-        multigram.render("demo\nbox a at 1,1\nzone z {\n}")
+    with pytest.raises(MgramError, match="no members"):
+        mgram.render("demo\nbox a at 1,1\nzone z {\n}")
 
 
 def test_routing_legs():
@@ -83,10 +83,10 @@ def test_routing_legs():
 
 
 def test_via_points_and_simplification():
-    d = multigram.render("demo\nbox a at 2,2\nbox b at 12,6\nflow a.out -> b.in via 8,2 8,6")
+    d = mgram.render("demo\nbox a at 2,2\nbox b at 12,6\nflow a.out -> b.in via 8,2 8,6")
     assert d.layout.connections[0].pts == [(80, 40), (160, 40), (160, 120), (200, 120)]
 
 
 def test_custom_theme():
-    theme = multigram.Theme(palette={**multigram.theme.PALETTE, "fg": "#000001"})
-    assert "#000001" in multigram.render("demo\nbox a at 2,2", theme=theme).svg
+    theme = mgram.Theme(palette={**mgram.theme.PALETTE, "fg": "#000001"})
+    assert "#000001" in mgram.render("demo\nbox a at 2,2", theme=theme).svg

@@ -1,15 +1,15 @@
 ---
-name: multigram
-description: Use when drawing, extending or reviewing a diagram as text for technical documentation with multigram (.mgram files): architecture, component and hardware block diagrams, data flow diagrams and threat models, sequence, class and state diagrams, hydraulic plans of heat pump systems. Covers choosing the diagram type, writing the source, fixing the readability findings, judging the PNG and including the diagram in Sphinx.
+name: mgram
+description: Use when drawing, extending or reviewing a diagram as text for technical documentation with mgram (.mgram files): architecture, component and hardware block diagrams, data flow diagrams and threat models, sequence, class and state diagrams, hydraulic plans of heat pump systems. Covers choosing the diagram type, writing the source, fixing the readability findings, judging the PNG and including the diagram in Sphinx.
 ---
 
-# Diagrams with multigram
+# Diagrams with mgram
 
-multigram renders `.mgram` text files to SVG, PNG and PDF and runs
+mgram renders `.mgram` text files to SVG, PNG and PDF and runs
 readability checks on each render. The tool is the syntax reference: this
-skill holds only the workflow. In a uv project that depends on multigram,
-run it as `uv run multigram`; elsewhere as
-`uv run --project <multigram checkout> multigram`. Write PNGs to a temporary
+skill holds only the workflow. In a uv project that depends on mgram,
+run it as `uv run mgram`; elsewhere as
+`uv run --project <mgram checkout> mgram`. Write PNGs to a temporary
 directory; generated images do not go into the repository.
 
 ## Workflow
@@ -17,7 +17,7 @@ directory; generated images do not go into the repository.
 1. **Claim.** Write down the one statement the figure must make, for example
    "the gateway is the only path from the sensor node to the cloud". One
    statement per diagram; a second statement is a second diagram.
-2. **Type.** `multigram types` lists the types. Choose by the question the
+2. **Type.** `mgram types` lists the types. Choose by the question the
    figure answers: structure of parts (`component`), hardware of a device,
    ICs, buses and power rails (`block`), data and trust (`dfd`), order of
    messages (`sequence`), people and devices across trust zones
@@ -27,9 +27,9 @@ directory; generated images do not go into the repository.
    where code may block (`layers`), pipes of a heating system
    (`hydraulic`). The page "Choose a diagram type" of the showcase
    (`docs/choose.rst`) compares them.
-3. **Syntax.** `multigram help <type>` prints the statements, kinds,
+3. **Syntax.** `mgram help <type>` prints the statements, kinds,
    options, ports, checks and an example. Read it before the first diagram
-   of a type. `multigram catalog <type> --png /tmp/cat.png` draws each
+   of a type. `mgram catalog <type> --png /tmp/cat.png` draws each
    symbol; view it. For `hydraulic` read `hydraulic.md`, for `dfd` read
    `dfd.md` next to this file.
 4. **Source.** Write the `.mgram` file: first line the type, then elements,
@@ -38,7 +38,7 @@ directory; generated images do not go into the repository.
    hint only when the picture needs it. `hydraulic` needs `at X,Y` on each
    element. Keep labels short: name in line 1, function in line 2
    (`a | b`).
-5. **Render.** `multigram render FILE --png /tmp/out.png`. Exit code 0 means
+5. **Render.** `mgram render FILE --png /tmp/out.png`. Exit code 0 means
    no finding, 1 findings, 2 a syntax or usage error. Each finding is
    `FILE:LINE: check: message; fix: proposal`; fix each one at that line and
    render again. Add `allow <check> : <reason>` only when the finding cannot
@@ -60,17 +60,17 @@ directory; generated images do not go into the repository.
    the claim:
 
    ```rst
-   .. multigram:: diagrams/gateway.mgram
+   .. mgram:: diagrams/gateway.mgram
       :caption: The gateway is the only path from the sensor to the cloud.
    ```
 
    Findings become Sphinx warnings, so `sphinx-build -W` fails on them.
    To link elements to requirements or API docs, give them `ref=A,B` and
-   set `multigram_ref_resolver` in `conf.py`, a callable
+   set `mgram_ref_resolver` in `conf.py`, a callable
    `(app, fromdocname, ref) -> URL or None`.
 9. **Freeze.** When the layout must stay stable while the source grows,
-   `multigram freeze FILE` writes the placer's `col` and `row` on each
+   `mgram freeze FILE` writes the placer's `col` and `row` on each
    element and group. Then change single values.
 
-The theme (`--theme theme.toml`, `multigram_theme` in `conf.py`) is presentation;
+The theme (`--theme theme.toml`, `mgram_theme` in `conf.py`) is presentation;
 never put it into the source.

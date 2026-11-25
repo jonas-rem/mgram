@@ -51,13 +51,13 @@ The source is in ``examples/block/`` of the repository.
 (1100 × 720 px). The two rails tag the parts that they supply; the hints
 ``col`` and ``row`` put the power tree beside the SiP and remove crossings.
 
-.. multigram:: ../../examples/block/tracker.mgram
+.. mgram:: ../../examples/block/tracker.mgram
    :caption: The hardware of an LTE-M asset tracker.
 
 Notation
 --------
 
-.. multigram-catalog:: block
+.. mgram-catalog:: block
    :caption: Element kinds and lines of a hardware block diagram.
 
 Complexity

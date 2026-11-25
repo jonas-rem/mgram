@@ -4,13 +4,13 @@ from pathlib import Path
 
 import pytest
 
-import multigram
-from multigram import scene as sc
-from multigram.check import frames
-from multigram.cli import main
-from multigram.geometry import on_seg
-from multigram.svg import render as svg_render
-from multigram.theme import DEFAULT
+import mgram
+from mgram import scene as sc
+from mgram.check import frames
+from mgram.cli import main
+from mgram.geometry import on_seg
+from mgram.svg import render as svg_render
+from mgram.theme import DEFAULT
 
 EXAMPLES = Path(__file__).parent.parent / "examples" / "dfd"
 
@@ -35,7 +35,7 @@ flow db -> api : history
 
 
 def render(text, **kw):
-    return multigram.render(text, **kw)
+    return mgram.render(text, **kw)
 
 
 def checks(body):
@@ -108,12 +108,12 @@ def test_user_via_on_an_auto_route():
 
 
 def test_freeze_round_trip(tmp_path, capsys, monkeypatch):
-    frozen = multigram.freeze(SENSOR)
+    frozen = mgram.freeze(SENSOR)
     assert "# a comment, kept by freeze" in frozen and "process fw col=0 row=0 : Firmware" in frozen
     assert "boundary cloud col=2 row=" in frozen and " via " not in frozen
     assert re.sub(r" col=\d+ row=\d+", "", frozen) == SENSOR
     assert render(frozen).svg == render(SENSOR).svg
-    assert multigram.freeze(frozen) == frozen
+    assert mgram.freeze(frozen) == frozen
     src = tmp_path / "x.mgram"
     src.write_text(SENSOR)
     with pytest.raises(SystemExit) as e:
@@ -128,12 +128,12 @@ def test_freeze_round_trip(tmp_path, capsys, monkeypatch):
 @pytest.mark.parametrize("path", sorted(EXAMPLES.glob("*.mgram")), ids=lambda p: p.stem)
 def test_freeze_keeps_each_example(path):
     text = path.read_text()
-    frozen = multigram.freeze(text)
+    frozen = mgram.freeze(text)
     assert render(frozen, base=EXAMPLES).svg == render(text, base=EXAMPLES).svg
 
 
 def test_frozen_file_with_one_changed_hint():
-    frozen = multigram.freeze(SENSOR)
+    frozen = mgram.freeze(SENSOR)
     d = render(re.sub(r"store db col=\d+ row=\d+", "store db col=1 row=-1", frozen))
     p = d.layout.elements
     assert p["db"].x == p["api"].x and p["db"].y < p["api"].y  # above the process now
@@ -143,15 +143,15 @@ def test_frozen_file_with_one_changed_hint():
 def test_hints_replace_computed_values():
     p = render(SENSOR.replace("store db :", "store db col=2 :")).layout.elements
     assert p["db"].x > p["api"].x and p["db"].y == p["api"].y
-    with pytest.raises(multigram.MultigramError, match="placer hints"):
+    with pytest.raises(mgram.MgramError, match="placer hints"):
         render("dfd\nprocess a at 2,2 col=1 : A\n")
-    with pytest.raises(multigram.MultigramError, match="no option col"):
+    with pytest.raises(mgram.MgramError, match="no option col"):
         render("hydraulic\npump p at 2,2 col=1\n")
 
 
 def test_freeze_needs_a_placer():
-    with pytest.raises(multigram.MultigramError, match="no placer"):
-        multigram.freeze("hydraulic\npump p\n")
+    with pytest.raises(mgram.MgramError, match="no placer"):
+        mgram.freeze("hydraulic\npump p\n")
 
 
 @pytest.mark.parametrize("body, check", [
@@ -222,7 +222,7 @@ def test_help_explains_the_placer(capsys):
 
 
 def test_svg_draws_detail_links_from_a_mapping():
-    d = multigram.render("dfd\nexternal a : A\nmultiprocess p detail=sub.mgram : P\nflow a -> p : data\n"
+    d = mgram.render("dfd\nexternal a : A\nmultiprocess p detail=sub.mgram : P\nflow a -> p : data\n"
                          "flow p -> a : reply\n")
     out = svg_render(d.scene, d.theme, links={"sub.mgram": "sub.html#x"})
     assert '<a href="sub.html#x"><title>detail: sub.mgram</title><rect' in out and ".mg-link{" in out
@@ -291,7 +291,7 @@ def test_flag_separate_draws_a_line_per_flow():
     d = render(text)
     assert len(d.layout.connections) == 3 and all(w.heads == (0, 10) for w in d.scene.lines)
     assert sorted(map(tuple, line_labels(d).values())) == [("out",), ("x",), ("y",)]
-    assert render(multigram.freeze(text)).svg == d.svg
+    assert render(mgram.freeze(text)).svg == d.svg
 
 
 def test_ports_and_via_keep_a_line_of_their_own():
@@ -302,4 +302,4 @@ def test_ports_and_via_keep_a_line_of_their_own():
 
 def test_freeze_keeps_a_shared_line():
     text = "dfd\n" + PAIR + "flow a -> b : x\nflow b -> a : y\n"
-    assert render(multigram.freeze(text)).svg == render(text).svg
+    assert render(mgram.freeze(text)).svg == render(text).svg

@@ -10,7 +10,7 @@ import textwrap
 from pathlib import Path
 
 from . import catalog, check, diagram_types, freeze, get_type, grid, render
-from .dsl import MultigramError
+from .dsl import MgramError
 from .place import HELP as PLACER_HELP
 from .refs import REF
 from .registry import DETAIL, SIDES
@@ -36,7 +36,7 @@ def write_outputs(d, a):
         if a.pdf:
             d.pdf(a.pdf)
     except (RuntimeError, OSError) as e:
-        print(f"multigram: {e}", file=sys.stderr)
+        print(f"mgram: {e}", file=sys.stderr)
         return 2
     return 0
 
@@ -44,25 +44,25 @@ def write_outputs(d, a):
 def cmd_render(a):
     name = "<stdin>" if a.file == "-" else a.file
     if a.map == "-" and (a.json or a.out == "-"):
-        print("multigram: --map - takes stdout; write the SVG with -o FILE and drop --json", file=sys.stderr)
+        print("mgram: --map - takes stdout; write the SVG with -o FILE and drop --json", file=sys.stderr)
         return 2
     try:
         theme = load(a.theme)
-    except MultigramError as e:
-        print(f"multigram: {e.message}", file=sys.stderr)
+    except MgramError as e:
+        print(f"mgram: {e.message}", file=sys.stderr)
         return 2
     try:
         text = sys.stdin.read() if a.file == "-" else Path(a.file).read_text(encoding="utf-8")
         d = render(text, theme, title="diagram" if a.file == "-" else Path(a.file).stem,
                    base=None if a.file == "-" else Path(a.file).parent)
-    except MultigramError as e:
+    except MgramError as e:
         if a.json:
             print(json.dumps({"file": name, "error": {"line": e.line, "message": e.message}, "findings": []}))
         else:
             print(f"{name}:{e.line or 1}: error: {e.message}", file=sys.stderr)
         return 2
     except OSError as e:
-        print(f"multigram: {e}", file=sys.stderr)
+        print(f"mgram: {e}", file=sys.stderr)
         return 2
     if write_outputs(d, a):
         return 2
@@ -85,11 +85,11 @@ def cmd_freeze(a):
             sys.stdout.write(out)
         elif out != text:
             Path(a.file).write_text(out, encoding="utf-8")
-    except MultigramError as e:
+    except MgramError as e:
         print(f"{name}:{e.line or 1}: error: {e.message}", file=sys.stderr)
         return 2
     except OSError as e:
-        print(f"multigram: {e}", file=sys.stderr)
+        print(f"mgram: {e}", file=sys.stderr)
         return 2
     return 0
 
@@ -195,8 +195,8 @@ def place_help(sinks, grid, down=False, reverse=()):
 def cmd_help(a):
     try:
         print(describe(get_type(a.type)))
-    except MultigramError as e:
-        print(f"multigram: {e.message}", file=sys.stderr)
+    except MgramError as e:
+        print(f"mgram: {e.message}", file=sys.stderr)
         return 2
     return 0
 
@@ -204,14 +204,14 @@ def cmd_help(a):
 def cmd_catalog(a):
     try:
         d = catalog(a.type, a.theme)
-    except MultigramError as e:
-        print(f"multigram: {e.message}", file=sys.stderr)
+    except MgramError as e:
+        print(f"mgram: {e.message}", file=sys.stderr)
         return 2
     return write_outputs(d, a)
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(prog="multigram", description=__doc__.splitlines()[0])
+    ap = argparse.ArgumentParser(prog="mgram", description=__doc__.splitlines()[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("render", help="render a diagram and run its checks")
     r.add_argument("file", help="source file (.mgram), - for stdin")

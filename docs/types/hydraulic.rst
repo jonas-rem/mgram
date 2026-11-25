@@ -33,21 +33,21 @@ The sources are in ``examples/hydraulic/`` of the repository.
 **Low complexity:** heat pump and underfloor heating, ``size small``
 (360 × 300 px).
 
-.. multigram:: ../../examples/hydraulic/wp_fbh.mgram
+.. mgram:: ../../examples/hydraulic/wp_fbh.mgram
    :caption: The heat pump supplies the underfloor heating directly.
 
 **Medium complexity:** a switching valve between underfloor heating and a
 hygiene tank for drinking water, with sensors and electric lines,
 ``size medium`` (720 × 540 px).
 
-.. multigram:: ../../examples/hydraulic/wp_fbh_tww.mgram
+.. mgram:: ../../examples/hydraulic/wp_fbh_tww.mgram
    :caption: The switching valve supplies the underfloor heating over port A
              and the hygiene tank over port B.
 
 **With groups:** ``area`` frames show the rooms. The frames make the plan
 wider, and lines cross the frame borders.
 
-.. multigram:: ../../examples/hydraulic/wp_areas.mgram
+.. mgram:: ../../examples/hydraulic/wp_areas.mgram
    :caption: The heat pump stands outside; valve and tank are in the boiler
              room.
 
@@ -55,18 +55,18 @@ wider, and lines cross the frame borders.
 existing system with two switching valves and a heating pump needs
 ``size large`` (1100 × 720 px); the plan of the change fits ``medium``.
 
-.. multigram:: ../../examples/hydraulic/vorher.mgram
+.. mgram:: ../../examples/hydraulic/vorher.mgram
    :caption: As built: the combination tank separates heat pump and heating
              circuit.
 
-.. multigram:: ../../examples/hydraulic/nachher.mgram
+.. mgram:: ../../examples/hydraulic/nachher.mgram
    :caption: As planned: the underfloor heating is connected directly to the
              heat pump.
 
 Symbols
 -------
 
-.. multigram-catalog:: hydraulic
+.. mgram-catalog:: hydraulic
    :caption: All element kinds with their port names.
 
 Complexity

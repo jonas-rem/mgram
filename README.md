@@ -1,6 +1,6 @@
-# multigram
+# mgram
 
-multigram renders diagrams from text files. Elements sit on a grid, lines run
+mgram renders diagrams from text files. Elements sit on a grid, lines run
 orthogonally from port to port, and each render runs readability checks. The
 diagram types are:
 
@@ -25,13 +25,13 @@ diagram types are:
 
 ```sh
 uv sync
-uv run multigram render examples/hydraulic/wp_fbh_tww.mgram > plan.svg
-uv run multigram render plan.mgram --png plan.png   # PNG, no SVG
-uv run multigram render plan.mgram --theme theme.toml --png plan.png
-uv run multigram render - < plan.mgram > plan.svg    # source from stdin
-uv run multigram help hydraulic      # syntax, kinds, ports, checks
-uv run multigram freeze - < examples/dfd/sensor_context.mgram  # placer cells as col/row
-uv run multigram catalog hydraulic --png catalog.png
+uv run mgram render examples/hydraulic/wp_fbh_tww.mgram > plan.svg
+uv run mgram render plan.mgram --png plan.png   # PNG, no SVG
+uv run mgram render plan.mgram --theme theme.toml --png plan.png
+uv run mgram render - < plan.mgram > plan.svg    # source from stdin
+uv run mgram help hydraulic      # syntax, kinds, ports, checks
+uv run mgram freeze - < examples/dfd/sensor_context.mgram  # placer cells as col/row
+uv run mgram catalog hydraulic --png catalog.png
 uv run pytest
 ```
 
@@ -66,7 +66,7 @@ Each element takes `detail=<file>`: the file of a detail diagram, relative to
 the source file. The element gets a marker, and a check reports a missing file.
 Each element, group and connection takes `ref=A,B`: references, not drawn.
 The SVG marks what a statement draws with `data-id` and `data-refs`, and
-Sphinx links it with `multigram_ref_resolver`; `docs/usage.rst` describes
+Sphinx links it with `mgram_ref_resolver`; `docs/usage.rst` describes
 the element references.
 
 ## Placer, hints and freeze
@@ -87,16 +87,16 @@ group around it). `col=N` and `row=N` replace the column and the order across
 the flow that the placer would compute; it computes the rest, including all
 gaps and routes. `align a b c` puts the centres of these elements on one
 axis along the flow, so that the lines between them run straight through
-the middle. `multigram help dfd` explains the rules.
+the middle. `mgram help dfd` explains the rules.
 
-`multigram freeze FILE` writes `col` and `row` on each element and group and
+`mgram freeze FILE` writes `col` and `row` on each element and group and
 leaves all other text as it is; the render stays the same. Then change single
-values. `multigram freeze -` reads stdin and writes stdout. `at X,Y` on each
+values. `mgram freeze -` reads stdin and writes stdout. `at X,Y` on each
 element is the manual mode, and `via` fixes a route by hand.
 
 ## Checks
 
-`multigram render` writes each finding to stderr as
+`mgram render` writes each finding to stderr as
 `FILE:LINE: check: message; fix: proposal`. The exit code is 0 without a
 finding, 1 with a finding and 2 on a syntax, usage or output error. `--json`
 writes the findings to stdout instead. `allow <check> : reason` accepts the
@@ -105,20 +105,20 @@ findings of one check for one diagram.
 ## Python API
 
 ```python
-import multigram
+import mgram
 
-d = multigram.render(text, base=".", size="large")  # size replaces the source; raises MultigramError
+d = mgram.render(text, base=".", size="large")  # size replaces the source; raises MgramError
 d.svg, d.svg_inline, d.findings
 d.elements                          # [{id, refs, kind, bbox: [x, y, w, h]}], connections add points
 d.png("plan.png")
-multigram.freeze(text)              # source with the placer's cells
+mgram.freeze(text)              # source with the placer's cells
 ```
 
 ## Sphinx
 
-Add `"multigram.sphinx"` to `extensions` in `conf.py`, then include a diagram
-with `.. multigram:: path/to/file.mgram` and the symbols of a type with
-`.. multigram-catalog:: dfd`. `docs/usage.rst` lists the options.
+Add `"mgram.sphinx"` to `extensions` in `conf.py`, then include a diagram
+with `.. mgram:: path/to/file.mgram` and the symbols of a type with
+`.. mgram-catalog:: dfd`. `docs/usage.rst` lists the options.
 
 ## Themes
 
@@ -138,46 +138,46 @@ The flag `highlight` on an element (`process boot highlight : Bootloader`)
 draws it with a `highlight` outline and a `highlight-fill` fill, by default
 orange on light orange, the complement of the blue accent of the showcase.
 It marks the element under analysis or the main state. Without
-`highlight-fill`, multigram mixes it from `highlight` and `bg`.
+`highlight-fill`, mgram mixes it from `highlight` and `bg`.
 
 Select the file with `--theme FILE` on `render` and `catalog`, with
-`multigram.render(text, theme=...)`, or with `multigram_theme` in `conf.py`.
+`mgram.render(text, theme=...)`, or with `mgram_theme` in `conf.py`.
 The source of a diagram never names a theme. `docs/usage.rst` describes the
 format.
 
 ## Agent skill
 
-`skills/multigram/` is a skill for AI coding agents such as Claude Code. It
+`skills/mgram/` is a skill for AI coding agents such as Claude Code. It
 holds the workflow (choose the type, write the source, fix each finding,
 judge the PNG, include it in Sphinx) and the domain rules of some types; the
-syntax comes from `multigram help <type>`. Install it for one project or for
+syntax comes from `mgram help <type>`. Install it for one project or for
 all projects:
 
 ```sh
-ln -s "$PWD/skills/multigram" /path/to/project/.claude/skills/multigram
-ln -s "$PWD/skills/multigram" ~/.claude/skills/multigram
+ln -s "$PWD/skills/mgram" /path/to/project/.claude/skills/mgram
+ln -s "$PWD/skills/mgram" ~/.claude/skills/mgram
 ```
 
 A copy works as well, but does not follow updates.
 
 ## Moving from hplan
 
-multigram replaces `hplan` from `techdoc_hydraulic`. The source of a plan
+mgram replaces `hplan` from `techdoc_hydraulic`. The source of a plan
 stays the same: the first line `hydraulic [legend]`, the element kinds,
 ports, options, pipe kinds and `via` are the same. Only the integration
 changes:
 
-| hplan | multigram |
+| hplan | mgram |
 |---|---|
 | file `plan.hyd` | `plan.mgram`; other extensions work too |
-| `hplan plan.hyd` writes `plan.svg` | `multigram render plan.hyd -o plan.svg` |
-| `hplan plan.hyd --png p.png` | `multigram render plan.hyd --png p.png` |
-| `hplan --catalog` | `multigram catalog hydraulic` |
+| `hplan plan.hyd` writes `plan.svg` | `mgram render plan.hyd -o plan.svg` |
+| `hplan plan.hyd --png p.png` | `mgram render plan.hyd --png p.png` |
+| `hplan --catalog` | `mgram catalog hydraulic` |
 | exit code 1 on an error | 2 on an error, 1 on findings |
-| `extensions = ["hplan.sphinx"]` | `extensions = ["multigram.sphinx"]` |
-| `hplan_palette = {"vl": "#D00000"}` | a theme file with `[palette]`, set as `multigram_theme` |
-| `.. hydraulic:: plan.hyd` | `.. multigram:: plan.mgram` |
-| `.. hydraulic-catalog::` | `.. multigram-catalog:: hydraulic` |
+| `extensions = ["hplan.sphinx"]` | `extensions = ["mgram.sphinx"]` |
+| `hplan_palette = {"vl": "#D00000"}` | a theme file with `[palette]`, set as `mgram_theme` |
+| `.. hydraulic:: plan.hyd` | `.. mgram:: plan.mgram` |
+| `.. hydraulic-catalog::` | `.. mgram-catalog:: hydraulic` |
 | `:caption:`, `:name:` | the same |
 | `:height:`, `:columns:` | not supported; remove them |
 
@@ -185,13 +185,13 @@ The conversion of a Sphinx project is mechanical:
 
 ```sh
 for f in *.hyd; do git mv "$f" "${f%.hyd}.mgram"; done
-sed -i -e 's/^\.\. hydraulic::/.. multigram::/' \
-    -e 's/^\.\. hydraulic-catalog::/.. multigram-catalog:: hydraulic/' \
+sed -i -e 's/^\.\. hydraulic::/.. mgram::/' \
+    -e 's/^\.\. hydraulic-catalog::/.. mgram-catalog:: hydraulic/' \
     -e '/^   :height:/d' -e '/^   :columns:/d' -e 's/\.hyd$/.mgram/' *.rst
-sed -i 's/"hplan\.sphinx"/"multigram.sphinx"/' conf.py
+sed -i 's/"hplan\.sphinx"/"mgram.sphinx"/' conf.py
 ```
 
-multigram runs more checks than hplan, for example `size` and
+mgram runs more checks than hplan, for example `size` and
 `label-overlap` against element outlines, so a plan that hplan accepts can
 give findings; fix them in the source. Differences in the output:
 

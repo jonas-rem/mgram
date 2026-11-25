@@ -43,7 +43,7 @@ placer.
 **Low complexity:** a context diagram, one process and its external
 entities.
 
-.. multigram:: ../../examples/dfd/sensor_context.mgram
+.. mgram:: ../../examples/dfd/sensor_context.mgram
    :caption: The sensor node exchanges data with three external entities.
 
 **Overview and detail:** the overview shows each subsystem as one
@@ -51,17 +51,17 @@ multiprocess with ``detail=``. In HTML, a click on the element opens the
 detail diagram; the two stacked sheets in the element mark the link. The
 flag ``highlight`` marks the process under analysis in the detail diagram.
 
-.. multigram:: ../../examples/dfd/system_overview.mgram
+.. mgram:: ../../examples/dfd/system_overview.mgram
    :caption: Overview: the sensor node links to its detail diagram.
 
-.. multigram:: ../../examples/dfd/sensor_node.mgram
+.. mgram:: ../../examples/dfd/sensor_node.mgram
    :caption: Detail: the processes and stores inside the microcontroller of
              the sensor node; the bootloader is under analysis.
 
 **With groups:** three trust boundaries and one external entity, ``size
 large`` (1100 × 720 px).
 
-.. multigram:: ../../examples/dfd/sensor_to_cloud.mgram
+.. mgram:: ../../examples/dfd/sensor_to_cloud.mgram
    :caption: Readings flow from the sensor node over the gateway to the cloud
              backend.
 
@@ -69,14 +69,14 @@ large`` (1100 × 720 px).
 trust boundaries, ``size large``. It is at the limit of what reads well; the
 overview and detail diagrams above show the same system in smaller parts.
 
-.. multigram:: ../../examples/dfd/sensor_system.mgram
+.. mgram:: ../../examples/dfd/sensor_system.mgram
    :caption: The full system from sensor firmware to cloud backend and phone
              app.
 
 Symbols
 -------
 
-.. multigram-catalog:: dfd
+.. mgram-catalog:: dfd
    :caption: Element kinds of a data flow diagram.
 
 Complexity

@@ -4,7 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from .. import scene as sc
-from ..dsl import MultigramError, anonymous
+from ..dsl import MgramError, anonymous
 from ..geometry import lbox
 from ..grid import detail_marker
 from ..registry import Check, DiagramType, ElementKind, GroupKind
@@ -35,21 +35,21 @@ def parse(lay):
     model = lay.model
     for g in model.groups.values():
         if g.parent:
-            raise MultigramError("a layer holds cells, not another layer", g.line)
+            raise MgramError("a layer holds cells, not another layer", g.line)
         for o, v in g.opts.items():
             if v is not True:
-                raise MultigramError(f"{o} is a flag: write '{o}' without a value", g.line)
+                raise MgramError(f"{o} is a flag: write '{o}' without a value", g.line)
         if "highlight" in g.opts and "shade" in g.opts:
-            raise MultigramError("a layer is highlight or shade, not both", g.line)
+            raise MgramError("a layer is highlight or shade, not both", g.line)
     for e in model.elements.values():
         if e.kind == "cell" and not e.group:
-            raise MultigramError("a cell belongs inside a layer: 'layer : Name | rule {' ... '}'", e.line)
+            raise MgramError("a cell belongs inside a layer: 'layer : Name | rule {' ... '}'", e.line)
         if e.kind == "seam" and e.group:
-            raise MultigramError("a seam stands between two layers, not inside one", e.line)
+            raise MgramError("a seam stands between two layers, not inside one", e.line)
     lay.units = sorted([*model.groups.values(), *(e for e in model.elements.values() if e.kind == "seam")],
                        key=lambda u: u.line)
     if not model.groups:
-        raise MultigramError("a layers diagram needs a layer: 'layer : Name | rule {' ... '}'", 1)
+        raise MgramError("a layers diagram needs a layer: 'layer : Name | rule {' ... '}'", 1)
 
 
 def semantics(lay):
@@ -166,7 +166,7 @@ class Draw:
 
 def build(model, dtype, theme, title="diagram"):
     if model.texts:
-        raise MultigramError("a layers diagram takes no 'text at'; write the text as a label",
+        raise MgramError("a layers diagram takes no 'text at'; write the text as a label",
                              model.texts[0].line)
     lay = Layout(model, dtype, theme)
     parse(lay)

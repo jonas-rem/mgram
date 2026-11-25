@@ -5,7 +5,7 @@ import math
 from dataclasses import dataclass, field, replace
 
 from . import scene as sc
-from .dsl import MultigramError
+from .dsl import MgramError
 from .geometry import inset, lbox, num, rect_ov, rounded, trim, union
 from .labels import (SIDES as LABEL_SIDES, Label, block_size, label_size, place_element_labels, place_end_labels,
                      place_line_labels)
@@ -166,19 +166,19 @@ def positions(model, dtype, theme):
     placed = [e for e in els if e.at is not None]
     if placed and len(placed) == len(els):
         if model.aligns:
-            raise MultigramError("align is a placer rule, which `at` on each element leaves without effect; "
+            raise MgramError("align is a placer rule, which `at` on each element leaves without effect; "
                                  "remove it or the at", model.aligns[0][1])
         for u in els + list(model.groups.values()):
             if "col" in u.opts or "row" in u.opts:
-                raise MultigramError(f"{u.kind} {u.id}: col and row are placer hints, which `at` on each "
+                raise MgramError(f"{u.kind} {u.id}: col and row are placer hints, which `at` on each "
                                      f"element leaves without effect; remove them or the at", u.line)
         return Placement({e.id: e.at for e in els})
     if placed:
         e = next(e for e in els if e.at is None)
-        raise MultigramError(f"{e.kind} {e.id} has no 'at X,Y'; give each element a position or none "
+        raise MgramError(f"{e.kind} {e.id} has no 'at X,Y'; give each element a position or none "
                             f"(then the placer proposes all)", e.line)
     if dtype.placer is None:
-        raise MultigramError(f"{els[0].kind} {els[0].id} needs 'at X,Y': {dtype.name} has no placer", els[0].line)
+        raise MgramError(f"{els[0].kind} {els[0].id} needs 'at X,Y': {dtype.name} has no placer", els[0].line)
     boxes = {e.id: tuple(v / theme.grid for v in place(e, dtype.elements[e.kind], (0, 0), theme).box) for e in els}
     return dtype.placer(model, dtype, boxes, theme)
 
@@ -248,7 +248,7 @@ def make_symbol(kind, opts, line, grid):
     try:
         return kind.make(opts, grid)
     except (ValueError, KeyError) as e:
-        raise MultigramError(f"{kind.name}: {e.args[0] if e.args else e}", line) from None
+        raise MgramError(f"{kind.name}: {e.args[0] if e.args else e}", line) from None
 
 
 def fit(kind, el, theme):
@@ -290,10 +290,10 @@ def place(el, kind, at, theme):
     except ValueError:
         rot = -1
     if rot not in (0, 90, 180, 270):
-        raise MultigramError("rot must be 0, 90, 180 or 270", el.line)
+        raise MgramError("rot must be 0, 90, 180 or 270", el.line)
     side = el.opts.get("label")
     if side is not None and side not in LABEL_SIDES:
-        raise MultigramError(f"label={side}, expected one of {', '.join(LABEL_SIDES)}", el.line)
+        raise MgramError(f"label={side}, expected one of {', '.join(LABEL_SIDES)}", el.line)
     return Placed(el, kind, sym, at[0] * grid, at[1] * grid, rot, "mirror" in el.opts)
 
 
@@ -305,7 +305,7 @@ def end(ref, ck, elements, dtype, line):
     if p.kind.auto_ports and port not in p.sym.ports and (port is None or port in SIDES):
         return End(p, None, auto=True, side=port)
     if port and port not in p.sym.ports:
-        raise MultigramError(f"{p.kind.name} {p.id} has no port '{port}' "
+        raise MgramError(f"{p.kind.name} {p.id} has no port '{port}' "
                             f"(ports: {', '.join(p.sym.ports) or 'none'})", line)
     if not port:
         if p.kind.hub:
@@ -313,10 +313,10 @@ def end(ref, ck, elements, dtype, line):
         if ck.name in p.kind.edge_ends:
             return End(p, None, edge=True)
         hint = f" (only {', '.join(p.kind.edge_ends)} lines end on its edge)" if p.kind.edge_ends else ""
-        raise MultigramError(f"'{ref}' needs a port: {', '.join(p.sym.ports) or 'none'}{hint}", line)
+        raise MgramError(f"'{ref}' needs a port: {', '.join(p.sym.ports) or 'none'}{hint}", line)
     fam = p.sym.ports[port].family
     if fam not in ck.families:
-        raise MultigramError(f"{ck.name} cannot connect to {dtype.families.get(fam, fam)} port {p.id}.{port}", line)
+        raise MgramError(f"{ck.name} cannot connect to {dtype.families.get(fam, fam)} port {p.id}.{port}", line)
     return End(p, port)
 
 
@@ -332,7 +332,7 @@ def connect(c, dtype, elements, grid):
     if a.edge:
         a, b = b, a
     if a.edge:
-        raise MultigramError(f"{c.kind} between two outlines; give one end a port", c.line)
+        raise MgramError(f"{c.kind} between two outlines; give one end a port", c.line)
     return Routed(c, ck, a, b, [(x * grid, y * grid) for x, y in c.vias])
 
 
@@ -447,7 +447,7 @@ def frames(layout, grow=False):
                 boxes += [l.box for l in layout.labels if l.owner == m]
         boxes += [l.box for l in layout.labels if l.ends and {parent(model, e) for e in l.ends} == {g.id}]
         if not boxes:
-            raise MultigramError(f"group '{g.id}' has no members", g.line)
+            raise MgramError(f"group '{g.id}' has no members", g.line)
         x0, y0, x1, y1 = union(boxes)
         w, h = label_size(g.label, theme, True) if g.label else (-12, 0)
         wide = max(0, w + 12 - (x1 - x0 + 2 * pad)) / 2

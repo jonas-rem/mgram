@@ -32,7 +32,7 @@ png: $(PNGS)
 
 $(BUILD)/examples/%.png: examples/%.mgram
 	@mkdir -p $(dir $@)
-	uv run multigram render $< --png $@
+	uv run mgram render $< --png $@
 
 clean:
 	rm -rf $(BUILD) docs/_build

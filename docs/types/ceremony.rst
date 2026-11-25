@@ -33,13 +33,13 @@ The source is in ``examples/ceremony/`` of the repository. It shows the
 climate sensor of the :doc:`dfd` examples: a sensor node with Bluetooth Low
 Energy (BLE), a phone app and a cloud backend.
 
-.. multigram:: ../../examples/ceremony/commissioning.mgram
+.. mgram:: ../../examples/ceremony/commissioning.mgram
    :caption: Only the technician ties a sensor node to its room.
 
 Notation
 --------
 
-.. multigram-catalog:: ceremony
+.. mgram-catalog:: ceremony
    :caption: Lanes, a person, two trust zones, messages, a note and a
              divider.
 

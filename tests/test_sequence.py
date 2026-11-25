@@ -1,8 +1,8 @@
 import pytest
 
-import multigram
-from multigram import MultigramError, parse
-from multigram.cli import main
+import mgram
+from mgram import MgramError, parse
+from mgram.cli import main
 
 BASE = """sequence
 participant a : A
@@ -12,7 +12,7 @@ participant c : C
 
 
 def render(body, head=BASE):
-    return multigram.render(head + body)
+    return mgram.render(head + body)
 
 
 def checks(body):
@@ -32,10 +32,10 @@ def test_parser_units_without_id_and_message_groups():
 
 
 def test_grid_types_still_need_ids():
-    with pytest.raises(MultigramError, match="expected 'process <id>"):
-        multigram.render("dfd\nprocess : P\n")
-    with pytest.raises(MultigramError, match="expected 'boundary <id>"):
-        multigram.render("dfd\nboundary : B {\nprocess p : P\n}\n")
+    with pytest.raises(MgramError, match="expected 'process <id>"):
+        mgram.render("dfd\nprocess : P\n")
+    with pytest.raises(MgramError, match="expected 'boundary <id>"):
+        mgram.render("dfd\nboundary : B {\nprocess p : P\n}\n")
 
 
 def test_columns_follow_declaration_and_labels():
@@ -146,7 +146,7 @@ def test_notes_and_ref():
 
 
 def test_numbered_counts_labelled_messages():
-    d = multigram.render("sequence numbered\nparticipant a\nparticipant b\ncall a -> b : x\nreply b -> a\n"
+    d = mgram.render("sequence numbered\nparticipant a\nparticipant b\ncall a -> b : x\nreply b -> a\n"
                          "send a -> b : y\n")
     assert [r.label for r in d.layout.rows] == [["1. x"], [], ["2. y"]]
 
@@ -193,14 +193,14 @@ def test_no_reply_in_a_branch_says_where_the_reply_goes():
     ("loop {\n  participant d\n}", "outside fragments"),
 ])
 def test_syntax_errors(body, msg):
-    with pytest.raises(MultigramError, match=msg):
+    with pytest.raises(MgramError, match=msg):
         render(body)
 
 
 def test_freeze_and_catalog():
-    with pytest.raises(MultigramError, match="no placer"):
-        multigram.freeze(BASE + "send a -> b : x\n")
-    assert multigram.catalog("sequence").findings == []
+    with pytest.raises(MgramError, match="no placer"):
+        mgram.freeze(BASE + "send a -> b : x\n")
+    assert mgram.catalog("sequence").findings == []
 
 
 def test_help(capsys):

@@ -1,7 +1,7 @@
 import pytest
 
-from multigram import MultigramError, parse, render
-from multigram.dsl import Ref
+from mgram import MgramError, parse, render
+from mgram.dsl import Ref
 
 
 def test_statements():
@@ -58,7 +58,7 @@ def test_escaped_pipe_in_label():
     ("", "empty", 1),
 ])
 def test_syntax_errors(src, msg, line):
-    with pytest.raises(MultigramError, match=msg) as e:
+    with pytest.raises(MgramError, match=msg) as e:
         parse(src)
     assert e.value.line == line
 
@@ -74,14 +74,14 @@ def test_syntax_errors(src, msg, line):
     ("pump p at 1,1\npump p at 2,2", "id 'p' already used in line 2$"),
 ])
 def test_validation_against_type(body, msg):
-    with pytest.raises(MultigramError, match=msg):
+    with pytest.raises(MgramError, match=msg):
         render("hydraulic\n" + body)
 
 
 def test_unknown_type_and_flag():
-    with pytest.raises(MultigramError, match="unknown diagram type"):
+    with pytest.raises(MgramError, match="unknown diagram type"):
         render("nosuchtype\n")
-    with pytest.raises(MultigramError, match="no flag"):
+    with pytest.raises(MgramError, match="no flag"):
         render("hydraulic shiny\npump p at 1,1")
 
 
@@ -89,7 +89,7 @@ def test_size_argument_replaces_the_size_of_the_source():
     text = "hydraulic\nsize small\npump p at 1,1\n"
     assert render(text, size="large").scene.size == "large"
     assert render(text).scene.size == "small"
-    with pytest.raises(MultigramError, match="unknown size 'huge'"):
+    with pytest.raises(MgramError, match="unknown size 'huge'"):
         render(text, size="huge")
 
 

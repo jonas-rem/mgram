@@ -4,7 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from .. import scene as sc
-from ..dsl import Connection, Group, MultigramError
+from ..dsl import Connection, Group, MgramError
 from ..geometry import inset, lbox, rect_ov
 from ..grid import arrow, detail_marker, draw_label, open_arrow
 from ..labels import Label, label_size, slide
@@ -113,13 +113,13 @@ class Layout:
 def lanes(model, theme):
     out, heads = [], [e for e in model.elements.values() if e.kind in PARTICIPANTS]
     if not heads:
-        raise MultigramError("a sequence diagram needs a participant: 'participant <id> [: label]'", 1)
+        raise MgramError("a sequence diagram needs a participant: 'participant <id> [: label]'", 1)
     for e in heads:
         if e.at:
-            raise MultigramError(f"{e.kind} {e.id}: a sequence diagram takes no 'at'; the source order is the "
+            raise MgramError(f"{e.kind} {e.id}: a sequence diagram takes no 'at'; the source order is the "
                                  "layout", e.line)
         if e.group:
-            raise MultigramError(f"{e.kind} {e.id}: declare participants outside fragments", e.line)
+            raise MgramError(f"{e.kind} {e.id}: declare participants outside fragments", e.line)
         lines = e.label or [e.id]
         w, h = label_size(lines, theme, True)
         if e.kind in FIGURES:
@@ -146,7 +146,7 @@ def walk(lay):
 
     def lane(i, line):
         if i not in col:
-            raise MultigramError(f"'{i}' is not a participant", line)
+            raise MgramError(f"'{i}' is not a participant", line)
         return col[i]
 
     def add(row):
@@ -157,7 +157,7 @@ def walk(lay):
     def message(c, frag):
         nonlocal y, count
         if c.a.port or c.b.port or c.vias:
-            raise MultigramError(f"a message names two participants: '{c.kind} <a> -> <b> [: label]'", c.line)
+            raise MgramError(f"a message names two participants: '{c.kind} <a> -> <b> [: label]'", c.line)
         a, b = lane(c.a.id, c.line), lane(c.b.id, c.line)
         label = list(c.label)
         if "numbered" in model.flags and label:
@@ -200,12 +200,12 @@ def walk(lay):
     def element(e, frag):
         nonlocal y
         if e.at:
-            raise MultigramError(f"{e.kind}: a sequence diagram takes no 'at'; the source order is the layout",
+            raise MgramError(f"{e.kind}: a sequence diagram takes no 'at'; the source order is the layout",
                                  e.line)
         if e.kind in SECTIONS.values():
             if frag is None or SECTIONS.get(frag.group.kind) != e.kind:
                 owner = next(k for k, v in SECTIONS.items() if v == e.kind)
-                raise MultigramError(f"'{e.kind}' starts a branch directly inside {owner} {{ }}", e.line)
+                raise MgramError(f"'{e.kind}' starts a branch directly inside {owner} {{ }}", e.line)
             close_section(frag)
             frag.seps.append((y, e))
             frag.rows.append(0)
@@ -213,7 +213,7 @@ def walk(lay):
             return
         if e.kind in ("note", "ref"):
             if not e.label:
-                raise MultigramError(f"{e.kind} needs a label: '{e.kind} over=<id> : text'", e.line)
+                raise MgramError(f"{e.kind} needs a label: '{e.kind} over=<id> : text'", e.line)
             side, cols = targets(e)
             w, h = label_size(e.label, theme, False)
             w, h = (max(w + 16, width("ref", theme.font_size, True) + 24), h + TAB + 10) if e.kind == "ref" \
@@ -221,7 +221,7 @@ def walk(lay):
             add(Row(e, e.kind, cols, y, h, e.label, frag, w, side))
         else:
             if "detail" in e.opts:
-                raise MultigramError(f"{e.kind} takes no detail=", e.line)
+                raise MgramError(f"{e.kind} takes no detail=", e.line)
             w, h = label_size(e.label, theme, False)
             add(Row(e, e.kind, (0, len(lay.lanes) - 1), y, lh + (6 if e.kind == "divider" else 22), e.label,
                     frag, w))
@@ -230,11 +230,11 @@ def walk(lay):
     def targets(e):
         sides = [s for s in ("left", "right", "over") if s in e.opts]
         if (e.kind == "ref" and sides != ["over"]) or len(sides) != 1 or e.opts[sides[0]] is True:
-            raise MultigramError(f"expected '{e.kind} over=<id>[,<id>]'" + (
+            raise MgramError(f"expected '{e.kind} over=<id>[,<id>]'" + (
                 "" if e.kind == "ref" else ", 'note left=<id>' or 'note right=<id>'"), e.line)
         cols = sorted(lane(i, e.line) for i in e.opts[sides[0]].split(","))
         if sides[0] != "over" and len(cols) > 1:
-            raise MultigramError(f"note {sides[0]}= takes one participant; over= takes several", e.line)
+            raise MgramError(f"note {sides[0]}= takes one participant; over= takes several", e.line)
         return sides[0], (cols[0], cols[-1])
 
     def fragment(g, parent):
@@ -511,7 +511,7 @@ def lifelines(scene, lay, top):
 def build(model, dtype, theme, title="diagram", prepare=None, under=None):
     """prepare(lay) runs before the columns, under(scene, lay, labels) draws below the lifelines."""
     if model.texts:
-        raise MultigramError("a sequence diagram takes no 'text at'; write a note", model.texts[0].line)
+        raise MgramError("a sequence diagram takes no 'text at'; write a note", model.texts[0].line)
     lay = Layout(model, dtype, theme, lanes(model, theme))
     walk(lay)
     if prepare:

@@ -1,12 +1,12 @@
 import re
 import pytest
 
-import multigram
-from multigram import scene as sc
-from multigram import theme as th
-from multigram.geometry import rounded
-from multigram.cli import main
-from multigram.svg import classes
+import mgram
+from mgram import scene as sc
+from mgram import theme as th
+from mgram.geometry import rounded
+from mgram.cli import main
+from mgram.svg import classes
 from test_golden import EXAMPLES, ROOT
 
 NIGHT = '[palette]\nfg = "#EEEEEE"\nbg = "#101010"\n'
@@ -30,9 +30,9 @@ def test_load_file(tmp_path):
                                '[fonts]\nhtml = "Inter"\n[styles]\nframe = "fill:none;stroke:{fg}"\n'))
     assert t.font_size == 13 and t.palette["bg"] == th.PALETTE["bg"]
     assert t.palette["fg"] == "#EEEEEE" and t.fonts["html"] == "Inter" and t.fonts["file"] == th.FONTS["file"]
-    svg = multigram.render(DFD, theme=t).svg
+    svg = mgram.render(DFD, theme=t).svg
     assert ".mg .boundary{fill:none;stroke:#FF8A80" in svg and "font-size:13px" in svg
-    assert "#000001" in multigram.render(DFD, theme=str(toml(tmp_path, '[palette]\nfg = "#000001"\n'))).svg
+    assert "#000001" in mgram.render(DFD, theme=str(toml(tmp_path, '[palette]\nfg = "#000001"\n'))).svg
 
 
 @pytest.mark.parametrize("text, msg", [
@@ -44,25 +44,25 @@ def test_load_file(tmp_path):
     ("corner_radius = -1\n", "corner_radius must be a number of 0 or more"),
 ])
 def test_file_errors(tmp_path, text, msg):
-    with pytest.raises(multigram.MultigramError, match=re.escape(msg)):
+    with pytest.raises(mgram.MgramError, match=re.escape(msg)):
         th.load(toml(tmp_path, text))
 
 
 def test_unknown_theme():
-    with pytest.raises(multigram.MultigramError, match="theme 'neon'.*give default or a .toml file"):
+    with pytest.raises(mgram.MgramError, match="theme 'neon'.*give default or a .toml file"):
         th.load("neon")
 
 
 @pytest.mark.parametrize("path", EXAMPLES, ids=lambda p: p.stem)
 def test_css_only_used_classes(path):
-    d = multigram.render(path.read_text(encoding="utf-8"), base=path.parent)
+    d = mgram.render(path.read_text(encoding="utf-8"), base=path.parent)
     css = set(re.findall(r"^\.mg \.([\w-]+)\{", d.svg, re.M))
     assert css == classes(d.scene.items) & set(d.theme.styles)
 
 
 def test_inline_background(tmp_path):
-    assert 'fill="#' not in multigram.render(DFD).svg_inline
-    night = multigram.render(DFD, theme=toml(tmp_path, NIGHT))
+    assert 'fill="#' not in mgram.render(DFD).svg_inline
+    night = mgram.render(DFD, theme=toml(tmp_path, NIGHT))
     assert 'fill="#101010"' in night.svg_inline and 'fill="#101010"' in night.svg
 
 
@@ -75,16 +75,16 @@ def test_cli_theme(tmp_path, capsys):
         assert e.value.code == 0 and "#101010" in capsys.readouterr().out
     with pytest.raises(SystemExit) as e:
         main(["render", str(src), "--theme", str(tmp_path / "none.toml")])
-    assert e.value.code == 2 and "multigram: theme" in capsys.readouterr().err
+    assert e.value.code == 2 and "mgram: theme" in capsys.readouterr().err
 
 
 def test_sphinx_theme(tmp_path):
     pytest.importorskip("sphinx")
     from test_sphinx import build, project
     src = project(tmp_path, {"t.toml": '[palette]\nfg = "#000001"\n', "night.toml": NIGHT, "index.rst": (
-        "T\n=\n\n.. multigram::\n\n" + "".join(f"   {line}\n" for line in DFD.splitlines())
-        + "\n.. multigram-catalog:: dfd\n   :theme: night.toml\n")})
-    (src / "conf.py").write_text('extensions = ["multigram.sphinx"]\nmultigram_theme = "t.toml"\n')
+        "T\n=\n\n.. mgram::\n\n" + "".join(f"   {line}\n" for line in DFD.splitlines())
+        + "\n.. mgram-catalog:: dfd\n   :theme: night.toml\n")})
+    (src / "conf.py").write_text('extensions = ["mgram.sphinx"]\nmgram_theme = "t.toml"\n')
     assert build(src, tmp_path / "out") == ""
     html = (tmp_path / "out/html/index.html").read_text()
     first, second = html.split("dfd catalog")[0:2]
@@ -96,22 +96,22 @@ def test_sphinx_theme(tmp_path):
 
 
 def test_inline_svg_scopes_css(tmp_path):
-    pkt = multigram.render("packet\nfield a bits=8 : A\n").svg_inline
-    lay = multigram.render("layers\nlayer : L | rule {\n  cell : C\n}\n").svg_inline
-    cmp_ = multigram.render("component\nlayer l : L {\n  component a : A\n}\n").svg_inline
+    pkt = mgram.render("packet\nfield a bits=8 : A\n").svg_inline
+    lay = mgram.render("layers\nlayer : L | rule {\n  cell : C\n}\n").svg_inline
+    cmp_ = mgram.render("component\nlayer l : L {\n  component a : A\n}\n").svg_inline
     t1, t2, t3 = (re.search(r'class="mg (mg-[0-9a-f]{8})"', s).group(1) for s in (pkt, lay, cmp_))
     assert len({t1, t2, t3}) == 3
     assert f".{t1} .cell{{" in pkt and f".{t2} .cell{{" in lay
     assert f".{t2} .layer{{" in lay and f".{t3} .layer{{" in cmp_
     assert ".mg .cell{" not in pkt and ".mg .cell{" not in lay and ".mg .layer{" not in cmp_
-    assert pkt == multigram.render("packet\nfield a bits=8 : A\n").svg_inline
-    night = multigram.render(DFD, theme=toml(tmp_path, NIGHT)).svg_inline
-    assert re.search(r'class="mg (mg-[0-9a-f]{8})"', multigram.render(DFD).svg_inline).group(1) != \
+    assert pkt == mgram.render("packet\nfield a bits=8 : A\n").svg_inline
+    night = mgram.render(DFD, theme=toml(tmp_path, NIGHT)).svg_inline
+    assert re.search(r'class="mg (mg-[0-9a-f]{8})"', mgram.render(DFD).svg_inline).group(1) != \
         re.search(r'class="mg (mg-[0-9a-f]{8})"', night).group(1)
 
 
 def test_text_inside_an_outline_has_no_halo():
-    svg = multigram.render("component\ncomponent a : Alpha\ncomponent b : Beta\nuses a -> b : gamma\n").svg
+    svg = mgram.render("component\ncomponent a : Alpha\ncomponent b : Beta\nuses a -> b : gamma\n").svg
     assert svg.count(">Alpha</text>") == 1 and svg.count(">gamma</text>") == 2
 
 
@@ -132,10 +132,10 @@ def line_paths(d):
 
 def test_corner_radius_per_type_and_theme(tmp_path):
     text = STATE.read_text(encoding="utf-8")
-    rounded_, sharp = multigram.render(text), multigram.render(text, theme=toml(tmp_path, "corner_radius = 0\n"))
+    rounded_, sharp = mgram.render(text), mgram.render(text, theme=toml(tmp_path, "corner_radius = 0\n"))
     assert rounded_.theme.corner_radius == th.ROUND and "A8,8 0 0" in rounded_.svg
     assert not line_paths(sharp) and "A8,8" not in sharp.svg
-    assert "A3,3 0 0" in multigram.render(text, theme=toml(tmp_path, "corner_radius = 3\n")).svg
+    assert "A3,3 0 0" in mgram.render(text, theme=toml(tmp_path, "corner_radius = 3\n")).svg
     assert [(w.id, w.pts) for w in rounded_.scene.lines] == [(w.id, w.pts) for w in sharp.scene.lines]
     assert rounded_.findings == sharp.findings
 
@@ -143,7 +143,7 @@ def test_corner_radius_per_type_and_theme(tmp_path):
 @pytest.mark.parametrize("path", [p for p in EXAMPLES if p.parent.name in ("hydraulic", "sequence")],
                          ids=lambda p: p.stem)
 def test_sharp_types(path):
-    d = multigram.render(path.read_text(encoding="utf-8"), base=path.parent)
+    d = mgram.render(path.read_text(encoding="utf-8"), base=path.parent)
     assert d.theme.corner_radius == 0 and not line_paths(d)
 
 
@@ -151,8 +151,8 @@ def test_accent_tints_the_greys(tmp_path):
     t = th.load(toml(tmp_path, '[palette]\naccent = "#3A6EA5"\n'))
     p = t.palette
     assert p == dict(th.PALETTE, accent="#3A6EA5", surface="#EDF2F7", line="#9CB6D2", muted="#3A5470")
-    assert t.for_type(multigram.registry.types()["hydraulic"]).palette["rl"] == "#1565C0"
-    assert ".mg .boundary{fill:none;stroke:#C62828" in multigram.render(DFD, theme=t).svg
+    assert t.for_type(mgram.registry.types()["hydraulic"]).palette["rl"] == "#1565C0"
+    assert ".mg .boundary{fill:none;stroke:#C62828" in mgram.render(DFD, theme=t).svg
     assert th.parse({}).palette == th.DEFAULT.palette == th.PALETTE
 
 
@@ -168,7 +168,7 @@ def test_accent_explicit_keys_win(tmp_path):
                                                       "with accent"),
 ])
 def test_accent_errors(tmp_path, text, msg):
-    with pytest.raises(multigram.MultigramError, match=re.escape(msg)):
+    with pytest.raises(mgram.MgramError, match=re.escape(msg)):
         th.load(toml(tmp_path, text))
 
 
@@ -191,17 +191,17 @@ def test_highlight_tints_its_fill(tmp_path):
     ("packet\nfield bits=8 highlight : A\n", "hl-fill"),
 ])
 def test_highlight(text, cls):
-    d = multigram.render(text)
+    d = mgram.render(text)
     assert cls in classes(d.scene.items) and ".mg .hl" in d.svg
-    assert ".mg .hl" not in multigram.render(text.replace(" highlight", "")).svg
+    assert ".mg .hl" not in mgram.render(text.replace(" highlight", "")).svg
 
 
 def test_highlight_only_on_boxes():
-    with pytest.raises(multigram.MultigramError, match="initial has no option highlight"):
-        multigram.render("state\ninitial s highlight\n")
+    with pytest.raises(mgram.MgramError, match="initial has no option highlight"):
+        mgram.render("state\ninitial s highlight\n")
 
 
 def test_no_halo_on_filled_tabs():
-    svg = multigram.render("sequence\nparticipant a\nparticipant b\nloop : x {\n  call a -> b : go\n}\n"
+    svg = mgram.render("sequence\nparticipant a\nparticipant b\nloop : x {\n  call a -> b : go\n}\n"
                            "divider : reset\n").svg
     assert svg.count(">loop</text>") == 1 and svg.count(">reset</text>") == 1 and svg.count(">go</text>") == 2

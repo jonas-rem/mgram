@@ -1,17 +1,17 @@
 """Ported from techdoc_hydraulic/tests/test_hplan.py."""
 import pytest
 
-import multigram
-from multigram import MultigramError
+import mgram
+from mgram import MgramError
 
 
 def messages(body):
-    return [f.message for f in multigram.render("hydraulic\n" + body).findings]
+    return [f.message for f in mgram.render("hydraulic\n" + body).findings]
 
 
 def test_catalog_has_every_symbol():
-    svg = multigram.catalog("hydraulic").svg
-    for kind in multigram.get_type("hydraulic").elements:
+    svg = mgram.catalog("hydraulic").svg
+    for kind in mgram.get_type("hydraulic").elements:
         assert f">{kind}<" in svg
 
 
@@ -30,7 +30,7 @@ def test_valve_merge_reverses_flow():
 @pytest.mark.parametrize("kind, y", [("combi", 1), ("hygiene", 3)])
 def test_zirk_port(kind, y):
     body = f"{kind} k at 4,8{{}}\nconn z at 9,{y} rot=180\nzirk z.p -> k.zirk via 5,{y}"
-    with pytest.raises(MultigramError, match="no port 'zirk'"):
+    with pytest.raises(MgramError, match="no port 'zirk'"):
         messages(body.format(""))
     assert not any("zirk" in x for x in messages(body.format(" zirk")))
 
@@ -51,7 +51,7 @@ def test_separator_flow_direction():
 
 
 def test_wrong_pipe_kind_on_port():
-    d = multigram.render("hydraulic\nheatpump wp at 2,4\nufh f at 10,4\nrl wp.vl -> f.vl\nrl f.rl -> wp.rl")
+    d = mgram.render("hydraulic\nheatpump wp at 2,4\nufh f at 10,4\nrl wp.vl -> f.vl\nrl f.rl -> wp.rl")
     f = next(f for f in d.findings if "expects a vl pipe" in f.message)
     assert (f.check, f.line) == ("pipe-kind", 4)
 
@@ -61,7 +61,7 @@ def test_unconnected_port():
 
 
 def test_pipe_through_component():
-    d = multigram.render("hydraulic\nconn a at 0,4\nconn b at 10,4 rot=180\npump p at 5,4 rot=90\nvl a.p -> b.p")
+    d = mgram.render("hydraulic\nconn a at 0,4\nconn b at 10,4 rot=180\npump p at 5,4 rot=90\nvl a.p -> b.p")
     f = next(f for f in d.findings if f.check == "through")
     assert "runs through pump p near 0.2,4 -> 9.8,4" in f.message and f.line == 5 and "via" in f.fix
 
@@ -90,15 +90,15 @@ def test_sensor_off_pipe():
 
 
 def test_el_lines_end_on_heatpump_box():
-    d = multigram.render("hydraulic\nheatpump wp at 3,5\nsensor t at 4,1 stem=0\nel t -> wp")
+    d = mgram.render("hydraulic\nheatpump wp at 3,5\nsensor t at 4,1 stem=0\nel t -> wp")
     assert d.layout.connections[0].pts[-1] == (4 * 20, 3 * 20)
     assert any("next to a pipe port" in x
                for x in messages("heatpump wp at 3,5\nsensor t at 8,4 stem=0 side=w\nel t -> wp"))
 
 
 def test_hydraulic_pipe_needs_heatpump_port():
-    with pytest.raises(MultigramError, match="only el lines end on its edge"):
-        multigram.render("hydraulic\nheatpump wp at 3,5\nconn c at 8,4 rot=180\nvl wp -> c.p")
+    with pytest.raises(MgramError, match="only el lines end on its edge"):
+        mgram.render("hydraulic\nheatpump wp at 3,5\nconn c at 8,4 rot=180\nvl wp -> c.p")
 
 
 @pytest.mark.parametrize("body, msg", [
@@ -116,8 +116,8 @@ def test_hydraulic_pipe_needs_heatpump_port():
     ("heatpump a at 1,1\nheatpump b at 9,1\nel a -> b", "between two outlines"),
 ])
 def test_errors(body, msg):
-    with pytest.raises(MultigramError, match=msg):
-        multigram.render("hydraulic\n" + body)
+    with pytest.raises(MgramError, match=msg):
+        mgram.render("hydraulic\n" + body)
 
 
 def test_allow_suppresses_one_check():
@@ -126,7 +126,7 @@ def test_allow_suppresses_one_check():
 
 
 def test_area_group_frame():
-    d = multigram.render("hydraulic\narea hr : Boiler room {\n pump p at 2,2\n pump q at 6,2\n}\nvl p.out -> q.in\n"
+    d = mgram.render("hydraulic\narea hr : Boiler room {\n pump p at 2,2\n pump q at 6,2\n}\nvl p.out -> q.in\n"
                          "allow port : test")
     (fr,) = d.scene.frames
     assert fr.id == "hr" and fr.members == ["p", "q"]

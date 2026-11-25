@@ -1,11 +1,11 @@
 import pytest
 
-import multigram
-from multigram import MultigramError
+import mgram
+from mgram import MgramError
 
 
 def render(body, head="layers\n", **kw):
-    return multigram.render(head + body, **kw)
+    return mgram.render(head + body, **kw)
 
 
 def checks(body):
@@ -89,9 +89,9 @@ def test_size_overflow_is_reported():
     ("layer : A | r {\n  cell a\n  cell b\n}\nflow a -> b\n", "unknown connection kind"),
 ])
 def test_errors(body, msg):
-    with pytest.raises(MultigramError, match=msg):
+    with pytest.raises(MgramError, match=msg):
         render(body)
 
 
 def test_catalog_renders_without_findings():
-    assert multigram.catalog("layers").findings == []
+    assert mgram.catalog("layers").findings == []

@@ -4,19 +4,19 @@ from pathlib import Path
 
 import pytest
 
-import multigram
-from multigram import MultigramError, labels, parse, registry
-from multigram.geometry import crossing, rect_ov, seg_hits, union
-from multigram.check import size
-from multigram import scene as sc
-from multigram.theme import DEFAULT
+import mgram
+from mgram import MgramError, labels, parse, registry
+from mgram.geometry import crossing, rect_ov, seg_hits, union
+from mgram.check import size
+from mgram import scene as sc
+from mgram.theme import DEFAULT
 
 
 EXAMPLES = Path(__file__).parent.parent / "examples"
 
 
 def render(text):
-    return multigram.render(text)
+    return mgram.render(text)
 
 
 def checks(text):
@@ -31,7 +31,7 @@ def test_help_example_renders_clean(name):
 def test_continuation_lines_extend_the_label():
     m = parse("class\nclass a : A\n  | + x: int\n  # a comment\n  | + f(): void\nclass b\n")
     assert m.elements["a"].label == ["A", "+ x: int", "+ f(): void"] and m.elements["a"].line == 2
-    with pytest.raises(MultigramError, match="continues a label") as e:
+    with pytest.raises(MgramError, match="continues a label") as e:
         parse("class\nclass a\n | + x: int\n")
     assert e.value.line == 3
 
@@ -96,7 +96,7 @@ def test_default_direction_and_flag_horizontal():
     assert p["a"].y < p["b"].y and p["a"].x == p["b"].x
     p = render(src.replace("component\n", "component horizontal\n", 1)).layout.elements
     assert p["a"].x < p["b"].x
-    with pytest.raises(MultigramError, match="no flag vertical"):
+    with pytest.raises(MgramError, match="no flag vertical"):
         render(src.replace("component\n", "component vertical\n", 1))
 
 
@@ -107,7 +107,7 @@ def test_transition_to_a_composite_ends_on_its_frame():
     into, out = d.layout.connections[2:]
     assert into.pts[-1][1] == frame[1] and out.pts[0][1] == frame[1]
     assert d.findings == []
-    with pytest.raises(MultigramError, match="ends at an element"):
+    with pytest.raises(MgramError, match="ends at an element"):
         render("class\npackage p {\n class a\n}\nclass b\nassociation b -> p\n")
 
 
@@ -186,7 +186,7 @@ def test_ports_on_a_side_follow_the_direction_of_their_lines():
 
 @pytest.mark.parametrize("path", sorted(EXAMPLES.glob("*/*.mgram")), ids=lambda p: p.stem)
 def test_frame_label_sits_left_unless_a_line_enters_there(path):
-    d = multigram.render(path.read_text())
+    d = mgram.render(path.read_text())
     if not d.layout or not hasattr(d.layout, "frames"):
         return
     for box, g, lab in d.layout.frames:

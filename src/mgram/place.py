@@ -18,7 +18,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field
 
-from .dsl import MultigramError
+from .dsl import MgramError
 from .text import width
 
 GAP = 2.5  # minimum gap between two columns
@@ -58,7 +58,7 @@ Layout (placer)
   Common hints: row=0 on the element that should be on top, col=N+1 to move
   a unit after the unit in column N.
 
-  Freeze: `multigram freeze FILE` writes col and row on each element and
+  Freeze: `mgram freeze FILE` writes col and row on each element and
   group and leaves the render as it is; then change single values, and the
   spacing follows. `at X,Y` on every element is the manual mode. `via` fixes
   a route that the router cannot find and stays the exception.
@@ -510,7 +510,7 @@ def read_hints(model):
         except (TypeError, ValueError):
             col = -1
         if col is not None and col < 0:
-            raise MultigramError(f"{u.kind} {u.id}: col must be an integer >= 0 and row a number", u.line)
+            raise MgramError(f"{u.kind} {u.id}: col must be an integer >= 0 and row a number", u.line)
         out[u.id] = (col, row)
     return out
 
@@ -644,7 +644,7 @@ def layered(model, dtype, boxes, theme):
         layers_of = [nodes[i].layer for i in ids]
         if len(set(layers_of)) < len(ids):
             a, b = next((x, y) for x in ids for y in ids if x != y and nodes[x].layer == nodes[y].layer)
-            raise MultigramError(f"align: {a} and {b} share a column, so they cannot share an axis; "
+            raise MgramError(f"align: {a} and {b} share a column, so they cannot share an axis; "
                                  f"give one of them another col=", n)
         first = min(ids, key=lambda i: next(k for k, u in enumerate(seq[parent(model, i)]) if u == i))
         axis.update({i: [first] + [x for x in ids if x != first] for i in ids})

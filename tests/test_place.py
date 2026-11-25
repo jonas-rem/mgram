@@ -1,7 +1,7 @@
 import pytest
 
-import multigram
-from multigram import MultigramError, parse, place
+import mgram
+from mgram import MgramError, parse, place
 
 
 def test_statement_order_keeps_the_first_flow_of_a_cycle():
@@ -64,7 +64,7 @@ def test_pack_puts_a_parent_where_the_lines_to_both_children_run_straight():
 
 
 def test_read_hints_rejects_a_bad_col():
-    with pytest.raises(MultigramError, match="col must be an integer"):
+    with pytest.raises(MgramError, match="col must be an integer"):
         place.read_hints(parse("dfd\nprocess p col=x : P\n"))
 
 
@@ -95,7 +95,7 @@ transition c -> a : back
 
 
 def test_align_puts_the_centres_on_one_axis():
-    d = multigram.render(ALIGNED)
+    d = mgram.render(ALIGNED)
     xs = {round((s.box[0] + s.box[2]) / 2, 1) for s in d.scene.elements if s.id in "sabc"}
     assert len(xs) == 1
 
@@ -106,10 +106,10 @@ def test_align_puts_the_centres_on_one_axis():
     ("align b x", "share a column"),
 ])
 def test_align_errors(src, msg):
-    with pytest.raises(multigram.MultigramError, match=msg):
-        multigram.render(ALIGNED.replace("align s a b c", src))
+    with pytest.raises(mgram.MgramError, match=msg):
+        mgram.render(ALIGNED.replace("align s a b c", src))
 
 
 def test_align_needs_the_placer():
-    with pytest.raises(multigram.MultigramError, match="align needs the placer"):
-        multigram.render("sequence\nparticipant a : A\nparticipant b : B\nalign a b\n")
+    with pytest.raises(mgram.MgramError, match="align needs the placer"):
+        mgram.render("sequence\nparticipant a : A\nparticipant b : B\nalign a b\n")

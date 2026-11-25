@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from multigram.cli import main
+from mgram.cli import main
 
 GOOD = "hydraulic\nconn a at 0,4\nconn b at 10,4 rot=180\nvl a.p -> b.p\n"
 

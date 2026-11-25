@@ -7,7 +7,7 @@ import re
 from dataclasses import dataclass, field, replace
 
 from .. import scene as sc
-from ..dsl import Group, MultigramError, anonymous
+from ..dsl import Group, MgramError, anonymous
 from ..geometry import inset, lbox, num, parallel_gap, rect_ov, rounded, seg_hits
 from ..grid import arrow, detail_marker, draw_label
 from ..labels import Label, label_size
@@ -103,16 +103,16 @@ class Layout:
 def make_axis(model):
     axes = [e for e in model.elements.values() if e.kind == "axis"]
     if len(axes) > 1:
-        raise MultigramError(f"one axis per chart; the first is in line {axes[0].line}", axes[1].line)
+        raise MgramError(f"one axis per chart; the first is in line {axes[0].line}", axes[1].line)
     a = axes[0] if axes else None
     timed = [e for e in model.elements.values() if e.kind in TIMED]
     dates = any(DATE_RE.match(str(e.opts.get(k, ""))) for e in timed for k in ("start", "end"))
     unit = a.opts.get("unit") if a else None
     if unit is not None and unit not in UNITS:
-        raise MultigramError(f"axis unit={unit}: expected ms, s, min, h, d or w; a chart with dates needs no unit",
+        raise MgramError(f"axis unit={unit}: expected ms, s, min, h, d or w; a chart with dates needs no unit",
                              a.line)
     if unit and dates:
-        raise MultigramError("a chart with dates takes no unit; leave out unit=", a.line)
+        raise MgramError("a chart with dates takes no unit; leave out unit=", a.line)
     if dates:
         unit = "date"
     elif not unit:
@@ -124,7 +124,7 @@ def make_axis(model):
     if a and "step" in a.opts:
         ax.step = value(ax, a.opts["step"], a.line, "step", False)
         if ax.step <= 0:
-            raise MultigramError("axis step= must be positive", a.line)
+            raise MgramError("axis step= must be positive", a.line)
     return ax
 
 
@@ -135,13 +135,13 @@ def value(ax, tok, line, what, point):
         try:
             return float(dt.date.fromisoformat(tok).toordinal())
         except ValueError:
-            raise MultigramError(f"{what}={tok} is not a date", line) from None
+            raise MgramError(f"{what}={tok} is not a date", line) from None
     m = VALUE_RE.match(tok)
     if not m:
-        raise MultigramError(f"{what}={tok}: expected a {'time' if point else 'duration'} like 120ms, 1.5s, "
+        raise MgramError(f"{what}={tok}: expected a {'time' if point else 'duration'} like 120ms, 1.5s, "
                              f"2min, 1h, 3d, 2w" + (" or a date like 2026-11-15" if point else ""), line)
     if point and ax.unit == "date":
-        raise MultigramError(f"{what}={tok}: the axis has dates; write a date like 2026-11-15 or after=<id>", line)
+        raise MgramError(f"{what}={tok}: the axis has dates; write a date like 2026-11-15 or after=<id>", line)
     v = float(m.group(1))
     return v * UNITS[m.group(2)] / ax.factor if m.group(2) else v
 
@@ -154,7 +154,7 @@ def resolve(lay):
 
     def end_of(i, line):
         if i not in lay.items:
-            raise MultigramError(f"after={i}: no task, bar, milestone, marker or window has the id '{i}'", line)
+            raise MgramError(f"after={i}: no task, bar, milestone, marker or window has the id '{i}'", line)
         timing(lay.items[i])
         return lay.items[i].t1
 
@@ -164,20 +164,20 @@ def resolve(lay):
             return
         if state.get(e.id) == "busy":
             loop = " -> ".join(x.el.id for x in chain[chain.index(it):] + [it])
-            raise MultigramError(f"the start of {e.id} depends on itself: {loop}", e.line)
+            raise MgramError(f"the start of {e.id} depends on itself: {loop}", e.line)
         state[e.id] = "busy"
         chain.append(it)
         flags = [k for k in o if o[k] is True and k not in HIGHLIGHT]
         if flags:
-            raise MultigramError(f"{e.kind}: write {', '.join(k + '=...' for k in flags)}", e.line)
+            raise MgramError(f"{e.kind}: write {', '.join(k + '=...' for k in flags)}", e.line)
         if "start" in o and "after" in o:
-            raise MultigramError(f"{e.kind} {e.id}: start= or after=, not both", e.line)
+            raise MgramError(f"{e.kind} {e.id}: start= or after=, not both", e.line)
         if "start" in o:
             t0 = value(ax, o["start"], e.line, "start", True)
         elif "after" in o:
             m = AFTER_RE.match(o["after"])
             if not m:
-                raise MultigramError(f"after={o['after']}: expected after=<id>, after=<id>,<id> or after=<id>+5ms",
+                raise MgramError(f"after={o['after']}: expected after=<id>, after=<id>,<id> or after=<id>+5ms",
                                      e.line)
             off = value(ax, m.group(3), e.line, "after", False) * (-1 if m.group(2) == "-" else 1) if m.group(2) else 0
             t0 = max(end_of(i, e.line) for i in m.group(1).split(",")) + off
@@ -187,13 +187,13 @@ def resolve(lay):
             timing(it.prev)
             t0 = it.prev.t1
         elif ax.unit == "date" or e.kind in NOTES:
-            raise MultigramError(f"{e.kind} {'' if anonymous(e) else e.id + ' '}needs start= or after=<id>", e.line)
+            raise MgramError(f"{e.kind} {'' if anonymous(e) else e.id + ' '}needs start= or after=<id>", e.line)
         else:
             t0 = 0.0
         if it.point:
             t1 = t0
         elif "dur" in o and "end" in o:
-            raise MultigramError(f"{e.kind} {e.id}: dur= or end=, not both", e.line)
+            raise MgramError(f"{e.kind} {e.id}: dur= or end=, not both", e.line)
         elif "dur" in o or "end" in o:
             t1 = t0 + value(ax, o["dur"], e.line, "dur", False) if "dur" in o else value(ax, o["end"], e.line, "end",
                                                                                           True)
@@ -201,15 +201,15 @@ def resolve(lay):
                 lay.issues["duration"].append((e.line, f"{e.kind} {e.id} ends at {ax.fmt(t1)}, not after its start "
                                                f"{ax.fmt(t0)}", "make dur= positive, or end= later than the start"))
         else:
-            raise MultigramError(f"{e.kind} {e.id} needs dur=<duration> or end=<time>", e.line)
+            raise MgramError(f"{e.kind} {e.id} needs dur=<duration> or end=<time>", e.line)
         it.t0, it.t1, it.starts = t0, max(t1, t0), [t0]
         if "every" in o or "count" in o:
             if not ("every" in o and "count" in o) or not str(o["count"]).isdigit() or int(o["count"]) < 1:
-                raise MultigramError(f"{e.kind} {e.id}: a repeated bar takes every=<duration> and count=<n>, "
+                raise MgramError(f"{e.kind} {e.id}: a repeated bar takes every=<duration> and count=<n>, "
                                      "n at least 1", e.line)
             every = value(ax, o["every"], e.line, "every", False)
             if every <= 0:
-                raise MultigramError(f"every={o['every']} must be positive", e.line)
+                raise MgramError(f"every={o['every']} must be positive", e.line)
             it.starts = [t0 + k * every for k in range(int(o["count"]))]
         chain.pop()
         state[e.id] = "done"
@@ -240,22 +240,22 @@ def rows(lay):
             inside = f"inside {parent.kind} (line {parent.line})" if parent else ""
             if isinstance(u, Group):
                 if parent and (u.kind == "section" or parent.kind == "lane"):
-                    raise MultigramError(f"{u.kind} {inside}: a section holds tasks, lanes and milestones, a lane "
+                    raise MgramError(f"{u.kind} {inside}: a section holds tasks, lanes and milestones, a lane "
                                          "holds bars and milestones", u.line)
                 lay.rows.append(Row(u.label, u.id, u.kind, u.line, INDENT if parent else 0))
                 walk(u.id, u)
             elif u.kind in ("axis", *NOTES):
                 if parent:
-                    raise MultigramError(f"{u.kind} {inside}: write it outside sections and lanes", u.line)
+                    raise MgramError(f"{u.kind} {inside}: write it outside sections and lanes", u.line)
                 if u.kind in NOTES:
                     add(u, None, None)
             elif parent and parent.kind == "lane":
                 if u.kind == "task":
-                    raise MultigramError("a lane holds bars and milestones; write 'bar' (a task has a row of its "
+                    raise MgramError("a lane holds bars and milestones; write 'bar' (a task has a row of its "
                                          "own)", u.line)
                 prev = add(u, lay.rows[-1], prev)
             elif u.kind == "bar":
-                raise MultigramError("a bar belongs in a lane { }; a task has a row of its own", u.line)
+                raise MgramError("a bar belongs in a lane { }; a task has a row of its own", u.line)
             else:
                 row = Row(u.label or ([] if anonymous(u) else [u.id]), u.id, u.kind, u.line, INDENT if parent else 0)
                 lay.rows.append(row)
@@ -263,7 +263,7 @@ def rows(lay):
 
     walk(None, None)
     if not any(it.row for it in lay.items.values()):
-        raise MultigramError("a gantt chart needs a row: 'task <id> start=0 dur=10 : label' or 'lane : label { bar "
+        raise MgramError("a gantt chart needs a row: 'task <id> start=0 dur=10 : label' or 'lane : label { bar "
                              "... }'", 1)
 
 
@@ -418,12 +418,12 @@ def routes(lay, shapes, labels):
     space, out = lay.theme.min_space, []
     for c in lay.model.connections:
         if c.a.port or c.b.port or c.vias or c.label:
-            raise MultigramError("write 'dep <a> -> <b>' without ports, via or label", c.line)
+            raise MgramError("write 'dep <a> -> <b>' without ports, via or label", c.line)
         a, b = (lay.items.get(r.id) for r in (c.a, c.b))
         for r, it in ((c.a, a), (c.b, b)):
             if it is None or not it.row:
                 what = f"{r.id} is a {it.el.kind}" if it else f"no element has the id '{r.id}'"
-                raise MultigramError(f"dep ends at a task, bar or milestone; {what}", c.line)
+                raise MgramError(f"dep ends at a task, bar or milestone; {what}", c.line)
         if b.t0 < a.t1 - EPS:
             lay.issues["dep-order"].append((c.line, f"dep {a.el.id} -> {b.el.id} points back in time: {b.el.id} "
                                             f"starts at {lay.axis.fmt(b.t0)}, before {a.el.id} ends at "
@@ -522,7 +522,7 @@ def marked(cls, opts):
 
 def build(model, dtype, theme, title="diagram"):
     if model.texts:
-        raise MultigramError("a gantt chart takes no 'text at'; write a marker", model.texts[0].line)
+        raise MgramError("a gantt chart takes no 'text at'; write a marker", model.texts[0].line)
     lay = Layout(model, dtype, theme, make_axis(model))
     rows(lay)
     resolve(lay)

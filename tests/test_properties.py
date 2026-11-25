@@ -17,13 +17,13 @@ from pathlib import Path
 
 import pytest
 
-import multigram
-from multigram.check import CHECKS
-from multigram.labels import SIDES as LABEL_SIDES
-from multigram.place import downward
-from multigram.scene import Shape
+import mgram
+from mgram.check import CHECKS
+from mgram.labels import SIDES as LABEL_SIDES
+from mgram.place import downward
+from mgram.scene import Shape
 
-TYPES = [n for n, t in multigram.diagram_types().items() if t.placer]
+TYPES = [n for n, t in mgram.diagram_types().items() if t.placer]
 WORDS = ["data", "config", "readings", "MQTT/TLS", "firmware image", "log", "x", "status report", "user input",
          "a rather long label text", "ack", "[ok]", "retry / reset counter"]
 BUDGET = 20  # seconds per render
@@ -64,7 +64,7 @@ def element_opts(rng, kind, dtype, hint):
 
 def generate(name, seed, flat=False, hint=0.15):
     """Source text of a random diagram of type `name`; flat: without groups; hint: share of col and row hints."""
-    rng, dtype = random.Random(seed), multigram.get_type(name)
+    rng, dtype = random.Random(seed), mgram.get_type(name)
     kinds, gkinds = list(dtype.elements.values()), list(dtype.groups)
     groups = {}  # id -> (kind, parent)
     for i in range(rng.choice([0, 0, 1, 2, 3]) if gkinds and not flat else 0):
@@ -76,7 +76,7 @@ def generate(name, seed, flat=False, hint=0.15):
             els[f"e{len(els)}"] = g
     rows = [" ".join([name] + [f for f in dtype.flags if rng.random() < 0.3])]
     if rng.random() < 0.3:
-        rows.append(f"size {rng.choice(multigram.SIZES)}")
+        rows.append(f"size {rng.choice(mgram.SIZES)}")
 
     def block(parent, depth):
         units = [("g", g) for g, (_, p) in groups.items() if p == parent] + [("e", e) for e, p in els.items()
@@ -132,7 +132,7 @@ def budget(seconds=BUDGET):
 @lru_cache(maxsize=None)
 def render(src):
     with budget():
-        return multigram.render(src)
+        return mgram.render(src)
 
 
 # ---------------------------------------------------------------- independent geometry
@@ -284,7 +284,7 @@ def hints_order(d):
     m = d.model
     if m.groups:
         return
-    i = 1 if downward(m, multigram.get_type(m.type)) else 0
+    i = 1 if downward(m, mgram.get_type(m.type)) else 0
     mid = {s.id: ((s.box[i] + s.box[i + 2]) / 2, (s.box[1 - i] + s.box[3 - i]) / 2) for s in d.scene.elements}
     hinted = [(int(e.opts["col"]), e.id) for e in m.elements.values() if "col" in e.opts]
     for ca, a in hinted:
@@ -336,16 +336,16 @@ def test_render_is_sound(case):
 def test_freeze_keeps_the_render(case):
     src = generate(*case)
     with about(src, *case):
-        frozen = multigram.freeze(src)
+        frozen = mgram.freeze(src)
         assert render(frozen).svg == render(src).svg, f"render changes after freeze:\n{frozen}"
-        assert multigram.freeze(frozen) == frozen, "freeze is not idempotent"
+        assert mgram.freeze(frozen) == frozen, "freeze is not idempotent"
 
 
 def test_comment_changes_only_line_numbers(case):
     src = generate(*case)
     head, rest = src.split("\n", 1)
     with about(src, *case):
-        d, e = render(src), multigram.render(f"{head}\n# comment\n\n{rest}")
+        d, e = render(src), mgram.render(f"{head}\n# comment\n\n{rest}")
         assert e.svg == d.svg, "the SVG changes after a comment line (or render is not deterministic)"
         assert shifted(e.findings, 2) == shifted(d.findings, 0)
 
@@ -361,7 +361,7 @@ def test_separate_keeps_the_semantic_findings(dfd_seed):
     head, rest = src.split("\n", 1)
     words = head.split()
     other = " ".join([w for w in words if w != "separate"] + ([] if "separate" in words else ["separate"]))
-    sem = {c.name for c in multigram.get_type("dfd").checks}
+    sem = {c.name for c in mgram.get_type("dfd").checks}
 
     def semantic(d):  # the first flow of a shared line is named a <-> b
         return sorted((f.check, f.line, f.message.replace(" <-> ", " -> ")) for f in d.findings if f.check in sem)
@@ -371,8 +371,8 @@ def test_separate_keeps_the_semantic_findings(dfd_seed):
 
 def test_render_does_not_depend_on_the_hash_seed():
     cases = [(t, s) for t in TYPES for s in range(2)]
-    code = ("import hashlib, sys; sys.path.insert(0, sys.argv[1]); import multigram, test_properties as t\n"
-            f"for c in {cases!r}: print(hashlib.sha1(multigram.render(t.generate(*c)).svg.encode()).hexdigest())")
+    code = ("import hashlib, sys; sys.path.insert(0, sys.argv[1]); import mgram, test_properties as t\n"
+            f"for c in {cases!r}: print(hashlib.sha1(mgram.render(t.generate(*c)).svg.encode()).hexdigest())")
     out = subprocess.run([sys.executable, "-c", code, str(Path(__file__).parent)], capture_output=True, text=True,
                          check=True, env={**os.environ, "PYTHONHASHSEED": "4711"}).stdout.split()
     assert out == [hashlib.sha1(render(generate(*c)).svg.encode()).hexdigest() for c in cases]
@@ -426,4 +426,4 @@ def test_found_cases(src):
     wire_shape(d)
     no_silent_defects(d)
     frames_nest(d)
-    assert multigram.render(src.replace("\n", "\n# comment\n\n", 1)).svg == d.svg
+    assert mgram.render(src.replace("\n", "\n# comment\n\n", 1)).svg == d.svg

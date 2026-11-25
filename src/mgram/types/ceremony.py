@@ -7,7 +7,7 @@ from __future__ import annotations
 from dataclasses import replace
 
 from .. import scene as sc
-from ..dsl import MultigramError
+from ..dsl import MgramError
 from ..geometry import lbox
 from ..labels import Label, label_size
 from ..registry import Check, ConnectionKind, DiagramType, GroupKind
@@ -27,26 +27,26 @@ def zones(model):
     out = []
     for g in model.groups.values():
         if g.parent:
-            raise MultigramError(f"zone {g.id}: zones do not nest; a lane has one zone", g.line)
+            raise MgramError(f"zone {g.id}: zones do not nest; a lane has one zone", g.line)
     for g in model.groups.values():
         for m in g.members:
             e = model.elements[m]
             if e.kind not in ("lane", "human"):
-                raise MultigramError(f"{e.kind}: a zone holds lanes only; write it after the zones", e.line)
+                raise MgramError(f"{e.kind}: a zone holds lanes only; write it after the zones", e.line)
         if not g.members:
-            raise MultigramError(f"zone {g.id} has no lanes", g.line)
+            raise MgramError(f"zone {g.id} has no lanes", g.line)
         out.append((g, list(g.members)))
     for c in model.connections:
         if c.group:
-            raise MultigramError(f"{c.name}: a zone holds lanes only; write messages after the zones", c.line)
+            raise MgramError(f"{c.name}: a zone holds lanes only; write messages after the zones", c.line)
         if c.a.id == c.b.id:
-            raise MultigramError(f"{c.name} stays in one lane; write a note", c.line)
+            raise MgramError(f"{c.name} stays in one lane; write a note", c.line)
     return out
 
 
 def build(model, dtype, theme, title="diagram"):
     if not any(e.kind in ("lane", "human") for e in model.elements.values()):
-        raise MultigramError("a ceremony needs a lane: 'lane <id> [: label]' or 'human <id> [: label]'", 1)
+        raise MgramError("a ceremony needs a lane: 'lane <id> [: label]' or 'human <id> [: label]'", 1)
     zs = zones(model)
     reach = []
     flat = replace(model, groups={}, elements={k: replace(e, group=None) for k, e in model.elements.items()})

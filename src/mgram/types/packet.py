@@ -5,7 +5,7 @@ import math
 from dataclasses import dataclass, field
 
 from .. import scene as sc
-from ..dsl import MultigramError, anonymous
+from ..dsl import MgramError, anonymous
 from ..geometry import inset, lbox
 from ..grid import detail_marker
 from ..registry import HIGHLIGHT, Check, DiagramType, ElementKind, GroupKind, highlight
@@ -64,9 +64,9 @@ class Layout:
 
 def count(v, what, line):
     if v is True or not str(v).lstrip("-").isdigit():
-        raise MultigramError(f"{what}= takes a whole number, e.g. {what}=8", line)
+        raise MgramError(f"{what}= takes a whole number, e.g. {what}=8", line)
     if int(v) <= 0:
-        raise MultigramError(f"{what}={v}: must be positive", line)
+        raise MgramError(f"{what}={v}: must be positive", line)
     return int(v)
 
 
@@ -74,41 +74,41 @@ def parse(lay):
     model = lay.model
     rulers = [e for e in model.elements.values() if e.kind == "ruler"]
     if len(rulers) > 1:
-        raise MultigramError(f"one ruler per diagram; the first is in line {rulers[0].line}", rulers[1].line)
+        raise MgramError(f"one ruler per diagram; the first is in line {rulers[0].line}", rulers[1].line)
     if rulers:
         r = rulers[0]
         if r.group:
-            raise MultigramError("write the ruler outside sections", r.line)
+            raise MgramError("write the ruler outside sections", r.line)
         lay.width = count(r.opts.get("width", 32), "width", r.line)
         if "step" in r.opts:
             lay.step = count(r.opts["step"], "step", r.line)
         lay.offsets = r.opts.get("offsets", "bytes" if lay.width % 8 == 0 else "bits")
         if lay.offsets not in ("bytes", "bits", "none"):
-            raise MultigramError(f"offsets={lay.offsets}: expected bytes, bits or none", r.line)
+            raise MgramError(f"offsets={lay.offsets}: expected bytes, bits or none", r.line)
         if lay.offsets == "bytes" and lay.width % 8:
-            raise MultigramError(f"offsets=bytes needs a width that is a multiple of 8, not {lay.width}; write "
+            raise MgramError(f"offsets=bytes needs a width that is a multiple of 8, not {lay.width}; write "
                                  "offsets=bits", r.line)
     for g in model.groups.values():
         if g.parent:
-            raise MultigramError("a section holds fields, not another section", g.line)
+            raise MgramError("a section holds fields, not another section", g.line)
     for e in sorted(model.elements.values(), key=lambda e: e.line):
         if e.kind == "ruler":
             continue
         o, n = e.opts, None
         if "var" in o and o["var"] is not True:
-            raise MultigramError("var is a flag: write 'var' without a value", e.line)
+            raise MgramError("var is a flag: write 'var' without a value", e.line)
         if sum(k in o for k in ("bits", "bytes", "var")) != 1:
-            raise MultigramError(f"{e.kind} needs one of bits=<n>, bytes=<n> or var", e.line)
+            raise MgramError(f"{e.kind} needs one of bits=<n>, bytes=<n> or var", e.line)
         if "bits" in o:
             n = count(o["bits"], "bits", e.line)
         elif "bytes" in o:
             n = 8 * count(o["bytes"], "bytes", e.line)
         lay.fields.append(Field(e, n, model.groups.get(e.group)))
     if not lay.fields:
-        raise MultigramError("a packet needs a field: 'field <id> bits=16 : name'", 1)
+        raise MgramError("a packet needs a field: 'field <id> bits=16 : name'", 1)
     for g in model.groups.values():
         if not any(f.section is g for f in lay.fields):
-            raise MultigramError("a section needs a field", g.line)
+            raise MgramError("a section needs a field", g.line)
 
 
 def wrap(lay):
@@ -220,7 +220,7 @@ def label(scene, lay, lines, cx, cy, owner, line, cls="", turned=False, anchor="
 
 def build(model, dtype, theme, title="diagram"):
     if model.texts:
-        raise MultigramError("a packet diagram takes no 'text at'; write the text as a field label or section "
+        raise MgramError("a packet diagram takes no 'text at'; write the text as a field label or section "
                              "title", model.texts[0].line)
     lay = Layout(model, dtype, theme)
     parse(lay)

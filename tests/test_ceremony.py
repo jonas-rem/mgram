@@ -1,13 +1,13 @@
 import pytest
 
-import multigram
-from multigram import MultigramError
+import mgram
+from mgram import MgramError
 
 LANES = "lane a : A\nzone z : Zone {\n  human p : Person\n  lane b : B\n}\nlane c : C\n"
 
 
 def render(body, head="ceremony\n"):
-    return multigram.render(head + body)
+    return mgram.render(head + body)
 
 
 def checks(body):
@@ -41,9 +41,9 @@ def test_checks():
     ("lane a\nlane b\ncall a -> b : K\n", "call"),
 ])
 def test_errors(body, text):
-    with pytest.raises(MultigramError, match=text):
+    with pytest.raises(MgramError, match=text):
         render(body)
 
 
 def test_example_is_clean():
-    assert multigram.render(multigram.registry.get("ceremony").example).findings == []
+    assert mgram.render(mgram.registry.get("ceremony").example).findings == []

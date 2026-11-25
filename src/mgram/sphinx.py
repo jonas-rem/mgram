@@ -1,18 +1,18 @@
-"""Sphinx extension: multigram diagrams rendered at build time.
+"""Sphinx extension: mgram diagrams rendered at build time.
 
-  .. multigram:: path/to/diagram.mgram    path relative to the document; or the source as content
+  .. mgram:: path/to/diagram.mgram    path relative to the document; or the source as content
      :caption: the claim of the figure (inline markup allowed)
      :name: label for :ref:
      :size: small, medium, large or tall; overrides the size statement of the source
      :align: left, center or right
-     :theme: a .toml theme file relative to the document; overrides multigram_theme
+     :theme: a .toml theme file relative to the document; overrides mgram_theme
 
-  .. multigram-catalog:: TYPE            all element kinds of a diagram type
+  .. mgram-catalog:: TYPE            all element kinds of a diagram type
      :caption: / :name: / :align: / :theme: as above
 
-conf.py: multigram_theme, a multigram.Theme or a .toml file relative to the conf
-directory (default: the default theme). multigram_frame (default True): HTML draws each figure in a
-frame with the caption in a bar below it, in the colours of multigram_theme. multigram_ref_resolver, a callable (app, fromdocname, ref) ->
+conf.py: mgram_theme, a mgram.Theme or a .toml file relative to the conf
+directory (default: the default theme). mgram_frame (default True): HTML draws each figure in a
+frame with the caption in a bar below it, in the colours of mgram_theme. mgram_ref_resolver, a callable (app, fromdocname, ref) ->
 URL or None: an element, group or connection links to the URL of its first reference (ref=) that
 resolves, with a tooltip of all its references.
 
@@ -35,9 +35,9 @@ from sphinx.util import logging
 from sphinx.util.docutils import SphinxDirective
 from sphinx.util.nodes import make_id
 
-import multigram
-from multigram.dsl import SIZES
-from multigram.svg import pdf, render, viewbox
+import mgram
+from mgram.dsl import SIZES
+from mgram.svg import pdf, render, viewbox
 
 logger = logging.getLogger(__name__)
 
@@ -51,7 +51,7 @@ SCROLL = ("overflow-x:auto;background:"
           "radial-gradient(farthest-side at 100% 50%,rgba(0,0,0,.25),transparent) right center/1em 100% no-repeat")
 
 
-class multigram_node(nodes.General, nodes.Element):
+class mgram_node(nodes.General, nodes.Element):
     pass
 
 
@@ -59,7 +59,7 @@ def align(arg):
     return directives.choice(arg, ("left", "center", "right"))
 
 
-class MultigramDirective(SphinxDirective):
+class MgramDirective(SphinxDirective):
     optional_arguments = 1
     final_argument_whitespace = True
     has_content = True
@@ -76,12 +76,12 @@ class MultigramDirective(SphinxDirective):
             return []
         try:
             d = self.diagram(text)
-        except multigram.MultigramError as e:
-            logger.warning(f"error: {e.message}", location=self.where(e.line or 1), type="multigram")
+        except mgram.MgramError as e:
+            logger.warning(f"error: {e.message}", location=self.where(e.line or 1), type="mgram")
             return []
         for f in d.findings:
             fix = f"; fix: {f.fix}" if f.fix else ""
-            logger.warning(f"{f.check}: {f.message}{fix}", location=self.where(f.line), type="multigram",
+            logger.warning(f"{f.check}: {f.message}{fix}", location=self.where(f.line), type="mgram",
                            subtype=f.check)
         return [self.figure(d)]
 
@@ -109,24 +109,24 @@ class MultigramDirective(SphinxDirective):
 
     def theme(self):
         """The theme of the option or of conf.py; a file is a dependency of the document."""
-        value = self.options.get("theme", self.config.multigram_theme)
+        value = self.options.get("theme", self.config.mgram_theme)
         if isinstance(value, (str, Path)) and value != "default":
             value = Path(self.env.doc2path(self.env.docname)).parent / value
             self.env.note_dependency(str(value))
-        return multigram.load_theme(value)
+        return mgram.load_theme(value)
 
     def diagram(self, text):
-        return multigram.render(text, self.theme(), self.title(), self.base(), self.options.get("size"))
+        return mgram.render(text, self.theme(), self.title(), self.base(), self.options.get("size"))
 
     def figure(self, d):
         _, _, w, _ = viewbox(d.scene, d.theme)
-        node = multigram_node(scene=d.scene, theme=d.theme, width=w, alt=self.title(), links=[])
+        node = mgram_node(scene=d.scene, theme=d.theme, width=w, alt=self.title(), links=[])
         for s in d.scene.elements:
             if s.link:
                 node["links"].append((s.link, str((self.base() / s.link).resolve()), self.where(s.line)))
         if node["links"]:
             linkers(self.env).add(self.env.docname)
-        fig = nodes.figure("", node, classes=["multigram", "mg-frame"] if self.config.multigram_frame else ["multigram"])
+        fig = nodes.figure("", node, classes=["mgram", "mg-frame"] if self.config.mgram_frame else ["mgram"])
         if "align" in self.options:
             fig["align"] = self.options["align"]
         caption = self.options.get("caption")
@@ -137,7 +137,7 @@ class MultigramDirective(SphinxDirective):
         self.add_name(fig)
         if not fig["ids"]:
             stem = self.path.stem if self.path else "-".join(self.arguments) or "diagram"
-            fig["ids"].append(make_id(self.env, self.state.document, "multigram", stem))
+            fig["ids"].append(make_id(self.env, self.state.document, "mgram", stem))
         if self.path:
             override = bool({"size", "theme"} & set(self.options))
             figures(self.env).setdefault(str(self.path), []).append(
@@ -145,11 +145,11 @@ class MultigramDirective(SphinxDirective):
         return fig
 
 
-class CatalogDirective(MultigramDirective):
+class CatalogDirective(MgramDirective):
     required_arguments = 1
     optional_arguments = 0
     has_content = False
-    option_spec = {k: v for k, v in MultigramDirective.option_spec.items() if k != "size"}
+    option_spec = {k: v for k, v in MgramDirective.option_spec.items() if k != "size"}
 
     def source(self):
         return ""
@@ -161,7 +161,7 @@ class CatalogDirective(MultigramDirective):
         return self.options.get("caption") or f"{self.arguments[0]} catalog"
 
     def diagram(self, text):
-        return multigram.catalog(self.arguments[0], self.theme())
+        return mgram.catalog(self.arguments[0], self.theme())
 
 
 # Detail links: each figure of a file is a target; resolved after all documents are read.
@@ -169,29 +169,29 @@ class CatalogDirective(MultigramDirective):
 def figures(env):
     """Source file (absolute) -> [(with :size: or :theme:, docname, line, figure id)] of the figures that
     include it; the smallest is the link target."""
-    if not hasattr(env, "multigram_figures"):
-        env.multigram_figures = {}
-    return env.multigram_figures
+    if not hasattr(env, "mgram_figures"):
+        env.mgram_figures = {}
+    return env.mgram_figures
 
 
 def linkers(env):
     """Documents with a diagram that has detail links."""
-    if not hasattr(env, "multigram_linkers"):
-        env.multigram_linkers = set()
-    return env.multigram_linkers
+    if not hasattr(env, "mgram_linkers"):
+        env.mgram_linkers = set()
+    return env.mgram_linkers
 
 
 def diagrams(env):
-    """Documents with a multigram directive."""
-    if not hasattr(env, "multigram_docs"):
-        env.multigram_docs = set()
-    return env.multigram_docs
+    """Documents with a mgram directive."""
+    if not hasattr(env, "mgram_docs"):
+        env.mgram_docs = set()
+    return env.mgram_docs
 
 
 @functools.cache
 def fingerprint():
     """Hash of the package sources: Sphinx does not see a change of the renderer."""
-    root = Path(multigram.__file__).parent
+    root = Path(mgram.__file__).parent
     h = hashlib.sha1()
     for f in sorted(root.rglob("*.py")):
         h.update(f.relative_to(root).as_posix().encode() + b"\0" + f.read_bytes())
@@ -215,8 +215,8 @@ def merge(app, env, docnames, other):
 def outdated(app, env, added, changed, removed):
     """A renderer change outdates every diagram; a link target can appear or vanish in any document."""
     stale = set()
-    if getattr(env, "multigram_fingerprint", None) != fingerprint():
-        env.multigram_fingerprint = fingerprint()
+    if getattr(env, "mgram_fingerprint", None) != fingerprint():
+        env.mgram_fingerprint = fingerprint()
         stale |= diagrams(env)
     if added or changed or removed:
         stale |= linkers(env)
@@ -225,7 +225,7 @@ def outdated(app, env, added, changed, removed):
 
 def resolve(app, doctree, docname):
     fmt = app.builder.format
-    for node in list(doctree.findall(multigram_node)):
+    for node in list(doctree.findall(mgram_node)):
         if fmt == "latex":
             continue
         if fmt != "html":
@@ -234,9 +234,9 @@ def resolve(app, doctree, docname):
         hrefs = {}
         for rel, target, where in node["links"]:
             if not figures(app.env).get(target):
-                logger.warning(f"detail: '{rel}' is not included by any multigram directive, so it cannot "
+                logger.warning(f"detail: '{rel}' is not included by any mgram directive, so it cannot "
                                f"be linked; fix: include it in a document", location=where,
-                               type="multigram", subtype="detail")
+                               type="mgram", subtype="detail")
                 continue
             _, doc, _, fid = min(figures(app.env)[target])
             hrefs[rel] = f"{app.builder.get_relative_uri(docname, doc)}#{fid}"
@@ -246,7 +246,7 @@ def resolve(app, doctree, docname):
 
 def ref_links(app, docname, scene):
     """{unit id: URL of its first reference that the resolver resolves}."""
-    fn, out = app.config.multigram_ref_resolver, {}
+    fn, out = app.config.mgram_ref_resolver, {}
     for u in scene.units.values() if fn else ():
         url = next(filter(None, (fn(app, docname, r) for r in u.refs)), None)
         if url:
@@ -269,14 +269,14 @@ HOVER_JS = """document.addEventListener("DOMContentLoaded", () => {
 
 
 def html_visit(self, node):
-    self.body.append(f'<div class="multigram" style="{SCROLL}">'
+    self.body.append(f'<div class="mgram" style="{SCROLL}">'
                      f'<div style="min-width:{node["width"] * MIN_SCALE:.0f}px">{node["svg"]}</div></div>')
     raise nodes.SkipNode
 
 
 def latex_visit(self, node):
     standalone = render(node["scene"], node["theme"])
-    name = f"multigram-{hashlib.sha1(standalone.encode()).hexdigest()[:12]}.pdf"
+    name = f"mgram-{hashlib.sha1(standalone.encode()).hexdigest()[:12]}.pdf"
     out = Path(self.builder.outdir) / name
     if not out.exists():
         pdf(standalone, str(out))
@@ -285,40 +285,40 @@ def latex_visit(self, node):
 
 
 FRAME_CSS = """\
-figure.multigram.mg-frame {{ border: 1px solid {line}; border-radius: 8px; overflow: hidden; margin: 14px 0 24px; }}
-figure.multigram.mg-frame > div.multigram {{ padding: 16px; }}
-figure.multigram.mg-frame > figcaption {{ margin: 0; padding: 8px 16px; border-top: 1px solid {line};
+figure.mgram.mg-frame {{ border: 1px solid {line}; border-radius: 8px; overflow: hidden; margin: 14px 0 24px; }}
+figure.mgram.mg-frame > div.mgram {{ padding: 16px; }}
+figure.mgram.mg-frame > figcaption {{ margin: 0; padding: 8px 16px; border-top: 1px solid {line};
   background: {surface}; color: {muted}; font-size: 90%; text-align: left; }}
-figure.multigram.mg-frame > figcaption, figure.multigram.mg-frame > figcaption * {{ margin: 0; font-style: normal; }}
+figure.mgram.mg-frame > figcaption, figure.mgram.mg-frame > figcaption * {{ margin: 0; font-style: normal; }}
 """
 
 
 def builder_inited(app):
     """The frame CSS in the colours of the conf theme, as a static file of the build."""
-    if app.builder.format != "html" or not app.config.multigram_frame:
+    if app.builder.format != "html" or not app.config.mgram_frame:
         return
-    static = Path(app.doctreedir) / "multigram-static"
+    static = Path(app.doctreedir) / "mgram-static"
     static.mkdir(parents=True, exist_ok=True)
-    palette = multigram.load_theme(app.config.multigram_theme).palette
-    (static / "multigram.css").write_text(FRAME_CSS.format(**palette), encoding="utf-8")
+    palette = mgram.load_theme(app.config.mgram_theme).palette
+    (static / "mgram.css").write_text(FRAME_CSS.format(**palette), encoding="utf-8")
     app.config.html_static_path.append(str(static))
-    app.add_css_file("multigram.css")
+    app.add_css_file("mgram.css")
 
 
 def config_inited(app, config):
     """A theme file in conf.py is relative to the conf directory."""
-    value = config.multigram_theme
+    value = config.mgram_theme
     if isinstance(value, (str, Path)) and value != "default":
-        config.multigram_theme = str(Path(app.confdir) / value)
+        config.mgram_theme = str(Path(app.confdir) / value)
 
 
 def setup(app):
-    app.add_node(multigram_node, html=(html_visit, None), latex=(latex_visit, None))
-    app.add_directive("multigram", MultigramDirective)
-    app.add_directive("multigram-catalog", CatalogDirective)
-    app.add_config_value("multigram_theme", None, "env")
-    app.add_config_value("multigram_frame", True, "env")
-    app.add_config_value("multigram_ref_resolver", None, "")  # a callable cannot be pickled with the env
+    app.add_node(mgram_node, html=(html_visit, None), latex=(latex_visit, None))
+    app.add_directive("mgram", MgramDirective)
+    app.add_directive("mgram-catalog", CatalogDirective)
+    app.add_config_value("mgram_theme", None, "env")
+    app.add_config_value("mgram_frame", True, "env")
+    app.add_config_value("mgram_ref_resolver", None, "")  # a callable cannot be pickled with the env
     app.add_js_file(None, body=HOVER_JS)
     app.connect("config-inited", config_inited)
     app.connect("builder-inited", builder_inited)

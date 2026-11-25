@@ -6,7 +6,7 @@ Install
 
 .. code-block:: sh
 
-   pip install 'multigram[png,sphinx]'
+   pip install 'mgram[png,sphinx]'
 
 The extra ``png`` adds PNG and PDF (Portable Document Format) output with
 cairosvg; it needs the system library libcairo. The extra ``sphinx`` adds
@@ -20,13 +20,13 @@ stderr, one per line, as ``FILE:LINE: check: message; fix: proposal``.
 
 .. code-block:: sh
 
-   multigram render plan.mgram > plan.svg
-   multigram render - < plan.mgram --png plan.png
-   multigram render plan.mgram --json | jq '.findings[].line'
-   multigram render plan.mgram -o plan.svg --map plan.json
-   multigram render plan.mgram --theme theme.toml --png plan.png
-   multigram help dfd              # syntax, kinds, ports and checks of a type
-   multigram types                 # list the diagram types
+   mgram render plan.mgram > plan.svg
+   mgram render - < plan.mgram --png plan.png
+   mgram render plan.mgram --json | jq '.findings[].line'
+   mgram render plan.mgram -o plan.svg --map plan.json
+   mgram render plan.mgram --theme theme.toml --png plan.png
+   mgram help dfd              # syntax, kinds, ports and checks of a type
+   mgram types                 # list the diagram types
 
 Exit codes:
 
@@ -43,7 +43,7 @@ review sees the exception.
 ``--map -`` writes it to stdout instead of the SVG and cannot be combined
 with ``--json`` or ``-o -``.
 
-``multigram freeze FILE`` writes the cells that the placer computes as
+``mgram freeze FILE`` writes the cells that the placer computes as
 ``col`` and ``row`` on each element and group. The render stays the same;
 then change single values. ``col=N`` and ``row=N`` are hints: the placer
 keeps them and computes everything else.
@@ -61,21 +61,21 @@ Add the extension in ``conf.py``:
 
 .. code-block:: python
 
-   extensions = ["multigram.sphinx"]
+   extensions = ["mgram.sphinx"]
 
 Include a diagram from a file. The path is relative to the document, as for
 ``figure``. The source can also be the content of the directive.
 
 .. code-block:: rst
 
-   .. multigram:: diagrams/overview.mgram
+   .. mgram:: diagrams/overview.mgram
       :caption: The claim of the figure.
       :name: fig-overview
       :size: large
       :align: center
       :theme: theme.toml
 
-   .. multigram-catalog:: dfd
+   .. mgram-catalog:: dfd
 
 Options:
 
@@ -85,7 +85,7 @@ Options:
   size setting of the source;
 - ``:align:`` (``left``, ``center`` or ``right``) aligns the figure;
 - ``:theme:`` is a theme file relative to the document; it replaces
-  ``multigram_theme``.
+  ``mgram_theme``.
 
 Behaviour in the build:
 
@@ -101,10 +101,10 @@ Behaviour in the build:
   the left or right edge shows that content is hidden there.
 - LaTeX output is PDF, made with cairosvg. Other builders show the title of
   the diagram in brackets.
-- ``multigram_theme`` in ``conf.py`` takes a theme file relative to the
-  configuration directory or a ``multigram.Theme``. The default is the
+- ``mgram_theme`` in ``conf.py`` takes a theme file relative to the
+  configuration directory or a ``mgram.Theme``. The default is the
   default theme.
-- ``multigram_ref_resolver`` in ``conf.py`` is a callable
+- ``mgram_ref_resolver`` in ``conf.py`` is a callable
   ``(app, fromdocname, ref) -> URL or None``. Each element, group and
   connection links to the URL of its first reference that resolves; its
   tooltip lists all its references. Unresolved references are silent; the
@@ -135,7 +135,7 @@ of ``dfd`` flows between the same two elements) are drawn in the ``<g>`` of
 the first, which carries the references of all of them; the flag
 ``separate`` gives each its own line.
 
-``multigram.render(...).elements`` and ``render --map`` give the same data
+``mgram.render(...).elements`` and ``render --map`` give the same data
 for hit testing: a list of ``{id, refs, kind, bbox: [x, y, w, h]}`` in SVG
 user units, in source order. ``kind`` is ``element``, ``group`` or
 ``connection``; ``bbox`` encloses the outline, frame, line and labels of the
@@ -152,7 +152,7 @@ the diagram source does not name it.
 Each key in ``[palette]`` sets one colour: ``fg`` (lines, text), ``muted``
 (secondary text, notes), ``bg``, ``surface`` (fill of the boxes) and
 ``line`` (frames, lifelines), plus the keys of the diagram types. With
-``accent``, a hex colour, multigram mixes ``surface``, ``line`` and
+``accent``, a hex colour, mgram mixes ``surface``, ``line`` and
 ``muted`` from the accent and ``bg`` or ``fg``; a key that the file sets
 keeps its value. Text, main lines and the semantic colours of a diagram type
 (pipes, trust boundaries) do not change.
@@ -165,9 +165,9 @@ under analysis or the main state. The flag applies to the boxes of
 ``state``, ``class``, ``component`` and ``block``, the elements of ``dfd``,
 the ``participant`` and ``store`` of ``sequence``, the bars and milestones
 of ``gantt``, the ``field`` of ``packet`` and the ``layer`` of ``layers``;
-``multigram help TYPE`` lists it for each kind. ``highlight`` is never an
+``mgram help TYPE`` lists it for each kind. ``highlight`` is never an
 id. Without ``highlight-fill`` and with ``highlight`` or a hex ``bg``,
-multigram mixes ``highlight-fill`` from ``highlight`` (20 %) and ``bg``. A
+mgram mixes ``highlight-fill`` from ``highlight`` (20 %) and ``bg``. A
 diagram without the flag does not change.
 
 This showcase uses this theme file:
@@ -200,9 +200,9 @@ of the style classes that the diagram uses.
 Select the theme file in one of these places:
 
 - command line: ``--theme FILE`` on ``render`` and ``catalog``;
-- Python: ``multigram.render(text, theme=...)`` takes a path or a
-  ``multigram.Theme``;
-- Sphinx: ``multigram_theme`` in ``conf.py``, or ``:theme:`` on one
+- Python: ``mgram.render(text, theme=...)`` takes a path or a
+  ``mgram.Theme``;
+- Sphinx: ``mgram_theme`` in ``conf.py``, or ``:theme:`` on one
   directive.
 
 SVG files, PNG and PDF paint the background of the theme. Inline SVG in HTML

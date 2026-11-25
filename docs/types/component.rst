@@ -39,7 +39,7 @@ the placer without hints.
 medium`` (720 × 540 px). The sensor node links to the firmware diagram
 below; the stacked sheets mark the link.
 
-.. multigram:: ../../examples/component/system.mgram
+.. mgram:: ../../examples/component/system.mgram
    :caption: Overview: the sensor node, the gateway, the cloud backend and
              the phone app.
 
@@ -47,20 +47,20 @@ below; the stacked sheets mark the link.
 three layers, with an interface that the flash driver provides. The sensor
 drivers link to the class diagram of the driver interface.
 
-.. multigram:: ../../examples/component/firmware.mgram
+.. mgram:: ../../examples/component/firmware.mgram
    :caption: Detail: the firmware architecture of the sensor node.
 
 **High complexity:** the components of the whole system in three nodes,
 ``size tall`` (720 × 1000 px). The devices stack from the sensor to the
 cloud, so ``tall`` fits better than ``large``.
 
-.. multigram:: ../../examples/component/system_detail.mgram
+.. mgram:: ../../examples/component/system_detail.mgram
    :caption: The components of the whole system by device.
 
 Notation
 --------
 
-.. multigram-catalog:: component
+.. mgram-catalog:: component
    :caption: Element kinds and lines of a component diagram.
 
 Complexity

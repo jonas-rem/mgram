@@ -23,7 +23,7 @@ Use another type when:
 - the behaviour depends on events and states, not on a fixed schedule: use
   a :doc:`state`;
 - the chart needs resources, percent complete, a calendar with weekends or a
-  critical path: use a project management tool. multigram has none of them.
+  critical path: use a project management tool. mgram has none of them.
 
 The type has no placer and no positions. The order of the statements sets
 the rows, and the times set the bars. A bar starts at ``start=``, at the end
@@ -41,7 +41,7 @@ the sensor node of the :doc:`dfd` examples.
 **Timeline in ms:** one measurement and upload, with lanes per component,
 deps and a marker for the energy budget.
 
-.. multigram:: ../../examples/gantt/sensor_read.mgram
+.. mgram:: ../../examples/gantt/sensor_read.mgram
    :caption: The sensor node measures for 120 ms and sleeps again after
              475 ms, within the energy budget of 600 ms.
 
@@ -49,14 +49,14 @@ deps and a marker for the energy budget.
 Management Protocol (SMP), with the chunk interval and the idle timeout as
 windows above the rows.
 
-.. multigram:: ../../examples/gantt/smp_upload.mgram
+.. mgram:: ../../examples/gantt/smp_upload.mgram
    :caption: The flash write of a chunk ends after the next frame arrives,
              within the idle timeout.
 
 **Duty cycle:** repeated bars with ``every=`` and ``count=``, and a span for
 the time in which the gateway is offline.
 
-.. multigram:: ../../examples/gantt/duty_cycle.mgram
+.. mgram:: ../../examples/gantt/duty_cycle.mgram
    :caption: The sensor measures every 10 s and advertises every 20 s; the
              gateway reads the backlog after an advertisement.
 
@@ -64,21 +64,21 @@ the time in which the gateway is offline.
 from the release to the confirmed image. Each task starts at the end of the
 task before it; a dep draws the relation that matters.
 
-.. multigram:: ../../examples/gantt/ota_update.mgram
+.. mgram:: ../../examples/gantt/ota_update.mgram
    :caption: The transfer takes most of the update; the node confirms the
              image before the rollback timeout.
 
 **Project schedule:** calendar dates, sections, a task that waits for two
 others, the current date and the holidays as markers.
 
-.. multigram:: ../../examples/gantt/rev_b.mgram
+.. mgram:: ../../examples/gantt/rev_b.mgram
    :caption: The bring-up of revision B waits for the PCBs and the drivers
              and starts after the holidays.
 
 Notation
 --------
 
-.. multigram-catalog:: gantt
+.. mgram-catalog:: gantt
    :caption: Sections, tasks, lanes with bars and milestones, repeated bars,
              deps, markers and a window.
 

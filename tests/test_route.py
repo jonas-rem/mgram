@@ -1,8 +1,8 @@
 from pathlib import Path
 from types import SimpleNamespace as NS
 
-import multigram
-from multigram import route
+import mgram
+from mgram import route
 
 EXAMPLES = Path(__file__).parent.parent / "examples"
 JOG = ("state\ninitial s\nstate i : Idle\nstate a : Advertising | entry / start\nstate p : Pairing\n"
@@ -11,7 +11,7 @@ JOG = ("state\ninitial s\nstate i : Idle\nstate a : Advertising | entry / start\
 
 
 def last(text):
-    d = multigram.render(text)
+    d = mgram.render(text)
     assert d.findings == []
     return d.layout.connections[-1]
 

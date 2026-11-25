@@ -1,16 +1,16 @@
-"""multigram: diagrams from text files on a grid, with readability checks."""
+"""mgram: diagrams from text files on a grid, with readability checks."""
 from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field, replace
 
 from . import check, grid, refs as _refs, svg as _svg
-from .dsl import SIZES, MultigramError, Model, parse, validate
+from .dsl import SIZES, MgramError, Model, parse, validate
 from .registry import DiagramType, get as get_type, register, types as diagram_types
 from .scene import Scene
 from .theme import DEFAULT as DEFAULT_THEME, Theme, load as load_theme
 
-__all__ = ["Diagram", "DiagramType", "MultigramError", "Theme", "catalog", "freeze", "get_type", "load_theme",
+__all__ = ["Diagram", "DiagramType", "MgramError", "Theme", "catalog", "freeze", "get_type", "load_theme",
            "parse", "register", "render", "diagram_types"]
 
 
@@ -51,7 +51,7 @@ def build(model, theme=None, title="diagram", base=None, size=None):
     size: small, medium, large or tall; replaces the size setting of the source."""
     if size is not None:
         if size not in SIZES:
-            raise MultigramError(f"unknown size '{size}' (sizes: {', '.join(SIZES)})")
+            raise MgramError(f"unknown size '{size}' (sizes: {', '.join(SIZES)})")
         model = replace(model, size=size)
     dtype = get_type(model.type)
     validate(model, dtype, check.check_names(dtype))
@@ -66,7 +66,7 @@ def render(text, theme=None, title="diagram", base=None, size=None):
     """Source text -> Diagram with .svg, .svg_inline, .findings, .png(), .pdf(); theme and size as for build().
 
     base: directory of the source file, for detail= (default: the current directory).
-    Raises MultigramError (with .line) on a syntax error."""
+    Raises MgramError (with .line) on a syntax error."""
     return build(parse(text), theme, title, base, size)
 
 
@@ -78,7 +78,7 @@ def freeze(text):
     dtype = get_type(model.type)
     validate(model, dtype, check.check_names(dtype))
     if dtype.build:
-        raise MultigramError(f"{dtype.name} has no placer: the order of the statements is the layout, "
+        raise MgramError(f"{dtype.name} has no placer: the order of the statements is the layout, "
                              "so freeze has nothing to write", 1)
     if all(e.at is not None for e in model.elements.values()):
         return text

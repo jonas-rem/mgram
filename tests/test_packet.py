@@ -1,11 +1,11 @@
 import pytest
 
-import multigram
-from multigram import MultigramError
+import mgram
+from mgram import MgramError
 
 
 def render(body, head="packet\n", **kw):
-    return multigram.render(head + body, **kw)
+    return mgram.render(head + body, **kw)
 
 
 def checks(body, head="packet\n"):
@@ -118,7 +118,7 @@ def test_length_fix_names_the_padding():
     ("field a bits=8\ntext at 1,1 : x", "no 'text at'"),
 ])
 def test_errors(body, msg):
-    with pytest.raises(MultigramError, match=msg):
+    with pytest.raises(MgramError, match=msg):
         render(body + "\n")
 
 

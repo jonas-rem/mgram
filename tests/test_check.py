@@ -1,6 +1,6 @@
-from multigram import scene as sc
-from multigram.check import geometric, size
-from multigram.theme import DEFAULT
+from mgram import scene as sc
+from mgram.check import geometric, size
+from mgram.theme import DEFAULT
 
 
 def found(scene, name=None):

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 
-from .dsl import MultigramError
+from .dsl import MgramError
 
 REF = {"ref": "references for links and the element map, comma-separated: ref=FLW_NOR,REQ_12; not drawn"}
 
@@ -20,7 +20,7 @@ class Unit:
 def refs(u):
     v = u.opts.get("ref")
     if v is True:
-        raise MultigramError("ref needs a value: ref=A or ref=A,B", u.line)
+        raise MgramError("ref needs a value: ref=A or ref=A,B", u.line)
     return tuple(dict.fromkeys(r for r in (v or "").split(",") if r))
 
 

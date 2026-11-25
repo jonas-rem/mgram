@@ -1,4 +1,4 @@
-import multigram
+import mgram
 
 BUS = """\
 block
@@ -15,7 +15,7 @@ link i2c -> c
 
 
 def render(src):
-    return multigram.render(src)
+    return mgram.render(src)
 
 
 def boxes(d):

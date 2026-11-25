@@ -28,7 +28,7 @@ def build(src, out, builder="html", strict=False):
 def project(tmp_path, files):
     src = tmp_path / "src"
     src.mkdir()
-    (src / "conf.py").write_text('extensions = ["multigram.sphinx"]\n')
+    (src / "conf.py").write_text('extensions = ["mgram.sphinx"]\n')
     for name, text in files.items():
         (src / name).write_text(text)
     return src
@@ -41,13 +41,13 @@ def test_showcase(tmp_path):
         html = (tmp_path / "html" / page).read_text()
         if "types" in page.parts:
             assert '<svg xmlns="http://www.w3.org/2000/svg" class="mg mg-' in html, page
-    assert 'href="#multigram-sensor_node"' in (tmp_path / "html/types/dfd.html").read_text()
+    assert 'href="#mgram-sensor_node"' in (tmp_path / "html/types/dfd.html").read_text()
 
 
 def test_file_and_inline(tmp_path):
     src = project(tmp_path, {"d.mgram": OK, "index.rst": (
-        "T\n=\n\n.. multigram:: d.mgram\n   :caption: A file.\n   :name: fig-d\n   :size: small\n\n"
-        ".. multigram::\n\n" + "".join(f"   {line}\n" for line in OK.splitlines()))})
+        "T\n=\n\n.. mgram:: d.mgram\n   :caption: A file.\n   :name: fig-d\n   :size: small\n\n"
+        ".. mgram::\n\n" + "".join(f"   {line}\n" for line in OK.splitlines()))})
     assert build(src, tmp_path / "out") == ""
     html = (tmp_path / "out/html/index.html").read_text()
     assert html.count('class="mg mg-') == 2
@@ -56,26 +56,26 @@ def test_file_and_inline(tmp_path):
 
 def test_finding_is_warning_at_source_line(tmp_path):
     src = project(tmp_path, {"d.mgram": "dfd\nexternal a : A\nprocess p : P\nflow a -> p\n",
-                             "index.rst": "T\n=\n\n.. multigram:: d.mgram\n"})
+                             "index.rst": "T\n=\n\n.. mgram:: d.mgram\n"})
     w = build(src, tmp_path / "out")
     assert f"{src / 'd.mgram'}:4:" in w and "flow-label" in w
 
 
 def test_inline_finding_has_document_line(tmp_path):
-    src = project(tmp_path, {"index.rst": "T\n=\n\n.. multigram::\n\n   dfd\n   external a : A\n"})
+    src = project(tmp_path, {"index.rst": "T\n=\n\n.. mgram::\n\n   dfd\n   external a : A\n"})
     w = build(src, tmp_path / "out")
     assert f"{src / 'index.rst'}:7:" in w and "unconnected" in w
 
 
 def test_syntax_error_is_warning(tmp_path):
     src = project(tmp_path, {"d.mgram": "dfd\nexternal a : A\nbogus x\n",
-                             "index.rst": "T\n=\n\n.. multigram:: d.mgram\n"})
+                             "index.rst": "T\n=\n\n.. mgram:: d.mgram\n"})
     w = build(src, tmp_path / "out")
     assert f"{src / 'd.mgram'}:3: WARNING: error:" in w
 
 
 def test_strict_build_fails_on_finding(tmp_path):
-    src = project(tmp_path, {"index.rst": "T\n=\n\n.. multigram::\n\n   dfd\n   external a : A\n"})
+    src = project(tmp_path, {"index.rst": "T\n=\n\n.. mgram::\n\n   dfd\n   external a : A\n"})
     with pytest.raises(Exception):
         build(src, tmp_path / "out", strict=True)
 
@@ -85,8 +85,8 @@ DETAIL = "dfd\nexternal a : A\nmultiprocess p detail=sub.mgram : P\nflow a -> p 
 
 def test_detail_links_across_documents(tmp_path):
     src = project(tmp_path, {"top.mgram": DETAIL, "sub.mgram": OK,
-                             "index.rst": "T\n=\n\n.. toctree::\n\n   sub\n\n.. multigram:: top.mgram\n",
-                             "sub.rst": "S\n=\n\n.. multigram:: sub.mgram\n   :name: fig-sub\n"})
+                             "index.rst": "T\n=\n\n.. toctree::\n\n   sub\n\n.. mgram:: top.mgram\n",
+                             "sub.rst": "S\n=\n\n.. mgram:: sub.mgram\n   :name: fig-sub\n"})
     assert build(src, tmp_path / "out") == ""
     html = (tmp_path / "out/html/index.html").read_text()
     assert '<a href="sub.html#fig-sub"><title>detail: sub.mgram</title>' in html
@@ -94,65 +94,65 @@ def test_detail_links_across_documents(tmp_path):
 
 def test_detail_links_to_the_figure_without_overrides(tmp_path):
     src = project(tmp_path, {"top.mgram": DETAIL, "sub.mgram": OK,
-                             "index.rst": "T\n=\n\n.. toctree::\n\n   sub\n\n.. multigram:: top.mgram\n\n"
-                                          ".. multigram:: sub.mgram\n   :name: fig-themed\n   :theme: t.toml\n",
+                             "index.rst": "T\n=\n\n.. toctree::\n\n   sub\n\n.. mgram:: top.mgram\n\n"
+                                          ".. mgram:: sub.mgram\n   :name: fig-themed\n   :theme: t.toml\n",
                              "t.toml": '[palette]\nfg = "#000001"\n',
-                             "sub.rst": "S\n=\n\n.. multigram:: sub.mgram\n   :name: fig-sub\n"})
+                             "sub.rst": "S\n=\n\n.. mgram:: sub.mgram\n   :name: fig-sub\n"})
     assert build(src, tmp_path / "out") == ""
     assert '<a href="sub.html#fig-sub">' in (tmp_path / "out/html/index.html").read_text()
 
 
 def test_wide_figure_scrolls_with_a_shadow(tmp_path):
-    src = project(tmp_path, {"d.mgram": OK, "index.rst": "T\n=\n\n.. multigram:: d.mgram\n"})
+    src = project(tmp_path, {"d.mgram": OK, "index.rst": "T\n=\n\n.. mgram:: d.mgram\n"})
     build(src, tmp_path / "out")
     html = (tmp_path / "out/html/index.html").read_text()
     assert 'style="overflow-x:auto;background:linear-gradient' in html
 
 
 def test_frame_with_caption_in_theme_colours(tmp_path):
-    src = project(tmp_path, {"d.mgram": OK, "index.rst": "T\n=\n\n.. multigram:: d.mgram\n   :caption: Claim\n"})
+    src = project(tmp_path, {"d.mgram": OK, "index.rst": "T\n=\n\n.. mgram:: d.mgram\n   :caption: Claim\n"})
     build(src, tmp_path / "out")
     html = (tmp_path / "out/html/index.html").read_text()
-    assert 'class="multigram mg-frame' in html and "_static/multigram.css" in html
-    assert "border: 1px solid #B4B6B8" in (tmp_path / "out/html/_static/multigram.css").read_text()
-    (src / "conf.py").write_text('extensions = ["multigram.sphinx"]\nmultigram_frame = False\n')
+    assert 'class="mgram mg-frame' in html and "_static/mgram.css" in html
+    assert "border: 1px solid #B4B6B8" in (tmp_path / "out/html/_static/mgram.css").read_text()
+    (src / "conf.py").write_text('extensions = ["mgram.sphinx"]\nmgram_frame = False\n')
     build(src, tmp_path / "off")
     html = (tmp_path / "off/html/index.html").read_text()
-    assert "mg-frame" not in html and "multigram.css" not in html
+    assert "mg-frame" not in html and "mgram.css" not in html
 
 
 def test_detail_not_included_warns(tmp_path):
     src = project(tmp_path, {"top.mgram": DETAIL, "sub.mgram": OK,
-                             "index.rst": "T\n=\n\n.. multigram:: top.mgram\n"})
+                             "index.rst": "T\n=\n\n.. mgram:: top.mgram\n"})
     w = build(src, tmp_path / "out")
     assert f"{src / 'top.mgram'}:3:" in w and "'sub.mgram' is not included" in w
     assert "<title>detail:" not in (tmp_path / "out/html/index.html").read_text()
 
 
 def test_catalog(tmp_path):
-    src = project(tmp_path, {"index.rst": "T\n=\n\n.. multigram-catalog:: dfd\n   :caption: Kinds.\n"})
+    src = project(tmp_path, {"index.rst": "T\n=\n\n.. mgram-catalog:: dfd\n   :caption: Kinds.\n"})
     assert build(src, tmp_path / "out") == ""
     html = (tmp_path / "out/html/index.html").read_text()
     assert 'class="mg mg-' in html and "multiprocess" in html
 
 
 def test_unknown_catalog_type_warns(tmp_path):
-    src = project(tmp_path, {"index.rst": "T\n=\n\n.. multigram-catalog:: nope\n"})
+    src = project(tmp_path, {"index.rst": "T\n=\n\n.. mgram-catalog:: nope\n"})
     assert "unknown diagram type 'nope'" in build(src, tmp_path / "out")
 
 
 def test_latex_writes_pdf(tmp_path):
     pytest.importorskip("cairosvg")
-    src = project(tmp_path, {"d.mgram": OK, "index.rst": "T\n=\n\n.. multigram:: d.mgram\n"})
-    (src / "conf.py").write_text('extensions = ["multigram.sphinx"]\nlatex_documents = '
+    src = project(tmp_path, {"d.mgram": OK, "index.rst": "T\n=\n\n.. mgram:: d.mgram\n"})
+    (src / "conf.py").write_text('extensions = ["mgram.sphinx"]\nlatex_documents = '
                                  '[("index", "t.tex", "T", "A", "howto")]\n')
     assert build(src, tmp_path / "out", "latex") == ""
-    pdfs = list((tmp_path / "out/latex").glob("multigram-*.pdf"))
+    pdfs = list((tmp_path / "out/latex").glob("mgram-*.pdf"))
     assert len(pdfs) == 1 and pdfs[0].name in (tmp_path / "out/latex/t.tex").read_text()
 
 
 def test_text_builder_fallback(tmp_path):
-    src = project(tmp_path, {"d.mgram": OK, "index.rst": "T\n=\n\n.. multigram:: d.mgram\n"})
+    src = project(tmp_path, {"d.mgram": OK, "index.rst": "T\n=\n\n.. mgram:: d.mgram\n"})
     assert build(src, tmp_path / "out", "text") == ""
     assert "[diagram: d]" in (tmp_path / "out/text/index.txt").read_text()
 
@@ -176,8 +176,8 @@ def touch(path, text):
 
 
 INCREMENTAL = {"d.mgram": OK, "t.toml": '[palette]\nfg = "#000001"\n',
-               "index.rst": "T\n=\n\n.. toctree::\n\n   themed\n   plain\n\n.. multigram:: d.mgram\n",
-               "themed.rst": "S\n=\n\n.. multigram-catalog:: dfd\n   :theme: t.toml\n",
+               "index.rst": "T\n=\n\n.. toctree::\n\n   themed\n   plain\n\n.. mgram:: d.mgram\n",
+               "themed.rst": "S\n=\n\n.. mgram-catalog:: dfd\n   :theme: t.toml\n",
                "plain.rst": "P\n=\n\nNo diagram.\n"}
 
 
@@ -190,7 +190,7 @@ def test_incremental_build_without_change_reads_nothing(tmp_path):
 def test_renderer_change_rereads_documents_with_a_diagram(tmp_path, monkeypatch):
     src = project(tmp_path, INCREMENTAL)
     reread(src, tmp_path / "out")
-    monkeypatch.setattr("multigram.sphinx.fingerprint", lambda: "changed")
+    monkeypatch.setattr("mgram.sphinx.fingerprint", lambda: "changed")
     assert reread(src, tmp_path / "out") == {"index", "themed"}
     assert reread(src, tmp_path / "out") == set()
 
@@ -204,7 +204,7 @@ def test_theme_file_change_rereads_its_documents(tmp_path):
 
 def test_conf_theme_file_change_rereads_documents_with_a_diagram(tmp_path):
     src = project(tmp_path, INCREMENTAL)
-    (src / "conf.py").write_text('extensions = ["multigram.sphinx"]\nmultigram_theme = "t.toml"\n')
+    (src / "conf.py").write_text('extensions = ["mgram.sphinx"]\nmgram_theme = "t.toml"\n')
     reread(src, tmp_path / "out")
     touch(src / "t.toml", '[palette]\nfg = "#000002"\n')
     assert reread(src, tmp_path / "out") == {"index", "themed"}
@@ -218,12 +218,12 @@ def test_mgram_change_rereads_its_document(tmp_path):
 
 
 def test_ref_resolver_links_elements(tmp_path):
-    src = project(tmp_path, {"index.rst": "T\n=\n\n.. multigram::\n\n   dfd\n   external a ref=NOPE,USR : A\n"
+    src = project(tmp_path, {"index.rst": "T\n=\n\n.. mgram::\n\n   dfd\n   external a ref=NOPE,USR : A\n"
                                           "   process p : P\n   flow a -> p ref=FLW : data\n   flow p -> a : reply\n"})
-    (src / "conf.py").write_text('extensions = ["multigram.sphinx"]\n'
+    (src / "conf.py").write_text('extensions = ["mgram.sphinx"]\n'
                                  'def resolve(app, doc, ref):\n'
                                  '    return {"USR": "u.html", "FLW": "f.html#flw"}.get(ref)\n'
-                                 'multigram_ref_resolver = resolve\n')
+                                 'mgram_ref_resolver = resolve\n')
     assert build(src, tmp_path / "out") == ""
     html = (tmp_path / "out/html/index.html").read_text()
     assert '<a href="u.html" class="mg-ref"><title>NOPE USR</title><g data-id="a"' in html

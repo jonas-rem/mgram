@@ -22,7 +22,7 @@ Use another type when:
   :doc:`sequence`;
 - the timing of the frames matters: use a :doc:`gantt`;
 - the reader needs the values of a field, an enumeration or a checksum
-  algorithm: write a table. multigram does not decode values.
+  algorithm: write a table. mgram does not decode values.
 
 The type has no placer and no positions. The order of the statements sets
 the order of the fields. A field that crosses the end of a row continues in
@@ -40,34 +40,34 @@ The sources are in ``examples/packet/`` of the repository.
 **TCP header:** after RFC 9293, with the eight 1-bit flags, the options and
 the payload as variable fields, and sections.
 
-.. multigram:: ../../examples/packet/tcp.mgram
+.. mgram:: ../../examples/packet/tcp.mgram
    :caption: The TCP header has 20 bytes without options; the data offset
              gives its length in 32-bit words.
 
 **IPv4 header:** after RFC 791, with DSCP and ECN (RFC 2474, RFC 3168) in
 place of the type of service, and a reserved flag bit.
 
-.. multigram:: ../../examples/packet/ipv4.mgram
+.. mgram:: ../../examples/packet/ipv4.mgram
    :caption: The IPv4 header has 20 bytes without options.
 
 **Byte-sized fields in 16-bit rows:** the advertising PDU of Bluetooth Low
 Energy (BLE). The 6-byte address continues over three rows.
 
-.. multigram:: ../../examples/packet/ble_adv.mgram
+.. mgram:: ../../examples/packet/ble_adv.mgram
    :caption: An ADV_IND PDU: a 2-byte header, the advertiser address and
              up to 31 bytes of advertising data.
 
 **Register:** the GPIO register ``PIN_CNF[n]`` of the nRF52, with ``msb``
 numbering and without offsets.
 
-.. multigram:: ../../examples/packet/pin_cnf.mgram
+.. mgram:: ../../examples/packet/pin_cnf.mgram
    :caption: Direction, input buffer, pull, drive strength and sense of one
              pin; the other bits are reserved.
 
 Notation
 --------
 
-.. multigram-catalog:: packet
+.. mgram-catalog:: packet
    :caption: Fields, a field across two rows, 1-bit fields, a reserved
              field, variable fields and sections.
 

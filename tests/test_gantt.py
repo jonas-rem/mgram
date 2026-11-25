@@ -2,16 +2,16 @@ import datetime as dt
 
 import pytest
 
-import multigram
-from multigram import MultigramError
-from multigram.cli import main
-from multigram.text import width
+import mgram
+from mgram import MgramError
+from mgram.cli import main
+from mgram.text import width
 
 MS = "gantt\naxis unit=ms\n"
 
 
 def render(body, head=MS):
-    return multigram.render(head + body)
+    return mgram.render(head + body)
 
 
 def checks(body, head=MS):
@@ -53,7 +53,7 @@ def test_dep_sets_the_start_of_its_target():
 def test_units_convert_to_the_axis_unit_and_default_to_the_smallest():
     d = render("task a start=0.5s dur=120 : A\ntask b start=1s dur=2min : B\n")
     assert (item(d, "a").t0, item(d, "b").t1) == (500, 121000)
-    d = multigram.render("gantt\ntask a dur=1.5s : A\ntask b dur=200ms : B\n")
+    d = mgram.render("gantt\ntask a dur=1.5s : A\ntask b dur=200ms : B\n")
     assert d.layout.axis.unit == "ms" and item(d, "a").t1 == 1500 and d.layout.axis.caption == ["ms"]
 
 
@@ -80,7 +80,7 @@ def test_axis_step_and_caption():
 
 
 def test_date_axis_with_weekly_ticks_on_mondays():
-    d = multigram.render("gantt\ntask a start=2026-11-18 dur=3w : A\ntask b dur=2d : B\n")
+    d = mgram.render("gantt\ntask a start=2026-11-18 dur=3w : A\ntask b dur=2d : B\n")
     ax = d.layout.axis
     assert ax.unit == "date" and item(d, "a").t0 == dt.date(2026, 11, 18).toordinal()
     assert item(d, "b").t1 - item(d, "b").t0 == 2
@@ -89,7 +89,7 @@ def test_date_axis_with_weekly_ticks_on_mondays():
 
 
 def test_date_axis_with_month_ticks():
-    d = multigram.render("gantt\ntask a start=2026-10-05 end=2027-04-20 : A\n")
+    d = mgram.render("gantt\ntask a start=2026-10-05 end=2027-04-20 : A\n")
     labels = [s for _, s in d.layout.axis.ticks]
     assert labels[0] == "Nov 2026" and "Jan 2027" in labels and "Dec" in labels
     assert d.layout.axis.caption == ["2026–2027"]
@@ -174,7 +174,7 @@ def test_row_overlap_names_both_bars():
     ("section : x {\n}", "needs a row"),
 ])
 def test_errors(body, msg):
-    with pytest.raises(MultigramError, match=msg):
+    with pytest.raises(MgramError, match=msg):
         render(body, "gantt\n")
 
 
@@ -189,12 +189,12 @@ def test_notes_sit_above_the_rows_and_stack_when_they_overlap():
 
 
 def test_dates_and_numbers_do_not_mix():
-    with pytest.raises(MultigramError, match="the axis has dates"):
-        multigram.render("gantt\ntask a start=2026-11-16 dur=1w\ntask b start=3 dur=1\n")
-    with pytest.raises(MultigramError, match="takes no unit"):
-        multigram.render("gantt\naxis unit=ms\ntask a start=2026-11-16 dur=1w\n")
-    with pytest.raises(MultigramError, match="needs start="):
-        multigram.render("gantt\ntask a dur=1w\nmilestone m start=2026-12-01\n")
+    with pytest.raises(MgramError, match="the axis has dates"):
+        mgram.render("gantt\ntask a start=2026-11-16 dur=1w\ntask b start=3 dur=1\n")
+    with pytest.raises(MgramError, match="takes no unit"):
+        mgram.render("gantt\naxis unit=ms\ntask a start=2026-11-16 dur=1w\n")
+    with pytest.raises(MgramError, match="needs start="):
+        mgram.render("gantt\ntask a dur=1w\nmilestone m start=2026-12-01\n")
 
 
 def test_styles_only():
@@ -205,9 +205,9 @@ def test_styles_only():
 
 
 def test_freeze_catalog_and_help(capsys):
-    with pytest.raises(MultigramError, match="no placer"):
-        multigram.freeze(MS + "task a dur=1 : A\n")
-    assert multigram.catalog("gantt").findings == []
+    with pytest.raises(MgramError, match="no placer"):
+        mgram.freeze(MS + "task a dur=1 : A\n")
+    assert mgram.catalog("gantt").findings == []
     with pytest.raises(SystemExit):
         main(["help", "gantt"])
     out = capsys.readouterr().out

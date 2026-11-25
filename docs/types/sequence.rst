@@ -42,19 +42,19 @@ Low Energy (BLE), a gateway and a cloud backend.
 **Low complexity:** three participants, five messages, ``size small``
 (360 × 300 px). The self-messages show work inside one participant.
 
-.. multigram:: ../../examples/sequence/measurement_upload.mgram
+.. mgram:: ../../examples/sequence/measurement_upload.mgram
    :caption: The sensor node sends a reading over the gateway to the cloud.
 
 **Notes and self-messages:** notes in their own rows, beside or over a
 lifeline, and an optional step.
 
-.. multigram:: ../../examples/sequence/measure_cycle.mgram
+.. mgram:: ../../examples/sequence/measure_cycle.mgram
    :caption: One measurement cycle inside the sensor node.
 
 **Medium complexity:** four participants, a ``loop`` with an ``alt`` inside,
 and activation bars that come from the calls and their replies.
 
-.. multigram:: ../../examples/sequence/ble_backlog.mgram
+.. mgram:: ../../examples/sequence/ble_backlog.mgram
    :caption: The gateway reads the backlog of the sensor node over BLE and
              repeats a record that is not confirmed.
 
@@ -63,14 +63,14 @@ them nested) and a divider, ``size large`` (1100 × 720 px). It is at the
 limit of ``large``: the height, not the width, is full. The flag
 ``highlight`` marks the bootloader as the main participant.
 
-.. multigram:: ../../examples/sequence/ota_update.mgram
+.. mgram:: ../../examples/sequence/ota_update.mgram
    :caption: Firmware update from the cloud to the bootloader, with signature
              check and rollback.
 
 Notation
 --------
 
-.. multigram-catalog:: sequence
+.. mgram-catalog:: sequence
    :caption: Participants, message kinds, activations, fragments, a note, a
              delay and a reference to another sequence.
 

@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from importlib.metadata import entry_points
 from typing import Callable
 
-from .dsl import MultigramError
+from .dsl import MgramError
 from .place import FLAGS as PLACER_FLAGS, OPTIONS as PLACER_OPTIONS
 from .refs import REF
 
@@ -199,7 +199,7 @@ class DiagramType:
         return "; ".join(parts + ["text, size, allow"])
 
 
-BUILTIN = tuple(f"multigram.types.{m}:TYPE"
+BUILTIN = tuple(f"mgram.types.{m}:TYPE"
                 for m in ("hydraulic", "dfd", "sequence", "classes", "component", "block", "state", "gantt", "packet",
                           "layers", "ceremony"))
 _types: dict = {}
@@ -217,7 +217,7 @@ def _load():
         return
     _loaded = True
     loaders = [lambda s=s: getattr(importlib.import_module(s.split(":")[0]), s.split(":")[1]) for s in BUILTIN]
-    loaders += [ep.load for ep in entry_points(group="multigram.types") if ep.value not in BUILTIN]
+    loaders += [ep.load for ep in entry_points(group="mgram.types") if ep.value not in BUILTIN]
     for load in loaders:
         obj = load()
         register(obj if isinstance(obj, DiagramType) else obj())
@@ -237,5 +237,5 @@ def flag_words(dtype, kind, group=False):
 def get(name):
     _load()
     if name not in _types:
-        raise MultigramError(f"unknown diagram type '{name}' (types: {', '.join(_types) or 'none'})", 1)
+        raise MgramError(f"unknown diagram type '{name}' (types: {', '.join(_types) or 'none'})", 1)
     return _types[name]

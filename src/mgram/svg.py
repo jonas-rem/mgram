@@ -121,7 +121,7 @@ def _cairosvg():
         import cairosvg
     except ImportError as e:
         raise RuntimeError("PNG and PDF output need cairosvg and libcairo: "
-                           "pip install 'multigram[png]'") from e
+                           "pip install 'mgram[png]'") from e
     except OSError as e:
         raise RuntimeError(f"cairosvg cannot load libcairo: {e}") from e
     return cairosvg

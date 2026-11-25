@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-import multigram
+import mgram
 
 ROOT = Path(__file__).parent.parent
 GOLDEN = Path(__file__).parent / "golden"
@@ -20,11 +20,11 @@ def compare(name, svg, update):
 
 @pytest.mark.parametrize("path", EXAMPLES, ids=lambda p: p.stem)
 def test_example(path, update_golden):
-    d = multigram.render(path.read_text(encoding="utf-8"), title=path.stem, base=path.parent)
+    d = mgram.render(path.read_text(encoding="utf-8"), title=path.stem, base=path.parent)
     assert [str(f) for f in d.findings] == []
     compare(f"{path.parent.name}-{path.stem}.svg", d.svg, update_golden)
 
 
-@pytest.mark.parametrize("name", sorted(multigram.diagram_types()))
+@pytest.mark.parametrize("name", sorted(mgram.diagram_types()))
 def test_catalog(name, update_golden):
-    compare(f"{name}-catalog.svg", multigram.catalog(name).svg, update_golden)
+    compare(f"{name}-catalog.svg", mgram.catalog(name).svg, update_golden)

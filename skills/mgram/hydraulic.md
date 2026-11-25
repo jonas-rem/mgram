@@ -1,7 +1,7 @@
 # Hydraulic plans
 
-Domain rules for the type `hydraulic`. `multigram help hydraulic` gives the
-kinds, ports and options; `multigram catalog hydraulic --png /tmp/cat.png`
+Domain rules for the type `hydraulic`. `mgram help hydraulic` gives the
+kinds, ports and options; `mgram catalog hydraulic --png /tmp/cat.png`
 shows the symbols with their port names.
 
 ## Before the source
