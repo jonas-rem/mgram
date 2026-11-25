@@ -162,12 +162,13 @@ keeps its value. Text, main lines and the semantic colours of a diagram type
 ``highlight``, for example ``state idle highlight : Idle``. The orange is
 the complement of the blue accent of the showcase; it marks the element
 under analysis or the main state. The flag applies to the boxes of
-``state``, ``class`` and ``component``, the elements of ``dfd``, the
-``participant`` and ``store`` of ``sequence``, the bars and milestones of
-``gantt`` and the ``field`` of ``packet``; ``multigram help TYPE`` lists it
-for each kind. ``highlight`` is never an id. Without ``highlight-fill`` and
-with ``highlight`` or a hex ``bg``, multigram mixes ``highlight-fill`` from
-``highlight`` (20 %) and ``bg``. A diagram without the flag does not change.
+``state``, ``class``, ``component`` and ``block``, the elements of ``dfd``,
+the ``participant`` and ``store`` of ``sequence``, the bars and milestones
+of ``gantt``, the ``field`` of ``packet`` and the ``layer`` of ``layers``;
+``multigram help TYPE`` lists it for each kind. ``highlight`` is never an
+id. Without ``highlight-fill`` and with ``highlight`` or a hex ``bg``,
+multigram mixes ``highlight-fill`` from ``highlight`` (20 %) and ``bg``. A
+diagram without the flag does not change.
 
 This showcase uses this theme file:
 
@@ -189,8 +190,9 @@ The other keys of a theme file:
 
 ``corner_radius`` rounds each corner of a line, in px; at a short jog the
 radius shrinks to half the shorter segment, and the segment into a head
-stays straight. Without it, ``state``, ``class``, ``component`` and ``dfd``
-use 8 px, ``hydraulic`` and ``sequence`` draw sharp corners (0).
+stays straight. Without it, ``state``, ``class``, ``component``, ``block``
+and ``dfd`` use 8 px, ``hydraulic`` and ``sequence`` draw sharp corners
+(0).
 
 An unknown key is an error that lists the valid keys. The SVG embeds the CSS
 of the style classes that the diagram uses.

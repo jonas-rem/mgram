@@ -1,6 +1,6 @@
 ---
 name: multigram
-description: Use when drawing, extending or reviewing a diagram as text for technical documentation with multigram (.mgram files): architecture and component diagrams, data flow diagrams and threat models, sequence, class and state diagrams, hydraulic plans of heat pump systems. Covers choosing the diagram type, writing the source, fixing the readability findings, judging the PNG and including the diagram in Sphinx.
+description: Use when drawing, extending or reviewing a diagram as text for technical documentation with multigram (.mgram files): architecture, component and hardware block diagrams, data flow diagrams and threat models, sequence, class and state diagrams, hydraulic plans of heat pump systems. Covers choosing the diagram type, writing the source, fixing the readability findings, judging the PNG and including the diagram in Sphinx.
 ---
 
 # Diagrams with multigram
@@ -18,8 +18,9 @@ directory; generated images do not go into the repository.
    "the gateway is the only path from the sensor node to the cloud". One
    statement per diagram; a second statement is a second diagram.
 2. **Type.** `multigram types` lists the types. Choose by the question the
-   figure answers: structure of parts (`component`), data and trust (`dfd`),
-   order of messages (`sequence`), people and devices across trust zones
+   figure answers: structure of parts (`component`), hardware of a device,
+   ICs, buses and power rails (`block`), data and trust (`dfd`), order of
+   messages (`sequence`), people and devices across trust zones
    (`ceremony`), types in code (`class`), states of one object (`state`),
    durations and timing on a time axis, or a schedule (`gantt`), fields of
    a packet header, record or register (`packet`), execution contexts and

@@ -59,9 +59,9 @@ The first line names the diagram type and its flags. The statements are:
 - `text at X,Y : label`, `size small|medium|large|tall`,
   `allow <check> : reason`.
 
-Coordinates are grid units (1 unit = 20 px). Labels use `line 1 | line 2`; a
-line that starts with `|` continues the label of the line above, for example
-one class member per line.
+Coordinates are grid units (1 unit = 20 px). Labels use `line 1 | line 2`
+(`\|` for a literal `|`); a line that starts with `|` continues the label
+of the line above, for example one class member per line.
 Each element takes `detail=<file>`: the file of a detail diagram, relative to
 the source file. The element gets a marker, and a check reports a missing file.
 Each element, group and connection takes `ref=A,B`: references, not drawn.
