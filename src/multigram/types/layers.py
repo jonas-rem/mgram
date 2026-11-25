@@ -34,8 +34,6 @@ def name(u):
 def parse(lay):
     model = lay.model
     for g in model.groups.values():
-        if g.id in FLAGS:  # `layer highlight : ...` without an id
-            g.opts[g.id] = True
         if g.parent:
             raise MultigramError("a layer holds cells, not another layer", g.line)
         for o, v in g.opts.items():
@@ -210,7 +208,8 @@ FLAGS = {"highlight": "flag: the layer the diagram is about, in the highlight co
          "pipe": "flag: the cells form a pipeline, with an arrow from each to the next"}
 
 GROUPS = [GroupKind("layer", "an execution context with its cells side by side; the label is its name and "
-                    "its rule, e.g. Work queue | blocking allowed", anonymous=True, options=FLAGS)]
+                    "its rule, e.g. Work queue | blocking allowed", anonymous=True, options=FLAGS,
+                    flags=tuple(FLAGS))]
 
 PALETTE = dict(warn="#C62828")
 

@@ -319,9 +319,10 @@ ELEMENTS = [
                  "offsets": "bytes, bits or none"}, anonymous=True),
     ElementKind("field", None, "A field; the label is its name and an optional second line, e.g. the size or a "
                 "value. A field that crosses the end of a row continues in the next one. A text that does not "
-                "fit across a narrow cell is turned by 90°.", "field", {**SIZE, **HIGHLIGHT}, anonymous=True),
+                "fit across a narrow cell is turned by 90°.", "field", {**SIZE, **HIGHLIGHT}, anonymous=True,
+                flags=("var",)),
     ElementKind("reserved", None, "A reserved or padding field, hatched; the label is optional.", "reserved",
-                SIZE, anonymous=True),
+                SIZE, anonymous=True, flags=("var",)),
 ]
 
 GROUPS = [GroupKind("section", "fields under a title, marked by a bracket at the right; the label is the "

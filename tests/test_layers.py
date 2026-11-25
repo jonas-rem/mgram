@@ -46,8 +46,11 @@ def test_cells_share_the_layer_width_and_a_pipe_draws_arrows():
 
 
 def test_flags_without_an_id():
-    d = render("layer shade : Driver | blocking allowed {\n  cell : Flash\n}\n")
-    assert 'class="layer-shade"' in d.svg and d.findings == []
+    d = render("layer shade : Driver | blocking allowed {\n  cell : Flash\n}\n"
+               "layer shade : Context | blocking allowed {\n  cell : Radio\n}\n"
+               "layer pipe : Pipeline | blocking allowed {\n  cell : A\n  cell : B\n}\n")
+    assert d.svg.count('class="layer-shade"') == 2 and d.svg.count('class="arrow"') == 1 and d.findings == []
+    assert all(f.id.startswith("@") for f in d.scene.frames)
 
 
 def test_long_cell_text_wraps_and_a_bang_line_is_a_violation():

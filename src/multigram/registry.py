@@ -87,6 +87,7 @@ class ElementKind:
     auto_ports: bool = False  # bare id or .n/.e/.s/.w: a point on the side facing the other end
     sink: bool = False  # the placer puts it after the elements it exchanges flows with
     anonymous: bool = False  # the id may be left out
+    flags: tuple = ()  # bare flag option names (never mistaken for an id when anonymous)
     # (element) -> compartments: lists of labels.Block; the first is centred, the others are left-aligned
     # below a separator. The outline grows to fit them: make gets w and h in grid units.
     content: Callable | None = None
@@ -138,6 +139,7 @@ class GroupKind:
     style: str = "frame"
     options: dict = field(default_factory=dict)
     anonymous: bool = False  # the id may be left out
+    flags: tuple = ()  # bare flag option names (never mistaken for an id when anonymous)
 
     def all_options(self, dtype):
         return {**REF, **dtype.hint_options, **self.options}
@@ -224,6 +226,12 @@ def _load():
 def types():
     _load()
     return dict(_types)
+
+
+def flag_words(dtype, kind, group=False):
+    """Bare flag names of an anonymous element or group kind, empty for unknown or named kinds."""
+    k = (dtype.groups if group else dtype.elements).get(kind) if dtype else None
+    return set(k.flags) if k and k.anonymous else set()
 
 
 def get(name):

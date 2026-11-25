@@ -120,9 +120,9 @@ def ref(tok, n):
     return Ref(m.group(1), m.group(2))
 
 
-def unit_id(toks, n):
+def unit_id(toks, n, flags=FLAG_WORDS):
     """(id, option tokens) of an element or group; without an id the kind stands alone or options follow."""
-    if len(toks) < 2 or "=" in toks[1] or toks[1] in FLAG_WORDS:
+    if len(toks) < 2 or "=" in toks[1] or toks[1] in flags:
         return f"{ANON}{n}", toks[1:]
     if not ID_RE.match(toks[1]):
         raise MultigramError(f"'{toks[1]}' is not an id (letters, digits and _) or an option key=value", n)
@@ -151,6 +151,8 @@ def parse(text):
     n0, first = rows[0]
     words = first.split()
     model = Model(words[0], set(words[1:]))
+    from . import registry
+    dtype = registry.types().get(model.type)
     stack, ids = [], {}
 
     def claim(i, n):
@@ -178,7 +180,7 @@ def parse(text):
             raise MultigramError("statement without a kind", n)
         parent = stack[-1] if stack else None
         if opens:
-            gid, rest = unit_id(toks, n)
+            gid, rest = unit_id(toks, n, FLAG_WORDS | registry.flag_words(dtype, word, group=True))
             at, opts = options(rest, n)
             if at:
                 raise MultigramError("a group takes no 'at'; its frame encloses its members", n)
@@ -217,7 +219,7 @@ def parse(text):
             model.connections.append(Connection(word, ref(toks[1], n), ref(toks[3], n), vias, opts, label, n,
                                                 parent))
         else:
-            eid, rest = unit_id(toks, n)
+            eid, rest = unit_id(toks, n, FLAG_WORDS | registry.flag_words(dtype, word))
             at, opts = options(rest, n)
             if eid in ids:
                 model.duplicates.append((Element(word, eid, at, opts, label, n, parent), ids[eid]))

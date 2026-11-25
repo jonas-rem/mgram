@@ -92,3 +92,8 @@ def test_highlight_is_a_flag_not_an_id():
     m = parse("packet\nfield highlight bits=8 : Flags\n")
     (e,) = m.elements.values()
     assert e.opts.get("highlight") is True and e.id.startswith("@")
+
+
+def test_per_kind_flags_do_not_block_ids_elsewhere():
+    m = parse("block\nblock pipe : Pipe\nblock var : Var\nblock shade : Shade\n")
+    assert list(m.elements) == ["pipe", "var", "shade"]

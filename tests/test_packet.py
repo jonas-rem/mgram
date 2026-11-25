@@ -62,6 +62,11 @@ def test_variable_field_takes_its_row_and_hides_the_offsets_after_it():
     assert len([p for p in d.scene.items if getattr(p, "cls", "") == "edge" and len(p.pts) > 2]) == 1
 
 
+def test_anonymous_var_fields():
+    d = render("field var : Options\nreserved var : Pad\n")
+    assert d.findings == [] and [f.el.id for f in d.layout.fields] == ["@2", "@3"]
+
+
 def test_narrow_fields_turn_their_text_and_grow_the_row():
     d = render("field a bits=1 : ACK\nfield b bits=1 : RxAdd\nfield c bits=30 : C\n")
     a = next(l for l in d.scene.labels if l.lines == ["ACK"])
