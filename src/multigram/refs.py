@@ -14,6 +14,7 @@ class Unit:
     kind: str  # element, group or connection
     refs: tuple = ()
     ends: tuple = ()  # a connection: the ids at its ends
+    conn_kind: str = ""  # a connection: DSL connection kind (e.g. flow, power)
 
 
 def refs(u):
@@ -32,13 +33,14 @@ def units(model, scene=None):
     for c in model.connections:
         i = f"{c.a}->{c.b}"
         seen[i] = seen.get(i, 0) + 1
-        out[c.line] = Unit(i + (f"#{seen[i]}" if seen[i] > 1 else ""), "connection", refs(c), (c.a.id, c.b.id))
+        out[c.line] = Unit(i + (f"#{seen[i]}" if seen[i] > 1 else ""), "connection", refs(c), (c.a.id, c.b.id), c.kind)
     if scene is None:
         return out
     drawn = {w.line: w for w in scene.lines}
     for line, u in list(out.items()):
         if u.ends and u.refs and line not in drawn:
-            host = next((w.line for w in scene.lines if set(w.ends) == set(u.ends) and w.line in out), None)
+            host = next((w.line for w in scene.lines if w.kind == u.conn_kind and set(w.ends) == set(u.ends)
+                         and w.line in out), None)
             if host is not None:
                 h = out[host]
                 out[host] = replace(h, refs=tuple(dict.fromkeys(h.refs + u.refs)))
@@ -59,7 +61,7 @@ def elements(scene):
     out = []
     for line, u in sorted(scene.units.items()):
         if line not in boxes and u.ends:
-            line = next((w.line for w in scene.lines if set(w.ends) == set(u.ends)), line)
+            line = next((w.line for w in scene.lines if w.kind == u.conn_kind and set(w.ends) == set(u.ends)), line)
         if line not in boxes:
             continue
         bs = boxes[line]

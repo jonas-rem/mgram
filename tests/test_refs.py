@@ -47,3 +47,10 @@ def test_ref_needs_a_value():
 def test_shared_line_carries_the_refs_of_all_its_flows():
     d = multigram.render("dfd\nexternal a : A\nprocess p : P\nflow a -> p ref=F1 : x\nflow p -> a ref=F2 : y\n")
     assert 'data-refs="F1 F2"' in d.svg
+
+
+def test_unrendered_connection_does_not_leak_refs_to_other_kind():
+    d = multigram.render("block\nblock pmic : PMIC\nblock mcu : MCU\n"
+                         "link pmic -> mcu ref=L1 : I2C\npower pmic -> mcu tag ref=P1 : 1V8\n")
+    assert 'data-refs="L1"' in d.svg and "P1" not in d.svg
+    assert [e["id"] for e in d.elements if e["kind"] == "connection"] == ["pmic->mcu"]
