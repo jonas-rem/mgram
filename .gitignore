@@ -9,3 +9,4 @@ _build/
 *.png
 *.pdf
 examples/**/*.svg
+AGENTS.md
