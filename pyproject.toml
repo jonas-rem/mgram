@@ -20,6 +20,7 @@ dev = [
     "sphinx-rtd-theme",
     "sphinx-autobuild>=2024.10.3",
     "pytest-xdist>=3.8.0",
+    "ruff",
 ]
 
 [project.scripts]
@@ -31,6 +32,10 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/mgram"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "UP"]
+ignore = ["E501", "E741"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

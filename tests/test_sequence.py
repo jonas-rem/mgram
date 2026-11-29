@@ -99,7 +99,8 @@ def test_label_of_a_long_message_sits_at_the_middle_of_its_arrow():
 
 def test_label_of_a_long_message_keeps_clear_of_a_bar():
     d = render("call a -> b : x\nsend a -> c : a long label over b\nreply b -> a\n")
-    box, bar = label_of(d, "a long label over b").box, d.layout.bars[0]
+    assert d.layout.bars
+    box = label_of(d, "a long label over b").box
     x = d.layout.lanes[1].x
     assert box[2] < x - 5 or box[0] > x + 5
     assert d.findings == []

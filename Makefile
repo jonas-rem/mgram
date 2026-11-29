@@ -2,10 +2,11 @@ BUILD := _build
 EXAMPLES := $(wildcard examples/*/*.mgram)
 PNGS := $(patsubst examples/%.mgram,$(BUILD)/examples/%.png,$(EXAMPLES))
 
-.PHONY: help test golden html pdf docs png clean
+.PHONY: help test lint golden html pdf docs png clean
 
 help:
 	@echo "make test      run the tests"
+	@echo "make lint      run the linter (ruff)"
 	@echo "make golden    rewrite the golden SVG files in tests/golden/"
 	@echo "make html      build the showcase to docs/_build/html"
 	@echo "make pdf       build the showcase as PDF to docs/_build/latex (needs LaTeX)"
@@ -15,6 +16,9 @@ help:
 
 test:
 	uv run pytest
+
+lint:
+	uv run ruff check src tests docs/conf.py
 
 golden:
 	uv run pytest --update-golden

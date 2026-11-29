@@ -12,7 +12,7 @@ import signal
 import subprocess
 import sys
 from contextlib import contextmanager
-from functools import lru_cache
+from functools import cache
 from pathlib import Path
 
 import pytest
@@ -129,7 +129,7 @@ def budget(seconds=BUDGET):
         signal.signal(signal.SIGALRM, old)
 
 
-@lru_cache(maxsize=None)
+@cache
 def render(src):
     with budget():
         return mgram.render(src)
@@ -256,7 +256,6 @@ def corners_and_centre(box, outline):
 
 def frames_nest(d):
     sc = d.scene
-    frames = {f.id: f for f in sc.frames}
     within = {f.id: set(f.members) for f in sc.frames}
     for f in sc.frames:
         stack = list(within[f.id])

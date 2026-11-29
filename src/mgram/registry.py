@@ -2,9 +2,9 @@
 from __future__ import annotations
 
 import importlib
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from importlib.metadata import entry_points
-from typing import Callable
 
 from .dsl import MgramError
 from .place import FLAGS as PLACER_FLAGS, OPTIONS as PLACER_OPTIONS
