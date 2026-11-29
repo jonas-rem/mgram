@@ -171,6 +171,7 @@ class DiagramType:
     prepare: Callable | None = None  # model -> the model that the grid pipeline lays out, e.g. lines as tags
     syntax: str = ""  # statement forms for `help`, in place of those of the grid pipeline
     example: str = ""
+    guide: str = ""  # domain and layout guidelines for `help`, beyond syntax and checks
     flags: dict = field(default_factory=lambda: {"legend": "add a legend of the connection kinds"})
     palette: dict = field(default_factory=dict)
     styles: dict = field(default_factory=dict)

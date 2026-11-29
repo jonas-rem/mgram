@@ -340,8 +340,54 @@ Hydraulic plans of heat pump systems. Elements sit on the grid with
 direction; `flow` draws an arrow on the longest segment. Junctions need a
 tee. Where two pipes cross, the later one cuts a gap into the earlier one."""
 
+GUIDE = """\
+- Collect the system first: heat source, storage, consumers (heating
+  circuits, domestic hot water), pumps, valves and sensors. Ask for what is
+  missing instead of inventing parts; name open points in a label or report
+  them.
+- Sketch the layout on the grid before writing coordinates. Write all
+  elements first, then the pipes in flow direction, then the `el` lines.
+- Lay out flow from left to right: heat source left, distribution (pump,
+  valve) in the middle, consumers right, tanks below the distribution. Keep
+  flow on top and return below, one horizontal pipe per circuit at the
+  height of its ports. Place elements so that connected ports share an x or
+  a y for straight pipes.
+- `heatpump`, `ufh` and `buffer` with the same `h` have their ports at the
+  same heights.
+- `heatpump` contains the controller and charging pump: place no `pump` in
+  its flow and no separate controller. Route `el` lines above the plan with
+  `via` and let them enter the top of the heat pump at different x (at least
+  0.5 units apart); `el` lines never run on top of each other.
+- Domestic hot water uses `hygiene` or `combi`. On `combi`, hot-water
+  loading uses `ww_vl` in and `ww_rl` back to the heat pump; heating loading
+  uses `hz_vl` in and `rl` back (join `ww_rl` and `rl` with a `tee`); the
+  heating circuit takes `hk_vl` and returns into `hk_rl`; place one sensor
+  per zone on the east wall.
+- Place `expansion` on a `tee` in the return before the heat pump
+  (`rl mag.p -> j1`), below the pipe with `rot=180`.
+- Place `separator` inline in the return before the heat pump, between the
+  last `tee` and `wp.rl`; use `mirror`, not `rot=180`, for east-to-west flow
+  so that the sludge pocket points down.
+- Labels: put the ID in line 1 (`P1`, `T1`, `DV`) and the function in line
+  2; use the same IDs in a parts list.
+- Checklist: every circuit is closed (`vl` out, `rl` back); `valve3` label
+  states which way serves what (`ab` from source to `a`/`b`, or `merge` in a
+  return); sensors sit where the controller needs them (flow after heat
+  source, return, tank, outdoor with `stem=0 text=TO`); every pump, valve
+  and sensor outside the heat pump has an `el` line to it unless told
+  otherwise; drinking water (`kw`, `ww`, `zirk`) never connects to heating
+  water (`vl`, `rl`) except through the coil of `hygiene` or `combi`.
+- Not drawable yet (report as missing if relevant, and ask before adding a
+  plain element): safety valve, check valve, shut-off valves, mixer,
+  immersion heater, brine circuit.
+- Language: write labels in the language of the document, short, one term
+  per concept (e.g. flow, return, diverter valve, hygiene tank, underfloor
+  heating; German: Vorlauf, Rücklauf, Umschaltventil, Hygienespeicher,
+  Fußbodenheizung). The `legend` texts are English and fixed, so omit
+  `legend` on a page in another language."""
+
 TYPE = DiagramType(
     "hydraulic", DOC, ELEMENTS, CONNECTIONS,
     groups=[GroupKind("area", "a room or site (boiler room, outdoors): a dashed frame around its members")],
-    checks=CHECKS, example=EXAMPLE, flags={"legend": "add a legend of the pipe kinds"},
+    checks=CHECKS, example=EXAMPLE, guide=GUIDE, flags={"legend": "add a legend of the pipe kinds"},
     palette=PALETTE, styles=STYLES, families={"": "hydraulic", "el": "electrical"})

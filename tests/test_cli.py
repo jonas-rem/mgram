@@ -51,9 +51,21 @@ def test_render_syntax_error(tmp_path, capsys):
 
 
 def test_types_help_catalog(tmp_path, capsys):
-    assert "hydraulic" in run(capsys, "types")[1]
+    types_out = run(capsys, "types")[1]
+    assert "hydraulic" in types_out
+    assert "Hardware block diagrams, e.g. of an IoT device" in types_out
+    assert max(len(line) for line in types_out.splitlines()) <= 80
+    code, out, _ = run(capsys, "help")
+    assert code == 0 and "Quick start" in out and "Workflow" not in out and "mgram help -v" in out
+    code, out, _ = run(capsys, "help", "-v")
+    assert code == 0 and "Workflow" in out and "Diagram types" in out and "hydraulic" in out
     code, out, _ = run(capsys, "help", "hydraulic")
     assert code == 0 and "valve3" in out and "ports:" in out and "pipe-kind" in out and "Example" in out
+    assert "Guidelines" not in out and "mgram help -v hydraulic" in out
+    code, out, _ = run(capsys, "help", "-v", "hydraulic")
+    assert code == 0 and "Guidelines" in out and "Example" in out
+    code, out, _ = run(capsys, "help", "dfd", "-v")
+    assert code == 0 and "Guidelines" in out and "trust boundary" in out
     code, out, _ = run(capsys, "catalog", "hydraulic", "-o", str(tmp_path / "c.svg"))
     assert code == 0 and ">heatpump<" in (tmp_path / "c.svg").read_text()
 

@@ -220,6 +220,11 @@ def test_help_explains_the_placer(capsys):
     with pytest.raises(SystemExit):
         main(["help", "dfd"])
     out = capsys.readouterr().out
+    assert "Layout (placer)" not in out and "mgram help -v dfd" in out
+    assert "--png scales by 1.5" in out
+    with pytest.raises(SystemExit):
+        main(["help", "-v", "dfd"])
+    out = capsys.readouterr().out
     assert "Layout (placer)" in out and "col=N" in out and "Elements of kind store" in out
     assert "--png scales by 1.5" in out
 

@@ -1,13 +1,14 @@
 # SPDX-FileCopyrightText: 2026 Jonas Remmert
 # SPDX-License-Identifier: Apache-2.0
 
-"""Command line: render, freeze, types, help, catalog. --theme takes a built-in name or a .toml file.
+"""Command line: render, freeze, types, help, catalog. Run 'mgram help' for a quick start; AI agents: run 'mgram help -v' and 'mgram help -v <type>'.
 
 Exit codes: 0 no finding, 1 findings, 2 syntax, usage or output error."""
 from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 import textwrap
 from pathlib import Path
@@ -97,13 +98,74 @@ def cmd_freeze(a):
     return 0
 
 
-def cmd_types(a):
+QUICKSTART = """\
+Quick start
+  mgram types                           list diagram types
+  mgram help <type>                     syntax, elements, checks and example
+  mgram catalog <type> --png cat.png    view symbols and port names
+  mgram render FILE --png out.png       render and run readability checks
+  mgram freeze FILE                     write placer cells (col/row) into source"""
+
+WORKFLOW = """\
+Workflow
+  1. Claim: state the one statement the figure must make. A second statement
+     is a second diagram.
+  2. Type: choose by the question the figure answers (see Diagram types below,
+     or run `mgram types`).
+  3. Syntax: run `mgram help -v <type>` before the first diagram of a type; it
+     prints statements, kinds, options, ports, checks, placer rules, domain
+     guidelines and an example. Run `mgram catalog <type> --png /tmp/cat.png`
+     (or `-o /tmp/cat.svg` without cairosvg) to inspect symbols and port names.
+  4. Source: write the `.mgram` file with the type on line 1, then elements,
+     groups and connections. Use `at X,Y` only when `mgram help -v <type>`
+     requires it (`hydraulic`); placer types (`col`/`row`) and source-order
+     types lay out automatically. Keep labels short (`name | detail`).
+  5. Render and check: run `mgram render FILE --png /tmp/out.png` (or
+     `-o /tmp/out.svg`). Exit 0 means no finding, 1 means findings
+     (`FILE:LINE: check: message; fix: proposal`), 2 means a syntax or usage
+     error. Fix each finding at its line and render again. Add
+     `allow <check> : <reason>` only when a finding cannot be avoided and
+     holds in a review.
+  6. Judge the image: open the rendered PNG (or SVG) as a reader who knows
+     only the caption. Verify the claim is visible at first glance, no label
+     touches a foreign line or frame border, no avoidable bend or crossing
+     remains, and text is not crowded. Exit 0 is not enough; adjust hints,
+     flags or positions and render again.
+  7. Size, freeze and Sphinx: when `size` reports a diagram is too large,
+     split it into an overview with `detail=<file>` and detail diagrams before
+     picking a larger `size`. Run `mgram freeze FILE` to write placer cells
+     (`col`/`row`) when the layout must stay stable. In Sphinx, include with
+     `.. mgram:: FILE` and `:caption:` (`sphinx-build -W` fails on findings;
+     `mgram_ref_resolver` links `ref=` attributes). Keep themes (`--theme`,
+     `mgram_theme`) out of the source."""
+
+
+def type_summary(dtype, verbose=False):
+    """Short one-line summary of a diagram type, or its full first sentence when verbose."""
+    flat = " ".join(dtype.doc.split())
+    sent = re.split(r"(?<!\be\.g)(?<!\bi\.e)\. ", flat, maxsplit=1)[0].rstrip(".")
+    return sent if verbose else sent.split(": ", 1)[0]
+
+
+def format_types(verbose=False, indent=""):
+    out = []
     for name, t in diagram_types().items():
-        print(f"{name:12} {' '.join(t.doc.split()).split('. ')[0].rstrip('.')}")
+        text = type_summary(t, verbose)
+        prefix = f"{indent}{name:12} "
+        if verbose:
+            out.append(textwrap.fill(text, 78, initial_indent=prefix, subsequent_indent=" " * len(prefix)))
+        else:
+            out.append(prefix + text)
+    return out
+
+
+def cmd_types(a):
+    for line in format_types():
+        print(line)
     return 0
 
 
-def describe(dtype):
+def describe(dtype, verbose=False):
     """Reference of a diagram type, generated from the registry."""
     out = [dtype.name, "", dtype.doc, "", "Syntax"]
     flags = " ".join(f"[{f}]" for f in dtype.flags)
@@ -167,14 +229,19 @@ def describe(dtype):
             out += ["  options of all groups"] + [f"      {o}: {doc}" for o, doc in dtype.hint_options.items()]
     out += ["", "Checks (each finding gives exit code 1; 'allow <check> : reason' accepts one)"]
     out += [f"  {k:14} {v}" for k, v in check.check_names(dtype).items()]
-    if dtype.placer:
+    if verbose and dtype.placer:
         sinks = [k.name for k in dtype.elements.values() if k.sink]
         text = (f"Elements of kind {', '.join(sinks)} sit after the elements they exchange lines with, or "
                 f"beside the one element of their group they exchange lines with. ") if sinks else ""
         rev = [c.name for c in dtype.connections.values() if c.reverse]
         out += [""] + place_help(text, DEFAULT.grid, dtype.down, rev)
+    if verbose and dtype.guide:
+        out += ["", "Guidelines"] + ["  " + line if line else "" for line in dtype.guide.splitlines()]
     if dtype.example:
         out += ["", "Example", ""] + ["  " + line for line in dtype.example.splitlines()]
+    if not verbose and (dtype.placer or dtype.guide):
+        parts = [p for p, on in (("placer rules", dtype.placer), ("domain guidelines", dtype.guide)) if on]
+        out += ["", f"Run `mgram help -v {dtype.name}` for {' and '.join(parts)}."]
     return "\n".join(out)
 
 
@@ -196,8 +263,18 @@ def place_help(sinks, grid, down=False, reverse=()):
 
 
 def cmd_help(a):
+    if not a.type:
+        print(WORKFLOW if a.verbose else QUICKSTART)
+        print("\nDiagram types")
+        for line in format_types(verbose=a.verbose, indent="  "):
+            print(line)
+        if a.verbose:
+            print("\nRun `mgram help -v <type>` for syntax, checks, placer rules and guidelines.")
+        else:
+            print("\nRun `mgram help <type>` for syntax, or `mgram help -v [type]` for the full guide (AI agents).")
+        return 0
     try:
-        print(describe(get_type(a.type)))
+        print(describe(get_type(a.type), verbose=a.verbose))
     except MgramError as e:
         print(f"mgram: {e.message}", file=sys.stderr)
         return 2
@@ -223,8 +300,9 @@ def main(argv=None):
     fr = sub.add_parser("freeze", help="write the placer's cells into the source as col and row")
     fr.add_argument("file", help="source file (.mgram), changed in place; - for stdin to stdout")
     sub.add_parser("types", help="list the diagram types")
-    h = sub.add_parser("help", help="kinds, options, ports, checks and an example of a type")
-    h.add_argument("type")
+    h = sub.add_parser("help", help="quick start (no arg) or type reference; add -v for full workflow and guidelines")
+    h.add_argument("type", nargs="?", help="diagram type; omit for overview and type list")
+    h.add_argument("-v", "--verbose", action="store_true", help="include full workflow, placer rules and domain guidelines")
     c = sub.add_parser("catalog", help="image of all symbols of a type with port names (or its example)")
     c.add_argument("type")
     for p in (r, c):
