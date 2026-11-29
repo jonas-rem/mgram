@@ -1,0 +1,31 @@
+# mgram
+
+> Technical diagrams from plain text (`.mgram`) to SVG, PNG and PDF on a grid, with orthogonal port-to-port routing and readability checks.
+
+## Command line (installed package)
+
+When `mgram` is installed, prefer its built-in CLI help over scraping HTML:
+
+- `mgram help -v`: full diagram workflow and descriptions of all diagram types
+- `mgram help -v <type>`: syntax, element and connection kinds, ports, checks, placer rules, domain guidelines and an example
+- `mgram catalog <type> --png /tmp/cat.png`: symbol sheet with port names
+- `mgram render FILE --png /tmp/out.png`: render and check (exit 0: clean, 1: findings with line numbers and fixes, 2: syntax or usage error)
+
+## Documentation
+
+- [Usage](https://jonas-rem.github.io/mgram/usage.html): installation, CLI, syntax, placer, Python API, Sphinx extension, element references and themes
+- [Choose a diagram type](https://jonas-rem.github.io/mgram/choose.html): selection guide by question, size limits and combinations
+
+## Diagram types
+
+- [component](https://jonas-rem.github.io/mgram/types/component.html): UML component and architecture block diagrams
+- [block](https://jonas-rem.github.io/mgram/types/block.html): hardware block diagrams with buses, signals and power trees
+- [layers](https://jonas-rem.github.io/mgram/types/layers.html): execution contexts, layers and seams
+- [class](https://jonas-rem.github.io/mgram/types/class.html): UML class diagrams with attributes and operations
+- [sequence](https://jonas-rem.github.io/mgram/types/sequence.html): UML sequence diagrams
+- [state](https://jonas-rem.github.io/mgram/types/state.html): UML state machine diagrams with composite states
+- [gantt](https://jonas-rem.github.io/mgram/types/gantt.html): Gantt charts and timing diagrams
+- [packet](https://jonas-rem.github.io/mgram/types/packet.html): bit-level packet headers and register layouts
+- [dfd](https://jonas-rem.github.io/mgram/types/dfd.html): data flow diagrams for threat modelling
+- [ceremony](https://jonas-rem.github.io/mgram/types/ceremony.html): security ceremonies across trust zones
+- [hydraulic](https://jonas-rem.github.io/mgram/types/hydraulic.html): hydraulic plans of heat pump systems

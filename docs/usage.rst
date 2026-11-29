@@ -25,7 +25,9 @@ stderr, one per line, as ``FILE:LINE: check: message; fix: proposal``.
    mgram render plan.mgram --json | jq '.findings[].line'
    mgram render plan.mgram -o plan.svg --map plan.json
    mgram render plan.mgram --theme theme.toml --png plan.png
-   mgram help dfd              # syntax, kinds, ports and checks of a type
+   mgram help                  # quick start and type list
+   mgram help dfd              # syntax, kinds, ports, checks and example
+   mgram help -v dfd           # include placer rules and domain guidelines
    mgram types                 # list the diagram types
 
 Exit codes:
@@ -276,11 +278,15 @@ through; with another background it paints it.
 Agent skill
 -----------
 
-``skills/mgram/`` is a skill for AI coding agents such as Claude Code. It
-holds the workflow (choose the type, write the source, fix each finding,
-judge the PNG, include it in Sphinx) and the domain rules of some types; the
-syntax comes from ``mgram help <type>``. Install it for one project or for
-all projects:
+The CLI is self-documenting for AI coding agents without installing a skill:
+``mgram help -v`` prints the full diagram workflow and type descriptions,
+and ``mgram help -v <type>`` prints the syntax, checks, placer rules, domain
+guidelines and an example for each type.
+
+``skills/mgram/`` is an optional thin skill wrapper for skill-aware agents
+(Claude Code, Codex, Antigravity and others) that points the agent to those
+commands and reminds it to inspect the rendered PNG. Install it from the
+repository for one project or for all projects:
 
 .. code-block:: sh
 

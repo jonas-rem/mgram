@@ -8,8 +8,9 @@ render runs readability checks: a finding names the source line and proposes
 a fix. Text is never scaled down to make a diagram fit its size setting.
 
 These pages help a human or an agent select the diagram type for a need and
-show what each type renders. The syntax of a type comes from
-``mgram help <type>``.
+show what each type renders. The quick start comes from ``mgram help`` and
+the syntax of a type comes from ``mgram help <type>`` (add ``-v`` for the
+full workflow, placer rules and domain guidelines).
 
 .. toctree::
    :maxdepth: 1

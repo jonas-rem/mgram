@@ -76,7 +76,9 @@ Render a diagram or inspect the syntax of a type:
 ```sh
 mgram render examples/dfd/sensor_to_cloud.mgram > diagram.svg
 mgram render examples/dfd/sensor_to_cloud.mgram --theme docs/theme.toml --png diagram.png
-mgram help dfd                    # syntax, kinds, ports and checks
+mgram help                        # quick start and diagram types
+mgram help dfd                    # syntax, kinds, ports, checks and example
+mgram help -v dfd                 # include placer rules and domain guidelines
 mgram catalog hydraulic > catalog.svg
 ```
 
@@ -95,8 +97,9 @@ The [usage guide](https://jonas-rem.github.io/mgram/usage.html) covers:
 - **Sphinx extension:** `.. mgram::` and `.. mgram-catalog::` directives with
   inline SVG HTML, PDF LaTeX output and reference resolvers.
 - **Themes:** TOML theme files for colours, accent tinting, fonts and CSS.
-- **Agent skill:** [`skills/mgram/`](skills/mgram/) for AI coding agents such
-  as Claude Code.
+- **AI coding agents:** `mgram help -v` and `mgram help -v <type>` teach the
+  workflow, syntax, checks and domain guidelines directly from the CLI;
+  [`skills/mgram/`](skills/mgram/) is an optional thin skill wrapper.
 
 ## Contributing
 
