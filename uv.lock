@@ -584,14 +584,14 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "cairosvg", marker = "extra == 'png'" },
+    { name = "cairosvg", marker = "extra == 'png'", specifier = ">=2.7" },
     { name = "sphinx", marker = "extra == 'sphinx'", specifier = ">=7" },
 ]
 provides-extras = ["png", "sphinx"]
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "cairosvg" },
+    { name = "cairosvg", specifier = ">=2.7" },
     { name = "pytest" },
     { name = "pytest-xdist", specifier = ">=3.8.0" },
     { name = "ruff" },
