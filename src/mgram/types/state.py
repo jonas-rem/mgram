@@ -59,13 +59,14 @@ GROUPS = [GroupKind("state", "composite state: a frame around its substates, wit
 
 # ---------------------------------------------------------------- semantic checks
 
-TRIGGER = re.compile(r"^\s*([^\[/]*?)\s*(\[[^\]]*\])?\s*(?:/.*)?$")
+TRIGGER = re.compile(r"^([^\[/]*)(?:(\[[^\]]*\])\s*)?(?:/.*)?$")
 
 
 def trigger(r):
     """(event, guard) of a transition label; empty strings where a part is missing."""
-    m = TRIGGER.match(" ".join(r.conn.label))
-    return (m.group(1), m.group(2) or "") if m else (" ".join(r.conn.label), "")
+    s = " ".join(r.conn.label)
+    m = TRIGGER.match(s.strip())
+    return (m.group(1).strip(), m.group(2) or "") if m else (s, "")
 
 
 def transitions(layout):

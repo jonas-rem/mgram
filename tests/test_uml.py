@@ -157,6 +157,24 @@ def test_guards_tell_transitions_apart():
                   "transition a -> c : go [else]\n") == []
 
 
+def test_state_trigger_parsing_is_linear():
+    from types import SimpleNamespace
+    from mgram.types.state import trigger
+
+    def parse_trigger(text):
+        return trigger(SimpleNamespace(conn=SimpleNamespace(label=[text])))
+
+    assert parse_trigger("go") == ("go", "")
+    assert parse_trigger("go [x]") == ("go", "[x]")
+    assert parse_trigger("[else]") == ("", "[else]")
+    assert parse_trigger("go [x / y] / action") == ("go", "[x / y]")
+    assert parse_trigger("go / action") == ("go", "")
+    assert parse_trigger("/ action") == ("", "")
+    assert parse_trigger("go [x] extra") == ("go [x] extra", "")
+    unclosed = "a" + " " * 5000 + "["
+    assert parse_trigger(unclosed) == (unclosed, "")
+
+
 @pytest.mark.parametrize("body, check", [
     ("component a\ncomponent b\ncomponent c\nuses a -> b\n", "unconnected"),
     ("component a\ninterface i\nprovides i -> a\n", "interface-line"),
