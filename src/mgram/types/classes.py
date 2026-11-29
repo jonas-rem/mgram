@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Jonas Remmert
+# SPDX-License-Identifier: Apache-2.0
+
 """UML class diagrams: classes, interfaces, enumerations and structs with their members, and the relations
 between them."""
 from __future__ import annotations

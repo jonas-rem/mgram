@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Jonas Remmert
+# SPDX-License-Identifier: Apache-2.0
+
 """Shared line-based DSL: source text -> Model, independent of the diagram type."""
 from __future__ import annotations
 

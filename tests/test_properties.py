@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Jonas Remmert
+# SPDX-License-Identifier: Apache-2.0
+
 """Property tests: random diagrams of the types with a placer; each failure prints the seed and the source.
 
 Tests run on all cores (`-n auto` in pyproject.toml; `-n 0` runs one process).

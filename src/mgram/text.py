@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Jonas Remmert
+# SPDX-License-Identifier: Apache-2.0
+
 """Text width from the glyph advance widths of DejaVu Sans (units per 1000 em)."""
 
 CHARS = (" !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~"

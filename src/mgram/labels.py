@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Jonas Remmert
+# SPDX-License-Identifier: Apache-2.0
+
 """Label placement: element labels beside or inside their outline, line labels on or beside lines."""
 from __future__ import annotations
 

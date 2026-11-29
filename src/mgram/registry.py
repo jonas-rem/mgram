@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Jonas Remmert
+# SPDX-License-Identifier: Apache-2.0
+
 """Diagram types by composition: element kinds, connection kinds, group kinds, checks, placer, build."""
 from __future__ import annotations
 

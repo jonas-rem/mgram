@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Jonas Remmert
+# SPDX-License-Identifier: Apache-2.0
+
 """Geometry helpers for axis-parallel segments and boxes (x0, y0, x1, y1)."""
 import math
 

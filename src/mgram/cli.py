@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Jonas Remmert
+# SPDX-License-Identifier: Apache-2.0
+
 """Command line: render, freeze, types, help, catalog. --theme takes a built-in name or a .toml file.
 
 Exit codes: 0 no finding, 1 findings, 2 syntax, usage or output error."""

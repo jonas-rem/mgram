@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Jonas Remmert
+# SPDX-License-Identifier: Apache-2.0
+
 """Element map: the id and the references (option ref=A,B) of each statement, for links and hit testing."""
 from __future__ import annotations
 

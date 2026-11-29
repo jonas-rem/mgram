@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Jonas Remmert
+# SPDX-License-Identifier: Apache-2.0
+
 """Packet and register layouts: fields of a width in bits, wrapped into rows of a fixed width."""
 from __future__ import annotations
 

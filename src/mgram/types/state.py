@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Jonas Remmert
+# SPDX-License-Identifier: Apache-2.0
+
 """UML state machine diagrams: states with internal activities, pseudo-states, transitions and composite
 states."""
 from __future__ import annotations

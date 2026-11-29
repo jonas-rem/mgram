@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Jonas Remmert
+# SPDX-License-Identifier: Apache-2.0
+
 """Hardware block diagrams: ICs and modules in packages and on boards, joined by buses, signals and power."""
 from __future__ import annotations
 

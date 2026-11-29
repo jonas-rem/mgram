@@ -1,4 +1,7 @@
-"""Hydraulic plans (Hydraulikschema) of heat pump systems, ported from hplan."""
+# SPDX-FileCopyrightText: 2026 Jonas Remmert
+# SPDX-License-Identifier: Apache-2.0
+
+"""Hydraulic plans (Hydraulikschema) of heat pump systems."""
 from __future__ import annotations
 
 import math

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Jonas Remmert
+# SPDX-License-Identifier: Apache-2.0
+
 """Parts that the UML types class, component and state share: outlines, the note, styles."""
 from __future__ import annotations
 

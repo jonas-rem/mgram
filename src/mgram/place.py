@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Jonas Remmert
+# SPDX-License-Identifier: Apache-2.0
+
 """Layered placer for box-and-arrow diagrams (D3), after Sugiyama.
 
 A block is the diagram or a group; its units are its elements and its direct subgroups. Steps:

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Jonas Remmert
+# SPDX-License-Identifier: Apache-2.0
+
 """Scene: positioned primitives with style classes, plus the semantic marks the checks use.
 
 Coordinates are pixels, x to the right, y down. Primitives carry a style class, never a colour.

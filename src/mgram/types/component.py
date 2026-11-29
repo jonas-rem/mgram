@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Jonas Remmert
+# SPDX-License-Identifier: Apache-2.0
+
 """UML component diagrams: components, interfaces and their dependencies, in packages, nodes and layers; also
 the plain block diagram of an architecture."""
 from __future__ import annotations

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Jonas Remmert
+# SPDX-License-Identifier: Apache-2.0
+
 """The UML types class, component and state, and the core features they brought: compartments, heads, end
 labels, loops, reversed layering, the default direction, lines to frames and the size tall."""
 from pathlib import Path

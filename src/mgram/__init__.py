@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Jonas Remmert
+# SPDX-License-Identifier: Apache-2.0
+
 """mgram: diagrams from text files on a grid, with readability checks."""
 from __future__ import annotations
 

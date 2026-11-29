@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Jonas Remmert
+# SPDX-License-Identifier: Apache-2.0
+
 """Data flow diagrams (DFD) for threat modelling, after Shostack."""
 from __future__ import annotations
 

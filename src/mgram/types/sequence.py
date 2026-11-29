@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Jonas Remmert
+# SPDX-License-Identifier: Apache-2.0
+
 """UML sequence diagrams: participants in columns, messages in rows, both in the order of the source."""
 from __future__ import annotations
 

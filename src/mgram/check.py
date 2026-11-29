@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Jonas Remmert
+# SPDX-License-Identifier: Apache-2.0
+
 """Findings and the geometric checks, which see only the scene."""
 from __future__ import annotations
 

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Jonas Remmert
+# SPDX-License-Identifier: Apache-2.0
+
 """Deterministic SVG from a scene; PNG and PDF from the SVG with cairosvg."""
 from __future__ import annotations
 

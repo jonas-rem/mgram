@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Jonas Remmert
+# SPDX-License-Identifier: Apache-2.0
+
 """Themes: style classes to CSS, plus the layout and check constants.
 
 The default theme is the only built-in. A theme file in TOML overrides parts of it:

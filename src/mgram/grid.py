@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Jonas Remmert
+# SPDX-License-Identifier: Apache-2.0
+
 """Default build, the grid pipeline: positions, symbols with ports, routing, labels, group frames, legend."""
 from __future__ import annotations
 

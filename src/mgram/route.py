@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Jonas Remmert
+# SPDX-License-Identifier: Apache-2.0
+
 """Orthogonal routing between ports, and auto ports on the sides of an outline. Pixels."""
 from __future__ import annotations
 

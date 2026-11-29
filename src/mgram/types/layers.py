@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Jonas Remmert
+# SPDX-License-Identifier: Apache-2.0
+
 """Layer diagrams: execution contexts as bands of cells, and the seams that hand work from one to the next."""
 from __future__ import annotations
 

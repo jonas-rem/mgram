@@ -1,4 +1,7 @@
-"""Ported from techdoc_hydraulic/tests/test_hplan.py."""
+# SPDX-FileCopyrightText: 2026 Jonas Remmert
+# SPDX-License-Identifier: Apache-2.0
+
+"""Tests for the hydraulic diagram type."""
 import pytest
 
 import mgram

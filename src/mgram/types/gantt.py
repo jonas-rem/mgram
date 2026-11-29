@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Jonas Remmert
+# SPDX-License-Identifier: Apache-2.0
+
 """Gantt charts and timelines: rows of bars on a time axis of dates or of a unit such as ms."""
 from __future__ import annotations
 

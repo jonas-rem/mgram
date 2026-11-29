@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Jonas Remmert
+# SPDX-License-Identifier: Apache-2.0
+
 """Security ceremonies (Ellison): people and devices as lanes in trust zones, messages in source order.
 
 The layout is that of sequence; a zone frames neighbouring lanes.

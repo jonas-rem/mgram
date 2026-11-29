@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Jonas Remmert
+# SPDX-License-Identifier: Apache-2.0
+
 """Sphinx extension: mgram diagrams rendered at build time.
 
   .. mgram:: path/to/diagram.mgram    path relative to the document; or the source as content
