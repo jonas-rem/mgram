@@ -22,29 +22,29 @@ call cloud -> cloud : store
 reply cloud -> gw : PUBACK
 ```
 
-![Sequence diagram of a sensor measurement upload](docs/showcase/sequence-measurement_upload.png)
+![Sequence diagram of a sensor measurement upload](https://raw.githubusercontent.com/jonas-rem/mgram/main/docs/showcase/sequence-measurement_upload.png)
 
 ## Showcase
 
-**Data flow diagram (`dfd`)** ([source](examples/dfd/sensor_to_cloud.mgram),
+**Data flow diagram (`dfd`)** ([source](https://github.com/jonas-rem/mgram/blob/main/examples/dfd/sensor_to_cloud.mgram),
 [docs](https://jonas-rem.github.io/mgram/types/dfd.html)):
 
-![Data flow diagram of a sensor-to-cloud system](docs/showcase/dfd-sensor_to_cloud.png)
+![Data flow diagram of a sensor-to-cloud system](https://raw.githubusercontent.com/jonas-rem/mgram/main/docs/showcase/dfd-sensor_to_cloud.png)
 
-**Timing and Gantt chart (`gantt`)** ([source](examples/gantt/duty_cycle.mgram),
+**Timing and Gantt chart (`gantt`)** ([source](https://github.com/jonas-rem/mgram/blob/main/examples/gantt/duty_cycle.mgram),
 [docs](https://jonas-rem.github.io/mgram/types/gantt.html)):
 
-![Duty cycle timing diagram](docs/showcase/gantt-duty_cycle.png)
+![Duty cycle timing diagram](https://raw.githubusercontent.com/jonas-rem/mgram/main/docs/showcase/gantt-duty_cycle.png)
 
-**Packet layout (`packet`)** ([source](examples/packet/tcp.mgram),
+**Packet layout (`packet`)** ([source](https://github.com/jonas-rem/mgram/blob/main/examples/packet/tcp.mgram),
 [docs](https://jonas-rem.github.io/mgram/types/packet.html)):
 
-![TCP header packet diagram](docs/showcase/packet-tcp.png)
+![TCP header packet diagram](https://raw.githubusercontent.com/jonas-rem/mgram/main/docs/showcase/packet-tcp.png)
 
-**Hydraulic plan (`hydraulic`)** ([source](examples/hydraulic/wp_fbh_tww.mgram),
+**Hydraulic plan (`hydraulic`)** ([source](https://github.com/jonas-rem/mgram/blob/main/examples/hydraulic/wp_fbh_tww.mgram),
 [docs](https://jonas-rem.github.io/mgram/types/hydraulic.html)):
 
-![Heat pump hydraulic plan](docs/showcase/hydraulic-wp_fbh_tww.png)
+![Heat pump hydraulic plan](https://raw.githubusercontent.com/jonas-rem/mgram/main/docs/showcase/hydraulic-wp_fbh_tww.png)
 
 ## Diagram types
 
@@ -99,13 +99,13 @@ The [usage guide](https://jonas-rem.github.io/mgram/usage.html) covers:
 - **Themes:** TOML theme files for colours, accent tinting, fonts and CSS.
 - **AI coding agents:** `mgram help -v` and `mgram help -v <type>` teach the
   workflow, syntax, checks and domain guidelines directly from the CLI;
-  [`skills/mgram/`](skills/mgram/) is an optional thin skill wrapper.
+  [`skills/mgram/`](https://github.com/jonas-rem/mgram/tree/main/skills/mgram) is an optional thin skill wrapper.
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) and the
+See [CONTRIBUTING.md](https://github.com/jonas-rem/mgram/blob/main/CONTRIBUTING.md) and the
 [development guide](https://jonas-rem.github.io/mgram/development.html).
 
 ## License
 
-Apache License 2.0, see [LICENSE](LICENSE).
+Apache License 2.0, see [LICENSE](https://github.com/jonas-rem/mgram/blob/main/LICENSE).
