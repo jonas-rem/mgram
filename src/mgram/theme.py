@@ -161,6 +161,8 @@ def parse(data):
         check(f"{t} key", data.get(t, {}), valid)
         if not all(isinstance(v, str) for v in data.get(t, {}).values()):
             raise ValueError(f"the values of {t} must be strings")
+        if any("<" in v for v in data.get(t, {}).values()):
+            raise ValueError(f"the values of {t} must not contain '<'")
     for k in CONSTANTS:
         if k in data and (not isinstance(data[k], (int, float)) or data[k] <= 0):
             raise ValueError(f"{k} must be a positive number")
@@ -178,6 +180,8 @@ def parse(data):
                     **{k: data[k] for k in CONSTANTS + ("corner_radius",) if k in data})
     fields = set(theme.values()) | set(known("palette"))
     for k, v in data.get("styles", {}).items():
-        names = {f for _, f, _, _ in string.Formatter().parse(v) if f is not None}
-        check(f"placeholder in style {k}:", names, sorted(fields))
+        parts = [p for p in string.Formatter().parse(v) if p[1] is not None]
+        if any(spec or conv for _, _, spec, conv in parts):
+            raise ValueError(f"placeholder in style {k} takes no format spec")
+        check(f"placeholder in style {k}:", {f for _, f, _, _ in parts}, sorted(fields))
     return theme

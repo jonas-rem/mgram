@@ -40,6 +40,11 @@ def test_load_file(tmp_path):
     ('extends = "default"\n', "unknown key extends"),
     ('[palette]\nfgg = "#000"\n', "unknown palette key fgg (valid: fg, muted"),
     ('[styles]\nframe = "stroke:{nope}"\n', "unknown placeholder in style frame: nope"),
+    ('[styles]\nframe = "stroke:{fg:999}"\n', "placeholder in style frame takes no format spec"),
+    ('[styles]\nframe = "stroke:{fg!r}"\n', "placeholder in style frame takes no format spec"),
+    ('[palette]\nfg = "</style><script>"\n', "the values of palette must not contain '<'"),
+    ('[fonts]\nhtml = "a</style>"\n', "the values of fonts must not contain '<'"),
+    ('[styles]\nframe = "</style>"\n', "the values of styles must not contain '<'"),
     ("font_size = -1\n", "font_size must be a positive number"),
     ("corner_radius = -1\n", "corner_radius must be a number of 0 or more"),
 ])
@@ -64,6 +69,8 @@ def test_inline_background(tmp_path):
     assert 'fill="#' not in mgram.render(DFD).svg_inline
     night = mgram.render(DFD, theme=toml(tmp_path, NIGHT))
     assert 'fill="#101010"' in night.svg_inline and 'fill="#101010"' in night.svg
+    quoted = mgram.render(DFD, theme=toml(tmp_path, '[palette]\nbg = \'white" onload="x\'\n'))
+    assert 'fill="white&quot; onload=&quot;x"' in quoted.svg
 
 
 def test_cli_theme(tmp_path, capsys):
