@@ -119,11 +119,20 @@ a connection without direction, such as a bus or a radio link.
 The placer lays the diagram out from top to bottom: a user sits above what
 it uses, so the layers of an architecture read downwards."""
 
+GUIDE = """\
+- Prefer `link` for bidirectional protocol, bus or network channels (e.g.
+  HTTPS, I2C, BLE) where an arrow would be misread as data-flow direction.
+- Reserve `uses` for unambiguous one-way dependencies (a calls or depends on
+  b); avoid it for pull/fetch interactions where request and data run in
+  opposite directions.
+- Use `dfd` instead of `component` when data-flow direction is the primary
+  claim of the diagram."""
+
 STYLES = {**uml.STYLES, **uml.dashed("uses"), **uml.solid("link", "provides", "requires"),
           "icon": "fill:{bg};stroke:{fg};stroke-width:1",
           "node": "fill:none;stroke:{fg};stroke-width:1.5",
           "layer": "fill:none;stroke:{muted};stroke-width:1;stroke-dasharray:6 4"}
 
 TYPE = DiagramType("component", DOC, ELEMENTS, CONNECTIONS, GROUPS, CHECKS, placer=layered, example=EXAMPLE,
-                   flags={}, styles=STYLES, element_options={}, connection_options={}, down=True,
+                   guide=GUIDE, flags={}, styles=STYLES, element_options={}, connection_options={}, down=True,
                    corner_radius=ROUND)

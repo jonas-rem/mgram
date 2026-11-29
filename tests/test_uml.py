@@ -138,6 +138,48 @@ def test_overloads_are_no_duplicates():
     assert checks("class\nclass a : A | + read(): int | + read(n: int): int\n") == []
 
 
+def test_attribute_with_parentheses_stays_in_attributes_compartment():
+    d = render("class\nclass ep : Endpoint\n  | endpoint: str (PK)\n  | registered: bool\n"
+               "  | + sync(): void\n")
+    assert d.findings == []
+    a = d.layout.elements["ep"]
+    texts = {tuple(l.lines): l for l in d.layout.labels if l.inside == "ep"}
+    assert texts[("endpoint: str (PK)", "registered: bool")].anchor == "start"
+    assert texts[("+ sync(): void",)].anchor == "start"
+    assert texts[("endpoint: str (PK)", "registered: bool")].box[3] <= texts[("+ sync(): void",)].box[1]
+    assert sum(isinstance(p, sc.Polyline) for p in a.sym.prims) == 2  # name | attrs | ops
+
+
+def test_attribute_only_with_parentheses_has_two_compartments():
+    d = render("class\nclass ep : Endpoint\n  | endpoint: str (PK)\n  | registered: bool\n")
+    assert d.findings == []
+    a = d.layout.elements["ep"]
+    assert sum(isinstance(p, sc.Polyline) for p in a.sym.prims) == 1  # name | attrs (no empty ops box)
+
+
+def test_bare_member_catches_unescaped_pipe():
+    assert checks("class\nclass u : User\n  | role: ADMIN | USER\n") == ["bare-member"]
+    assert checks("class\nclass u : User\n  | role: ADMIN \\| USER\n") == []
+    assert checks("class\nclass u : User\n  | name\n  | email\n") == []
+    assert checks("class\nenum r : Role | ADMIN | USER\n") == []
+    assert checks("class\nallow bare-member : intentional\nclass u : User\n  | id: int\n  | raw\n") == []
+
+
+def test_cross_axis_end_labels_get_enough_room():
+    # Vertical flow (default): horizontal cross-axis edge between same-layer classes
+    d = render("class\nclass top : Top\nclass ep : Endpoint\nclass site : Site\n"
+               "directed top -> ep\ndirected top -> site\ndirected ep -> site to=0..1\n")
+    assert d.findings == []
+    # Horizontal flow: vertical cross-axis edge between same-layer classes
+    dh = render("class horizontal\nclass top : Top\nclass er : EventResource\nclass res : Resource\n"
+                "directed top -> er\ndirected top -> res\ndirected er -> res to=1\n")
+    assert dh.findings == []
+    # Both from= and to= on a cross-axis edge
+    db = render("class\nclass top : Top\nclass a : Alpha\nclass b : Beta\n"
+                "directed top -> a\ndirected top -> b\ncomposition a -> b from=1 to=0..*\n")
+    assert db.findings == []
+
+
 @pytest.mark.parametrize("body, check", [
     ("state a\nstate b\ntransition a -> b : go\n", "initial"),
     ("initial s\ninitial t\nstate a\ntransition s -> a\ntransition t -> a\n", "initial"),

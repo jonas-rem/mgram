@@ -133,8 +133,11 @@ Workflow
      flags or positions and render again.
   7. Size, freeze and Sphinx: when `size` reports a diagram is too large,
      split it into an overview with `detail=<file>` and detail diagrams before
-     picking a larger `size`. Run `mgram freeze FILE` to write placer cells
-     (`col`/`row`) when the layout must stay stable. In Sphinx, include with
+     picking a larger `size`. Standard Sphinx HTML themes have ~700-800 px
+     inner column width (`medium` 720 px fits without scrolling; `large`
+     1100 px scrolls unless `mgram_min_scale` is lowered in `conf.py`,
+     default 0.9). Run `mgram freeze FILE` to write placer cells (`col`/`row`)
+     when the layout must stay stable. In Sphinx, include with
      `.. mgram:: FILE` and `:caption:` (`sphinx-build -W` fails on findings;
      `mgram_ref_resolver` links `ref=` attributes). Keep themes (`--theme`,
      `mgram_theme`) out of the source."""

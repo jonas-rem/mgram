@@ -14,10 +14,15 @@ from . import uml
 STEREOTYPES = {"interface": "interface", "enum": "enumeration", "struct": "struct"}
 
 
+def is_operation(member):
+    """An operation has parentheses without a preceding ':' (so 'id: str (PK)' stays an attribute)."""
+    return "(" in member and ":" not in member.split("(", 1)[0]
+
+
 def members(el):
-    """(attributes, operations) of a class: an operation has parentheses."""
+    """(attributes, operations) of a class."""
     rest = (el.label or [el.id])[1:]
-    return [m for m in rest if "(" not in m], [m for m in rest if "(" in m]
+    return [m for m in rest if not is_operation(m)], [m for m in rest if is_operation(m)]
 
 
 def content(el):
@@ -36,8 +41,8 @@ def kind(name, doc, options=None):
 
 
 ELEMENTS = [
-    kind("class", "Class; members with parentheses are operations, the others attributes, each in its own "
-         "compartment.", {"abstract": "abstract class: the name in italics"}),
+    kind("class", "Class; members with '(' and no preceding ':' are operations, the others attributes, each in its "
+         "own compartment.", {"abstract": "abstract class: the name in italics"}),
     kind("interface", "Interface, marked «interface»: usually operations only."),
     kind("enum", "Enumeration, marked «enumeration»: one literal per line."),
     kind("struct", "Plain data structure (C struct), marked «struct»: attributes only."),
@@ -112,12 +117,27 @@ def check_members(layout):
             yield p.line, f"{p.kind.name} {p.id} has member '{n}' twice", "remove or rename one of them"
 
 
+def check_bare_member(layout):
+    for p in layout.elements.values():
+        if p.kind.content is not content or p.kind.name == "enum":
+            continue
+        attrs, ops = members(p.el)
+        if not any(":" in m for m in attrs + ops):
+            continue
+        for m in attrs:
+            if ":" not in m:
+                yield p.line, f"{p.kind.name} {p.id} has attribute '{m}' without ':' (possible unescaped '|')", \
+                    "add ': type', or escape '|' as '\\|' if it continues the member above"
+
+
 CHECKS = [
     Check("inherit-cycle", "inherits or realizes lines that form a cycle", check_cycle),
     Check("inherit-kind", "an enum in inheritance, realizes to a non-interface, or inherits where realizes "
           "belongs", check_kind),
     Check("duplicate-member", "an attribute name, or an operation with the same signature, twice in one "
           "element", check_members),
+    Check("bare-member", "an attribute without ':' alongside typed members (often an unescaped '|')",
+          check_bare_member),
     uml.CHECK_ATTACH,
 ]
 
@@ -143,9 +163,11 @@ attach hint -> sht40
 DOC = """\
 UML class diagrams: classes, interfaces, enumerations and structs with
 attributes and operations, and their relations. The first label line is
-the name; each further line is a member, and a line with parentheses is an
-operation; write one member per line with continuation lines (| ...). The
-box grows with its content.
+the name; each further line is a member. A line with '(' and no ':' before
+it is an operation; all other members (including typed attributes with
+trailing annotations like 'id: str (PK)') are attributes. Write one member
+per line with continuation lines (| ...), and escape literal '|' in union
+types as '\\|'. The box grows with its content.
 
 The placer lays the diagram out from top to bottom; a parent (inherits,
 realizes) sits above its children. Write a whole before its parts

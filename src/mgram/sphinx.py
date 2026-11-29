@@ -15,7 +15,9 @@
 
 conf.py: mgram_theme, a mgram.Theme or a .toml file relative to the conf
 directory (default: the default theme). mgram_frame (default True): HTML draws each figure in a
-frame with the caption in a bar below it, in the colours of mgram_theme. mgram_ref_resolver, a callable (app, fromdocname, ref) ->
+frame with the caption in a bar below it, in the colours of mgram_theme. mgram_min_scale (default
+0.9): minimum scale factor (0 to 1) before a wide HTML diagram scrolls horizontally instead of
+shrinking further. mgram_ref_resolver, a callable (app, fromdocname, ref) ->
 URL or None: an element, group or connection links to the URL of its first reference (ref=) that
 resolves, with a tooltip of all its references.
 
@@ -34,6 +36,7 @@ from pathlib import Path
 
 from docutils import nodes
 from docutils.parsers.rst import directives
+from sphinx.errors import ConfigError
 from sphinx.util import logging
 from sphinx.util.docutils import SphinxDirective
 from sphinx.util.nodes import make_id
@@ -41,6 +44,7 @@ from sphinx.util.nodes import make_id
 import mgram
 from mgram.dsl import SIZES
 from mgram.svg import pdf, render, viewbox
+from mgram.theme import DARK_PALETTE, dark_rules, dark_vars
 
 logger = logging.getLogger(__name__)
 
@@ -272,8 +276,9 @@ HOVER_JS = """document.addEventListener("DOMContentLoaded", () => {
 
 
 def html_visit(self, node):
+    scale = self.builder.config.mgram_min_scale
     self.body.append(f'<div class="mgram" style="{SCROLL}">'
-                     f'<div style="min-width:{node["width"] * MIN_SCALE:.0f}px">{node["svg"]}</div></div>')
+                     f'<div style="min-width:{node["width"] * scale:.0f}px">{node["svg"]}</div></div>')
     raise nodes.SkipNode
 
 
@@ -297,13 +302,21 @@ figure.mgram.mg-frame > figcaption, figure.mgram.mg-frame > figcaption * {{ marg
 
 
 def builder_inited(app):
-    """The frame CSS in the colours of the conf theme, as a static file of the build."""
-    if app.builder.format != "html" or not app.config.mgram_frame:
+    """Frame and dark-mode CSS in the colours of the conf theme, as a static file of the build."""
+    if app.builder.format != "html":
         return
     static = Path(app.doctreedir) / "mgram-static"
     static.mkdir(parents=True, exist_ok=True)
-    palette = mgram.load_theme(app.config.mgram_theme).palette
-    (static / "mgram.css").write_text(FRAME_CSS.format(**palette), encoding="utf-8")
+    theme = mgram.load_theme(app.config.mgram_theme)
+    dark = theme.dark_palette or DARK_PALETTE
+    parts = []
+    if app.config.mgram_frame:
+        parts += [FRAME_CSS.format(**theme.palette),
+                  dark_rules("figure.mgram.mg-frame", f"{dark_vars(dark)};border-color:var(--mg-line)"),
+                  dark_rules("figure.mgram.mg-frame > figcaption",
+                             "border-top-color:var(--mg-line);background:var(--mg-surface);color:var(--mg-muted)")]
+    parts.append(dark_rules(".mg", dark_vars(dark)))
+    (static / "mgram.css").write_text("".join(parts), encoding="utf-8")
     app.config.html_static_path.append(str(static))
     app.add_css_file("mgram.css")
 
@@ -313,6 +326,9 @@ def config_inited(app, config):
     value = config.mgram_theme
     if isinstance(value, (str, Path)) and value != "default":
         config.mgram_theme = str(Path(app.confdir) / value)
+    scale = config.mgram_min_scale
+    if isinstance(scale, bool) or not isinstance(scale, (int, float)) or not 0 <= scale <= 1:
+        raise ConfigError(f"mgram_min_scale must be a number between 0 and 1, not {scale!r}")
 
 
 def setup(app):
@@ -321,6 +337,7 @@ def setup(app):
     app.add_directive("mgram-catalog", CatalogDirective)
     app.add_config_value("mgram_theme", None, "env")
     app.add_config_value("mgram_frame", True, "env")
+    app.add_config_value("mgram_min_scale", MIN_SCALE, "html")
     app.add_config_value("mgram_ref_resolver", None, "")  # a callable cannot be pickled with the env
     app.add_js_file(None, body=HOVER_JS)
     app.connect("config-inited", config_inited)

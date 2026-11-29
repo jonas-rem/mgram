@@ -111,8 +111,9 @@ def render(scene, theme, html=False, links=None, refs=None):
         cls, style = "mg", theme.css(False, used)
     size = (f'style="width:100%;max-width:{w:.0f}px;height:auto;display:block;margin:0 auto"'
             if html else f'width="{w:.0f}" height="{h:.0f}"')
+    bg_fill = "var(--mg-bg)" if theme.uses_vars(html) else esc(theme.palette["bg"])
     bg = "" if html and theme.palette["bg"] == PALETTE["bg"] else (
-        f'<rect x="{x0:.0f}" y="{y0:.0f}" width="{w:.0f}" height="{h:.0f}" fill="{esc(theme.palette["bg"])}"/>')
+        f'<rect x="{x0:.0f}" y="{y0:.0f}" width="{w:.0f}" height="{h:.0f}" fill="{bg_fill}"/>')
     return (f'<svg xmlns="http://www.w3.org/2000/svg" class="{cls}" viewBox="{x0:.0f} {y0:.0f} {w:.0f} {h:.0f}" '
             f'{size} role="img" aria-label="{esc(scene.title)}"><style>\n{style}'
             f'{LINK_CSS if areas else ""}{HIT_CSS if hit else ""}{REF_CSS if refs else ""}</style>{bg}{items}'

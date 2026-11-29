@@ -401,7 +401,7 @@ def across(b, seq, kids, nodes, nbrs, room, gspan, glabel, weight, axis, shift):
             {v: a + c - low for a, u in zip(at, units) for v, c in u.rel.items()})
 
 
-def along(layers, nodes, paths, pairs, label_of, gspan, label_ext, glabel, down):
+def along(layers, nodes, paths, pairs, label_of, gspan, label_ext, glabel, down, end_room=None):
     """Start and width of each layer: a gap leaves room for the labels of the lines that cross it and
     for the frame borders that close and open there; a layer is as wide as the label of a frame
     around it alone. label_of(lines): (their labels, margin along the flow); glabel(group): room for
@@ -415,8 +415,11 @@ def along(layers, nodes, paths, pairs, label_of, gspan, label_ext, glabel, down)
     for pair, path in paths.items():
         labels, margin = label_of(pairs[pair])
         k = nodes[path[0]].layer
-        if len(path) == 2 and labels and k != nodes[path[1]].layer:
-            need[k] = max(need[k], max(label_ext(lab)[0] for lab in labels) + margin)
+        if len(path) == 2 and k != nodes[path[1]].layer:
+            if labels:
+                need[k] = max(need[k], max(label_ext(lab)[0] for lab in labels) + margin)
+            if end_room:
+                need[k] = max(need[k], end_room(pairs[pair], False))
         elif labels and k == nodes[path[1]].layer and flat_room(labels, label_ext, down)[1]:
             widths[k] = max(widths[k], flat_room(labels, label_ext, down)[1])
     start = [0.0]
@@ -632,10 +635,30 @@ def layered(model, dtype, boxes, theme):
         if not any(fwd(model.connections[i]) for line in pairs[pair] for i in line):
             for v, w in zip(path, path[1:]):
                 weight[(v, w)] = weight[(w, v)] = BACK
-    room = {}  # a line within a layer needs room for its label on it
+    from .registry import HEADS
+
+    def end_room(idx, across_axis):
+        """Minimum gap (in grid units) for from=/to= end labels on lines in `idx`."""
+        horiz = down if across_axis else not down
+        best = 0.0
+        for line in idx:
+            for i in line:
+                c = model.connections[i]
+                ck = dtype.connections[c.kind]
+                reaches = [((HEADS[shape][0] if shape else 0) + 4
+                            + (width(str(c.opts[opt]), theme.font_size) if horiz else theme.line_height))
+                           for opt, shape in (("from", ck.tail), ("to", ck.head)) if opt in c.opts]
+                if reaches:
+                    need_px = sum(reaches) if across_axis else max(reaches)
+                    best = max(best, need_px / g + 0.6)
+        return best
+
+    room = {}  # a line within a layer needs room for its label and end labels
     for (a, b), idx in pairs.items():
-        if nodes[a].layer == nodes[b].layer and labels(idx):
-            room[(a, b)] = room[(b, a)] = flat_room(labels(idx), label_ext, down)[0]
+        if nodes[a].layer == nodes[b].layer:
+            gap = max(flat_room(labels(idx), label_ext, down)[0] if labels(idx) else 0, end_room(idx, True))
+            if gap:
+                room[(a, b)] = room[(b, a)] = gap
     def top(gid):  # the frame label above the members: room before them, as in grid.frames
         return flabel(gid)[1] + (0.5 if down and groups[gid].label else 0), 0
 
@@ -656,7 +679,8 @@ def layered(model, dtype, boxes, theme):
     def label_of(lines):  # a line with two heads leaves more room
         return labels(lines), 1.2 + 0.4 * any(map(both, lines))
 
-    lstart, widths = along(layers, nodes, paths, pairs, label_of, gspan, label_ext, top if down else wide, down)
+    lstart, widths = along(layers, nodes, paths, pairs, label_of, gspan, label_ext, top if down else wide, down,
+                           end_room)
 
     # positions on the half grid, the outline starting at 2,2
     mid = [s + w / 2 for s, w in zip(lstart, widths)]

@@ -215,3 +215,17 @@ def test_no_halo_on_filled_tabs():
     svg = mgram.render("sequence\nparticipant a\nparticipant b\nloop : x {\n  call a -> b : go\n}\n"
                            "divider : reset\n").svg
     assert svg.count(">loop</text>") == 1 and svg.count(">reset</text>") == 1 and svg.count(">go</text>") == 2
+
+
+def test_dark_palette_toml_and_css_vars(tmp_path):
+    t = th.load(toml(tmp_path, '[palette]\nfg = "#222222"\n[palette.dark]\nfg = "#EEEEEE"\naccent = "#5B9BD5"\n'))
+    assert t.dark_palette["fg"] == "#EEEEEE" and t.dark_palette["bg"] == th.DARK_PALETTE["bg"]
+    assert t.dark_palette["surface"] != th.DARK_PALETTE["surface"]  # tinted by accent
+    d = mgram.render(DFD, theme=t)
+    assert "var(--mg-fg)" not in d.svg and "fill:#222222" in d.svg  # standalone uses resolved hex
+    assert "var(--mg-fg)" in d.svg_inline and "--mg-fg:#222222" in d.svg_inline and "--mg-fg:#EEEEEE" in d.svg_inline
+    for bad, msg in (('[palette]\ndark = "#000000"\n', "palette.dark must be a table"),
+                     ('[palette.dark]\nnope = "#000000"\n', "unknown palette.dark key nope"),
+                     ('[palette.dark]\nfg = "</style>"\n', "the values of palette.dark must not contain '<'")):
+        with pytest.raises(mgram.MgramError, match=re.escape(msg)):
+            th.load(toml(tmp_path, bad))

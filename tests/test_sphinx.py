@@ -121,7 +121,44 @@ def test_frame_with_caption_in_theme_colours(tmp_path):
     (src / "conf.py").write_text('extensions = ["mgram.sphinx"]\nmgram_frame = False\n')
     build(src, tmp_path / "off")
     html = (tmp_path / "off/html/index.html").read_text()
-    assert "mg-frame" not in html and "mgram.css" not in html
+    css = (tmp_path / "off/html/_static/mgram.css").read_text()
+    assert "mg-frame" not in html and "mg-frame" not in css
+    assert 'html[data-theme="dark"] .mg' in css
+
+
+def test_min_scale_config(tmp_path):
+    src = project(tmp_path, {"d.mgram": OK, "index.rst": "T\n=\n\n.. mgram:: d.mgram\n"})
+    build(src, tmp_path / "default")
+    (src / "conf.py").write_text('extensions = ["mgram.sphinx"]\nmgram_min_scale = 0.75\n')
+    build(src, tmp_path / "scaled")
+    import re
+    w_def = int(re.search(r"min-width:(\d+)px", (tmp_path / "default/html/index.html").read_text()).group(1))
+    w_low = int(re.search(r"min-width:(\d+)px", (tmp_path / "scaled/html/index.html").read_text()).group(1))
+    assert w_low < w_def
+    (src / "conf.py").write_text('extensions = ["mgram.sphinx"]\nmgram_min_scale = 0\n')
+    build(src, tmp_path / "zero")
+    assert "min-width:0px" in (tmp_path / "zero/html/index.html").read_text()
+    (src / "conf.py").write_text('extensions = ["mgram.sphinx"]\nmgram_min_scale = 1.5\n')
+    with pytest.raises(Exception, match="mgram_min_scale"):
+        build(src, tmp_path / "bad")
+
+
+def test_dark_mode_css_and_custom_dark_palette(tmp_path):
+    src = project(tmp_path, {"d.mgram": OK,
+                             "t.toml": '[palette]\nfg = "#222222"\n[palette.dark]\nfg = "#FAFAFA"\nbg = "#111111"\n',
+                             "index.rst": "T\n=\n\n.. mgram:: d.mgram\n"})
+    build(src, tmp_path / "def")
+    html = (tmp_path / "def/html/index.html").read_text()
+    css = (tmp_path / "def/html/_static/mgram.css").read_text()
+    assert "--mg-fg:#3B3B3B" in html and "var(--mg-fg)" in html
+    assert 'html[data-theme="dark"] .mg' in css and 'body[data-theme="dark"] .mg' in css and "html.dark .mg" in css
+    assert "@media (prefers-color-scheme:dark)" in css and ":not(.light)" in css and "--mg-fg:#E2E4E9" in css
+    (src / "conf.py").write_text('extensions = ["mgram.sphinx"]\nmgram_theme = "t.toml"\n')
+    build(src, tmp_path / "custom")
+    custom_css = (tmp_path / "custom/html/_static/mgram.css").read_text()
+    custom_html = (tmp_path / "custom/html/index.html").read_text()
+    assert "--mg-fg:#FAFAFA" in custom_css and "--mg-bg:#111111" in custom_css
+    assert "--mg-fg:#222222" in custom_html and "--mg-fg:#FAFAFA" in custom_html
 
 
 def test_detail_not_included_warns(tmp_path):
