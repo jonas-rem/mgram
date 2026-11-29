@@ -1,5 +1,7 @@
 # mgram
 
+[![PyPI](https://img.shields.io/pypi/v/mgram)](https://pypi.org/project/mgram/)
+
 mgram is a diagramming tool for technical diagrams, built for agentic use and
 docs-as-text. Diagrams are written in plain text (`.mgram`), exported to SVG,
 PNG or PDF, or embedded directly in Sphinx documentation.
