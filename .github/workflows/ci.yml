@@ -13,32 +13,32 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  test:
+  check:
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        python: ["3.11", "3.14"]
     steps:
       - uses: actions/checkout@v7
-      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libcairo2
+      - name: Install libcairo2
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libcairo2
       - uses: astral-sh/setup-uv@v10.3.3
         with:
-          python-version: ${{ matrix.python }}
           enable-cache: true
-      - run: uv sync --locked
-      - run: uv run --locked pytest
 
-  docs:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10.3.3
-        with:
-          python-version: "3.14"
-          enable-cache: true
-      - run: uv sync --locked
-      - run: uv run --locked sphinx-build -W -b html docs docs/_build/html
+      - name: Lint (Python 3.14)
+        run: |
+          uv sync --locked --python 3.14
+          uv run --no-sync ruff check src tests docs/conf.py
+
+      - name: Test (Python 3.14)
+        run: uv run --no-sync pytest
+
+      - name: Build docs
+        run: uv run --no-sync sphinx-build -W -b html docs docs/_build/html
+
+      - name: Test (Python 3.11)
+        run: |
+          uv sync --locked --python 3.11
+          uv run --no-sync pytest
+
       - if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@v5
         with:
@@ -46,7 +46,7 @@ jobs:
 
   deploy:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [test, docs]
+    needs: [check]
     runs-on: ubuntu-latest
     permissions:
       pages: write

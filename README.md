@@ -212,6 +212,7 @@ give findings; fix them in the source. Differences in the output:
 | Command | Effect |
 |---|---|
 | `make test` | run the tests; they also build the showcase |
+| `make lint` | run the linter (`ruff`) |
 | `make golden` | rewrite the golden SVG files in `tests/golden/` |
 | `make html` | build the showcase to `docs/_build/html` |
 | `make pdf` | build the showcase as PDF to `docs/_build/latex`; needs LaTeX (`latexmk`) |
@@ -231,11 +232,15 @@ that repeats it, such as `pytest tests/test_properties.py --fuzz 18 -k dfd-17`;
 cores (`pytest-xdist`, `-n auto`); `-n 0` runs them in one process, which is
 faster for a single case.
 
-The CI workflow in `.github/workflows/ci.yml` runs the tests on Python 3.11
-and 3.14 and builds the showcase with `-W`, so a Sphinx warning fails the
-build. Each push to `main` publishes the showcase on GitHub Pages. Before the
-first deployment, set Settings → Pages → Source to "GitHub Actions" in the
-repository.
+`.pre-commit-config.yaml` runs `ruff`, `uv lock --check` and `pytest` as
+pre-commit hooks; enable them with `pre-commit install` (or
+`uvx pre-commit install`).
+
+The CI workflow in `.github/workflows/ci.yml` lints the code, runs the tests on
+Python 3.11 and 3.14 and builds the showcase with `-W`, so a Sphinx warning
+fails the build. Each push to `main` publishes the showcase on GitHub Pages.
+Before the first deployment, set Settings → Pages → Source to "GitHub Actions"
+in the repository.
 
 ## License
 
