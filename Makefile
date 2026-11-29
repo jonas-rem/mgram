@@ -8,18 +8,20 @@ SHOWCASE := \
 	packet/tcp \
 	hydraulic/wp_fbh_tww
 
-.PHONY: help test lint golden html pdf docs png showcase clean
+.PHONY: help test lint golden html pdf docs png showcase dist release-check clean
 
 help:
-	@echo "make test      run the tests"
-	@echo "make lint      run the linter (ruff)"
-	@echo "make golden    rewrite the golden SVG files in tests/golden/"
-	@echo "make html      build the showcase to docs/_build/html"
-	@echo "make pdf       build the showcase as PDF to docs/_build/latex (needs LaTeX)"
-	@echo "make docs      serve the showcase on http://localhost:8000, rebuild on change"
-	@echo "make png       render each example to $(BUILD)/examples/ as PNG"
-	@echo "make showcase  render the README showcase PNGs to docs/showcase/"
-	@echo "make clean     remove the build output"
+	@echo "make test           run the tests"
+	@echo "make lint           run the linter (ruff)"
+	@echo "make golden         rewrite the golden SVG files in tests/golden/"
+	@echo "make html           build the showcase to docs/_build/html"
+	@echo "make pdf            build the showcase as PDF to docs/_build/latex (needs LaTeX)"
+	@echo "make docs           serve the showcase on http://localhost:8000, rebuild on change"
+	@echo "make png            render each example to $(BUILD)/examples/ as PNG"
+	@echo "make showcase       render the README showcase PNGs to docs/showcase/"
+	@echo "make dist           build wheel & sdist, check metadata, smoke-test wheel"
+	@echo "make release-check  verify clean tree, lint, tests, docs and dist"
+	@echo "make clean          remove the build output"
 
 test:
 	uv run pytest
@@ -52,5 +54,16 @@ showcase:
 		uv run mgram render "examples/$$s.mgram" --theme docs/theme.toml --png "$$out"; \
 	done
 
+dist:
+	rm -rf dist
+	uv build
+	uvx twine check --strict dist/*
+	uv run --isolated --no-project --with dist/*.whl mgram types > /dev/null
+	uv run --isolated --no-project --with dist/*.whl mgram render examples/sequence/measurement_upload.mgram > /dev/null
+
+release-check:
+	@test -z "$$(git status --porcelain)" || { echo "Working tree is not clean"; git status -s; exit 1; }
+	$(MAKE) lint test html dist
+
 clean:
-	rm -rf $(BUILD) docs/_build
+	rm -rf $(BUILD) docs/_build dist
