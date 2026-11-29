@@ -16,6 +16,7 @@ show what each type renders. The syntax of a type comes from
 
    choose
    usage
+   development
 
 .. toctree::
    :caption: Architecture

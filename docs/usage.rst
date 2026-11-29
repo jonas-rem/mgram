@@ -43,16 +43,80 @@ review sees the exception.
 ``--map -`` writes it to stdout instead of the SVG and cannot be combined
 with ``--json`` or ``-o -``.
 
-``mgram freeze FILE`` writes the cells that the placer computes as
-``col`` and ``row`` on each element and group. The render stays the same;
-then change single values. ``col=N`` and ``row=N`` are hints: the placer
-keeps them and computes everything else.
+Diagram syntax
+--------------
 
-``align <id> <id> ...`` puts the centres of the named elements on one axis
-along the flow, for example the main path of a state machine; the lines
-between them then run straight through the middle of each box. The elements
-lie in different columns and share one group (or none); an element is in at
-most one ``align``. The placer computes everything else.
+Source files end in ``.mgram``. The first line names the diagram type and its
+flags:
+
+.. code-block:: text
+
+   hydraulic legend
+   heatpump wp at 3,8 h=6 : HP1 | Air-to-water heat pump
+   ufh fbh at 14,8 h=6 : UFH | Underfloor heating
+   vl wp.vl -> fbh.vl flow
+   rl fbh.rl -> wp.rl
+
+The statements are:
+
+- ``<kind> <id> at X,Y [options] [: label]``: an element;
+- ``<kind> <a>[.port] -> <b>[.port] [via X,Y ...] [options] [: label]``: a
+  connection;
+- ``<kind> <id> [options] [: label] {`` ... ``}``: a group with a frame;
+- ``text at X,Y : label``, ``size small|medium|large|tall``,
+  ``allow <check> : reason``.
+
+Coordinates are grid units (1 unit = 20 px). Labels use ``line 1 | line 2``
+(``\|`` for a literal ``|``); a line that starts with ``|`` continues the
+label of the line above, for example one class member per line.
+
+Each element takes ``detail=<file>``: the file of a detail diagram, relative
+to the source file. The element gets a marker, and a check reports a missing
+file. Each element, group and connection takes ``ref=A,B`` (see
+`Element references`_).
+
+Placer, hints and freeze
+------------------------
+
+A diagram type with a placer (``dfd``, ``class``, ``component``, ``block``,
+``state``) accepts a source without any ``at``. The placer puts the elements
+in columns along the flow, left to right (``dfd``) or top to bottom (the UML
+types and ``block``); the flag ``vertical`` or ``horizontal`` changes the
+direction. It keeps the members of a group together and leaves room for the
+labels; the router then finds a path for each line. A connection that names a
+bare id attaches to the side of the element that faces the other end; several
+connections on one side spread along it. An end moves along its side, or to a
+neighbouring side if the source names none, where that saves the line a
+corner.
+
+Each element and each group sits in a cell of its block (the diagram or the
+group around it). ``col=N`` and ``row=N`` replace the column and the order
+across the flow that the placer would compute; it computes the rest,
+including all gaps and routes. ``align <id> <id> ...`` puts the centres of
+the named elements on one axis along the flow, for example the main path of a
+state machine; the lines between them then run straight through the middle of
+each box. The elements lie in different columns and share one group (or
+none); an element is in at most one ``align``. ``mgram help dfd`` explains
+the rules.
+
+``mgram freeze FILE`` writes the cells that the placer computes as ``col``
+and ``row`` on each element and group and leaves all other text as it is; the
+render stays the same. Then change single values. ``mgram freeze -`` reads
+stdin and writes stdout. ``at X,Y`` on each element is the manual mode, and
+``via`` fixes a route by hand.
+
+Python API
+----------
+
+.. code-block:: python
+
+   import mgram
+
+   d = mgram.render(text, base=".", size="large")  # size replaces the source; raises MgramError
+   d.svg, d.svg_inline, d.findings
+   d.elements                          # [{id, refs, kind, bbox: [x, y, w, h]}], connections add points
+   d.png("plan.png")
+   mgram.freeze(text)                  # source with the placer's cells
 
 Sphinx
 ------
@@ -208,4 +272,20 @@ Select the theme file in one of these places:
 SVG files, PNG and PDF paint the background of the theme. Inline SVG in HTML
 is transparent with the default white background, so the page shows
 through; with another background it paints it.
+
+Agent skill
+-----------
+
+``skills/mgram/`` is a skill for AI coding agents such as Claude Code. It
+holds the workflow (choose the type, write the source, fix each finding,
+judge the PNG, include it in Sphinx) and the domain rules of some types; the
+syntax comes from ``mgram help <type>``. Install it for one project or for
+all projects:
+
+.. code-block:: sh
+
+   ln -s "$PWD/skills/mgram" /path/to/project/.claude/skills/mgram
+   ln -s "$PWD/skills/mgram" ~/.claude/skills/mgram
+
+A copy works as well, but does not follow updates.
 
