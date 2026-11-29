@@ -1,8 +1,14 @@
 BUILD := _build
 EXAMPLES := $(wildcard examples/*/*.mgram)
 PNGS := $(patsubst examples/%.mgram,$(BUILD)/examples/%.png,$(EXAMPLES))
+SHOWCASE := \
+	sequence/measurement_upload \
+	dfd/sensor_to_cloud \
+	gantt/duty_cycle \
+	packet/tcp \
+	hydraulic/wp_fbh_tww
 
-.PHONY: help test lint golden html pdf docs png clean
+.PHONY: help test lint golden html pdf docs png showcase clean
 
 help:
 	@echo "make test      run the tests"
@@ -12,6 +18,7 @@ help:
 	@echo "make pdf       build the showcase as PDF to docs/_build/latex (needs LaTeX)"
 	@echo "make docs      serve the showcase on http://localhost:8000, rebuild on change"
 	@echo "make png       render each example to $(BUILD)/examples/ as PNG"
+	@echo "make showcase  render the README showcase PNGs to docs/showcase/"
 	@echo "make clean     remove the build output"
 
 test:
@@ -37,6 +44,13 @@ png: $(PNGS)
 $(BUILD)/examples/%.png: examples/%.mgram
 	@mkdir -p $(dir $@)
 	uv run mgram render $< --png $@
+
+showcase:
+	@mkdir -p docs/showcase
+	@for s in $(SHOWCASE); do \
+		out="docs/showcase/$$(printf '%s' "$$s" | tr / -).png"; \
+		uv run mgram render "examples/$$s.mgram" --theme docs/theme.toml --png "$$out"; \
+	done
 
 clean:
 	rm -rf $(BUILD) docs/_build
