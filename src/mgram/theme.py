@@ -84,8 +84,8 @@ def dark_vars(palette, keys=None):
 
 def dark_rules(selector, body):
     return (f'html[data-theme="dark"] {selector},body[data-theme="dark"] {selector},html.dark {selector}{{{body}}}\n'
-            f'@media (prefers-color-scheme:dark){{:root:not([data-theme="light"]):not(.light) '
-            f'body:not([data-theme="light"]) {selector}{{{body}}}}}\n')
+            f'@media (prefers-color-scheme:dark){{html[data-theme="auto"] {selector},'
+            f'body[data-theme="auto"] {selector}{{{body}}}}}\n')
 
 
 @dataclass(frozen=True)

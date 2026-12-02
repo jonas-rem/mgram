@@ -152,7 +152,7 @@ def test_dark_mode_css_and_custom_dark_palette(tmp_path):
     css = (tmp_path / "def/html/_static/mgram.css").read_text()
     assert "--mg-fg:#3B3B3B" in html and "var(--mg-fg)" in html
     assert 'html[data-theme="dark"] .mg' in css and 'body[data-theme="dark"] .mg' in css and "html.dark .mg" in css
-    assert "@media (prefers-color-scheme:dark)" in css and ":not(.light)" in css and "--mg-fg:#E2E4E9" in css
+    assert "@media (prefers-color-scheme:dark)" in css and 'body[data-theme="auto"] .mg' in css and ":not(" not in css and "--mg-fg:#E2E4E9" in css
     (src / "conf.py").write_text('extensions = ["mgram.sphinx"]\nmgram_theme = "t.toml"\n')
     build(src, tmp_path / "custom")
     custom_css = (tmp_path / "custom/html/_static/mgram.css").read_text()
