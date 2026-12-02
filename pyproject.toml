@@ -1,6 +1,6 @@
 [project]
 name = "mgram"
-version = "0.2.0"
+version = "0.2.1"
 description = "Diagrams as text for engineering docs: orthogonal layout, semantic checks, zero-dependency SVG"
 readme = "README.md"
 license = "Apache-2.0"
