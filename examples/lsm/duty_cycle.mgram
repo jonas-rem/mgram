@@ -1,0 +1,20 @@
+lsm
+size medium
+# Climate sensor: measurement duty cycle of the sensor node (same model as state/duty_cycle)
+initial to=sleep
+state sleep : Sleeping {
+  entry : RTC alarm in 60 s
+  on to=measure : RTC alarm
+}
+state measure : Measuring {
+  entry : power on SHT40
+  exit : power off SHT40
+  on : done {
+    when to=store : [delta > 0.2 K]
+    else to=sleep
+  }
+}
+state store : Storing {
+  entry : append record
+  on to=sleep : written
+}

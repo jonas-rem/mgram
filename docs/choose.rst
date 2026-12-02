@@ -60,7 +60,14 @@ Behaviour
        moves it from one to the next?
      - :doc:`types/state`
      - ``medium``: 5 rows of states; ``tall``: about 12 states
-     - several participants and their messages matter (sequence)
+     - several participants and their messages matter (sequence), or deep
+       nesting and many transitions crowd 2D boxes (lsm)
+   * - Which events, actions, choices and history transitions belong to each
+       state in a deeply nested hierarchical state machine?
+     - :doc:`types/lsm`
+     - ``medium``: about 21 rows; ``tall``: about 40 rows
+     - a small machine where 2D shape shows a cycle at a glance (state), or
+       several participants exchange messages (sequence)
    * - How long does each activity take, when does it start, and which
        activity waits for which?
      - :doc:`types/gantt`
@@ -131,8 +138,8 @@ Size and combination
 
 Beyond the typical size, split the diagram (see the rules below). Only the
 hydraulic type needs ``at X,Y`` on each element; sequence diagrams,
-ceremonies, Gantt charts, packet diagrams and layer diagrams follow the
-source order, and the other types have a placer.
+ceremonies, linear statecharts, Gantt charts, packet diagrams and layer
+diagrams follow the source order, and the other types have a placer.
 
 For the documentation of a software system, the types work together:
 

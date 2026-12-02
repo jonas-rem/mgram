@@ -1,0 +1,47 @@
+lsm
+size tall
+# Climate sensor: firmware update (OTA) of the sensor node (same model as state/ota_update)
+initial to=run
+state run : Running v2.3 {
+  on to=dl : start DFU
+}
+state dl : Download {
+  initial to=recv
+  on to=run : abort
+  state recv : Receiving {
+    entry : write chunk to slot 1
+    on to=recv : chunk / ack
+    on to=check : last chunk
+  }
+  state check : Checking {
+    entry : verify hash
+    on : done {
+      when to=boot : [hash ok] / reset
+      else to=run
+    }
+  }
+}
+state boot : Bootloader {
+  initial to=verify
+  state verify : Verifying {
+    entry : check signature
+    on : checked {
+      when to=swap : [valid]
+      else to=run
+    }
+  }
+  state swap : Swapping {
+    entry : swap slots
+    on to=test : boot v2.4
+  }
+}
+state test : Self-test {
+  entry : sensor, radio, flash
+  on : result {
+    when to=done : [passed]
+    else to=run : / revert, reset
+  }
+}
+state done : Confirmed v2.4 {
+  entry : mark image good
+}

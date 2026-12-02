@@ -50,7 +50,7 @@ reply cloud -> gw : PUBACK
 
 ## Diagram types
 
-mgram supports 11 diagram types (see the
+mgram supports 12 diagram types (see the
 [diagram selection guide](https://jonas-rem.github.io/mgram/choose.html)):
 
 | Type | Purpose |
@@ -60,7 +60,8 @@ mgram supports 11 diagram types (see the
 | [`layers`](https://jonas-rem.github.io/mgram/types/layers.html) | Execution contexts, layers and seams |
 | [`class`](https://jonas-rem.github.io/mgram/types/class.html) | UML class diagrams with attributes and operations |
 | [`sequence`](https://jonas-rem.github.io/mgram/types/sequence.html) | UML sequence diagrams |
-| [`state`](https://jonas-rem.github.io/mgram/types/state.html) | UML state machine diagrams with composite states |
+| [`state`](https://jonas-rem.github.io/mgram/types/state.html) | UML statecharts with composite states |
+| [`lsm`](https://jonas-rem.github.io/mgram/types/lsm.html) | Linear statecharts (Samek) for hierarchical state machines |
 | [`gantt`](https://jonas-rem.github.io/mgram/types/gantt.html) | Gantt charts and timing diagrams |
 | [`packet`](https://jonas-rem.github.io/mgram/types/packet.html) | Bit-level packet headers and register layouts |
 | [`dfd`](https://jonas-rem.github.io/mgram/types/dfd.html) | Data flow diagrams for threat modelling |

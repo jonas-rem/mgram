@@ -1,0 +1,25 @@
+lsm
+size medium
+# Climate sensor: BLE connection of the sensor node (same model as state/ble_connection)
+initial to=idle
+state idle : Idle {
+  entry : radio off
+  on to=adv : backlog not empty
+}
+state adv : Advertising {
+  entry : start adv, 1 s
+  on to=conn : connect
+  on to=idle : timeout 30 s
+}
+state conn : Connected {
+  initial to=pair
+  on to=adv : link lost
+  state pair : Pairing {
+    on to=send : bonded
+  }
+  state send : Sending {
+    entry : indicate records
+    on to=send : confirm / next record
+    on to=idle : backlog sent / disconnect
+  }
+}

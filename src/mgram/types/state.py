@@ -197,7 +197,7 @@ transition work -> off : battery low
 """
 
 DOC = """\
-UML state machine diagrams: states, initial and final states, choices and
+UML statecharts: states, initial and final states, choices and
 transitions labelled `event [guard] / action`. The first label line of a
 state is its name; further lines are internal activities (entry /, do /,
 exit /), one per continuation line (| ...). A state box grows with its

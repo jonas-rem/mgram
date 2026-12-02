@@ -34,6 +34,7 @@ full workflow, placer rules and domain guidelines).
 
    types/sequence
    types/state
+   types/lsm
    types/gantt
 
 .. toctree::

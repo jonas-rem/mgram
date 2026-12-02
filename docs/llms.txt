@@ -23,7 +23,8 @@ When `mgram` is installed, prefer its built-in CLI help over scraping HTML:
 - [layers](https://jonas-rem.github.io/mgram/types/layers.html): execution contexts, layers and seams
 - [class](https://jonas-rem.github.io/mgram/types/class.html): UML class diagrams with attributes and operations
 - [sequence](https://jonas-rem.github.io/mgram/types/sequence.html): UML sequence diagrams
-- [state](https://jonas-rem.github.io/mgram/types/state.html): UML state machine diagrams with composite states
+- [state](https://jonas-rem.github.io/mgram/types/state.html): UML statecharts with composite states
+- [lsm](https://jonas-rem.github.io/mgram/types/lsm.html): linear statecharts (Samek) with state rails and vertical transition lanes
 - [gantt](https://jonas-rem.github.io/mgram/types/gantt.html): Gantt charts and timing diagrams
 - [packet](https://jonas-rem.github.io/mgram/types/packet.html): bit-level packet headers and register layouts
 - [dfd](https://jonas-rem.github.io/mgram/types/dfd.html): data flow diagrams for threat modelling

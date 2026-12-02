@@ -1,15 +1,15 @@
-State machine diagrams
-======================
+Statecharts
+===========
 
-A state machine diagram shows the states of one object or subsystem and the
+A statechart (``state``) shows the states of one object or subsystem and the
 transitions between them, each labelled ``event [guard] / action``. It is
-the UML (Unified Modeling Language) notation for event-driven behaviour:
-connection handling, power modes, update procedures, protocol state.
+the two-dimensional UML (Unified Modeling Language) notation for event-driven
+behaviour: connection handling, power modes, update procedures, protocol state.
 
 When to use it
 --------------
 
-Use a state machine diagram when the reaction to an event depends on what
+Use a statechart when the reaction to an event depends on what
 happened before: a BLE (Bluetooth Low Energy) connection that is idle,
 advertising or connected, a duty cycle of sleep and measurement, a firmware
 update with a check and a rollback. Internal activities (``entry /``,
@@ -18,6 +18,8 @@ substates that share a transition, such as an abort.
 
 Use another type when:
 
+- the machine has deep nesting, history pseudostates or many transitions
+  where two-dimensional box layout becomes crowded: use :doc:`lsm`;
 - the messages between several participants matter more than the state of
   one: use a :doc:`sequence`;
 - the diagram shows a flow of data and not of control: use a :doc:`dfd`;

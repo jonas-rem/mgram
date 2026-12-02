@@ -1,6 +1,6 @@
 ---
 name: mgram
-description: Use when drawing, extending or reviewing technical diagrams as text with mgram (.mgram files): architecture, component, hardware block, execution layers, class, sequence, state, Gantt and timing, packet and register layouts, data flow diagrams and threat models, security ceremonies, and hydraulic plans.
+description: Use when drawing, extending or reviewing technical diagrams as text with mgram (.mgram files): architecture, component, hardware block, execution layers, class, sequence, state, linear statechart notation (lsm), Gantt and timing, packet and register layouts, data flow diagrams and threat models, security ceremonies, and hydraulic plans.
 ---
 
 # Diagrams with mgram

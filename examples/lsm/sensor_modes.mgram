@@ -1,0 +1,39 @@
+lsm
+size tall
+# Climate sensor: operating modes with history, folding, internal transition and highlight
+initial to=active : boot
+state active : Active {
+  entry : enable scheduler
+  initial to=sensing
+  history deep to=sensing
+  on to=service : maintenance
+  on to=low_power : battery low
+  state sensing fold : Sensing {
+    initial to=sleep
+    state sleep {
+      on to=sample : RTC alarm
+    }
+    state sample {
+      on to=sleep : done
+      on to=upload : backlog ready
+    }
+  }
+  state upload : Uploading {
+    entry : start BLE
+    exit : stop BLE
+    on : TICK / poll radio
+    on : ack {
+      when : [more] / next record
+      else to=sensing highlight
+    }
+  }
+}
+state low_power : Low power {
+  entry : deep sleep
+  on to=active history : battery ok
+}
+state service : Service mode {
+  entry : open USB CLI
+  exit : close USB CLI
+  on to=active history : exit CLI
+}
