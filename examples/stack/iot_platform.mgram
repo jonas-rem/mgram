@@ -1,0 +1,43 @@
+stack
+size medium
+# IoT device management platform (flownexus): uplink data flows from the bottom (Zephyr
+# LwM2M client) to the top (UI). The left column is the telemetry path, the
+# middle column the downlink path.
+
+layer : Interfaces | browsers, scripts {
+  block highlight : Fleet UI | /fleet/, HTMX, SSE
+  block : REST API | /api/v1/, site token
+  block : Customer Apps | /apps/<slug>/
+}
+
+layer : Storage | ↑ SQL queries {
+  block highlight : TimescaleDB | resource hypertable | PostgreSQL 17
+  block : Valkey | task broker, pub/sub
+  block : Firmware Store | binaries volume
+}
+
+layer : Backend | ↑ ORM writes {
+  block highlight : Ingest API | /flownexus/ingest/ | token auth
+  block : Celery Workers | ↓ downlink queue | retries, timeouts
+  block : Domain Services | endpoints, FOTA | live events
+}
+
+layer : Protocol Edge | ↑ JSON over HTTP {
+  group span=2 : Leshan | stateless {
+    block highlight : LwM2M Server | CoAP / DTLS :5683
+    block : Command API | ↓ :8080, internal
+  }
+  block : nginx | TLS :443 | firmware download
+}
+
+layer shade : Devices | ↑ LwM2M Send {
+  block highlight span=2 : Zephyr LwM2M Client | ↑ Send, Notify · ↓ Write, Execute | native_sim, Nucleo H753ZI
+  block : MCUboot | FOTA image swap
+}
+
+aside shade : Tooling & Ops {
+  block : Deployment | Podman Compose, Ansible
+  block : Observability | Vector, VictoriaLogs
+  block : Testing | Twister, Renode, fleet simulator
+  block : Contracts | Leshan JSON, OpenAPI
+}

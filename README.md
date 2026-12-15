@@ -50,7 +50,7 @@ reply cloud -> gw : PUBACK
 
 ## Diagram types
 
-mgram supports 12 diagram types (see the
+mgram supports 13 diagram types (see the
 [diagram selection guide](https://jonas-rem.github.io/mgram/choose.html)):
 
 | Type | Purpose |
@@ -58,6 +58,7 @@ mgram supports 12 diagram types (see the
 | [`component`](https://jonas-rem.github.io/mgram/types/component.html) | UML component and architecture block diagrams |
 | [`block`](https://jonas-rem.github.io/mgram/types/block.html) | Hardware block diagrams with buses, signals and power trees |
 | [`layers`](https://jonas-rem.github.io/mgram/types/layers.html) | Execution contexts, layers and seams |
+| [`stack`](https://jonas-rem.github.io/mgram/types/stack.html) | Architecture stack diagrams with nested groups, rows and cross-cutting bands |
 | [`class`](https://jonas-rem.github.io/mgram/types/class.html) | UML class diagrams with attributes and operations |
 | [`sequence`](https://jonas-rem.github.io/mgram/types/sequence.html) | UML sequence diagrams |
 | [`state`](https://jonas-rem.github.io/mgram/types/state.html) | UML statecharts with composite states |

@@ -33,6 +33,12 @@ Architecture
      - ``medium``: about 5 layers with seams
      - the dependencies of the parts matter (component), or the order of
        the calls (sequence)
+   * - How is the whole project or subsystem structured into layers,
+       nested groups and cross-cutting concerns?
+     - :doc:`types/stack`
+     - ``medium``: 4–5 layers; ``large``: 5–6 layers with grids and an aside
+     - the dependencies between parts matter (component), or execution
+       contexts and blocking rules matter (layers)
    * - Which types does the code define, and which inherits from, owns or
        uses which?
      - :doc:`types/class`

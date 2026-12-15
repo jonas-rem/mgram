@@ -26,6 +26,7 @@ full workflow, placer rules and domain guidelines).
    types/component
    types/block
    types/layers
+   types/stack
    types/class
 
 .. toctree::

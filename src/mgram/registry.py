@@ -205,7 +205,7 @@ class DiagramType:
 
 BUILTIN = tuple(f"mgram.types.{m}:TYPE"
                 for m in ("hydraulic", "dfd", "sequence", "classes", "component", "block", "state", "lsm", "gantt",
-                          "packet", "layers", "ceremony"))
+                          "packet", "layers", "stack", "ceremony"))
 _types: dict = {}
 _loaded = False
 

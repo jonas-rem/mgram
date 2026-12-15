@@ -21,6 +21,7 @@ When `mgram` is installed, prefer its built-in CLI help over scraping HTML:
 - [component](https://jonas-rem.github.io/mgram/types/component.html): UML component and architecture block diagrams
 - [block](https://jonas-rem.github.io/mgram/types/block.html): hardware block diagrams with buses, signals and power trees
 - [layers](https://jonas-rem.github.io/mgram/types/layers.html): execution contexts, layers and seams
+- [stack](https://jonas-rem.github.io/mgram/types/stack.html): architecture stack diagrams with nested groups, rows and cross-cutting side bands
 - [class](https://jonas-rem.github.io/mgram/types/class.html): UML class diagrams with attributes and operations
 - [sequence](https://jonas-rem.github.io/mgram/types/sequence.html): UML sequence diagrams
 - [state](https://jonas-rem.github.io/mgram/types/state.html): UML statecharts with composite states
