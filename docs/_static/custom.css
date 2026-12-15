@@ -1,2 +1,5 @@
 /* Wrap text in table cells; the theme keeps each cell on one line. */
 .wy-table-responsive table td { white-space: normal; }
+
+/* Widen the content column so large diagrams fit without horizontal scrollbars. */
+.wy-nav-content { max-width: 1000px; }
